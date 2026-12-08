@@ -24,9 +24,13 @@ const CORE_SHELL = [
   './game/avatar-data.js',
   './game/avatar.js',
   './game/test-poses.js',
+  './game/retarget.js',
+  './game/tracker.js',
+  './game/takes.js',
   './game/main.js',
   './editors/editor-shell.js',
   './editors/avatar-editor.js',
+  './editors/capture-editor.js',
   './icon-192.png',
   './icon-512.png',
 ];
@@ -51,24 +55,38 @@ self.addEventListener('activate', (event) => {
 
 const isMedia = (url) => /\.(png|jpe?g|webp|gif|svg|mp3|m4a|aac|wav|ogg|glb)$/i.test(url.pathname);
 
+// The camera tracker's code and models come from their official hosts with a
+// pinned version in the address, so a cached copy never goes stale.
+const isTrackerFile = (url) =>
+  (url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/@mediapipe/tasks-vision@')) ||
+  (url.hostname === 'storage.googleapis.com' && url.pathname.startsWith('/mediapipe-models/'));
+
+function cacheFirst(req) {
+  return caches.match(req).then(
+    (hit) =>
+      hit ||
+      fetch(req).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+  );
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    if (isTrackerFile(url)) event.respondWith(cacheFirst(req));
+    return;
+  }
 
   if (isMedia(url)) {
     // Cache-first for art and audio.
-    event.respondWith(
-      caches.match(req).then(
-        (hit) =>
-          hit ||
-          fetch(req).then((res) => {
-            if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
-            return res;
-          })
-      )
-    );
+    event.respondWith(cacheFirst(req));
     return;
   }
 

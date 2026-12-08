@@ -1,5 +1,6 @@
 // The play page: one scene, two modes.
-//   Play (?mode=play)  the avatar dances; speed and mirror controls.
+//   Play (?mode=play)  the avatar dances (the test dance or a recorded take);
+//                      speed and mirror controls.
 //   Make (?mode=make)  the editor dock opens beside the scene.
 // Editors talk to the scene through DM.App.
 (function () {
@@ -35,9 +36,14 @@
     mirror: false,
     bpm: 110,
     beat: 0,
-    pose: 'dance', // 'dance' | 'stand' | 'tpose'
+    pose: 'dance', // 'dance' | 'stand' | 'tpose' | 'live' (the camera drives the avatar)
     selected: null, // part id
     bothSides: true,
+    dance: 'test', // what Play dances: 'test' or a take id
+    clip: null, // the loaded take while dance is a take id
+    time: 0, // seconds into the take
+    livePose: null, // latest pose from the camera
+    liveMirror: true, // show the camera pose like a mirror
   };
 
   const listeners = new Set();
@@ -51,6 +57,7 @@
     state,
     parts,
     skel,
+    emit,
     on(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -69,6 +76,24 @@
       if (state.selected === id) return;
       state.selected = id;
       emit('select');
+    },
+    setLivePose(pose) {
+      if (pose) state.livePose = pose;
+    },
+    // Dance a recorded take (id) or the test dance ('test').
+    async chooseDance(id) {
+      if (!id || id === 'test' || !DM.Takes) {
+        state.dance = 'test';
+        state.clip = null;
+      } else {
+        const take = await DM.Takes.get(id).catch(() => null);
+        state.dance = take ? id : 'test';
+        state.clip = take || null;
+      }
+      state.time = 0;
+      state.beat = 0;
+      state.playing = true;
+      emit('dance');
     },
     setPose(pose) {
       state.pose = pose;
@@ -145,6 +170,29 @@
   }
   App.on((what) => what === 'pose' && syncPlayBar());
 
+  // ---- Dance picker -----------------------------------------------------
+  const picker = $('dance-pick');
+  async function refreshPicker() {
+    const takes = DM.Takes ? await DM.Takes.list().catch(() => []) : [];
+    const options = [['test', 'Test dance'], ...takes.map((t) => [t.id, t.name])];
+    const sig = JSON.stringify(options) + state.dance;
+    if (picker.dataset.sig === sig) return;
+    picker.dataset.sig = sig;
+    picker.replaceChildren(
+      ...options.map(([value, label]) => {
+        const o = document.createElement('option');
+        o.value = value;
+        o.textContent = label;
+        return o;
+      })
+    );
+    picker.value = state.dance;
+  }
+  picker.addEventListener('change', () => App.chooseDance(picker.value));
+  App.on((what) => {
+    if (what === 'takes' || what === 'dance' || what === 'mode') refreshPicker();
+  });
+
   $('mode-toggle').addEventListener('click', () => App.setMode(state.mode === 'make' ? 'play' : 'make'));
   App.on((what) => {
     if (what === 'mode') $('mode-toggle').textContent = state.mode === 'make' ? '▶ Play' : '✎ Make';
@@ -162,8 +210,13 @@
   let last = performance.now();
   function poseNow() {
     let pose;
+    if (state.pose === 'live') {
+      pose = state.livePose || DM.TestPoses.stand();
+      return state.liveMirror ? DM.Rig.mirrorPose(pose) : pose;
+    }
     if (state.pose === 'tpose') pose = DM.TestPoses.tpose();
     else if (state.pose === 'stand') pose = DM.TestPoses.stand();
+    else if (state.clip) pose = DM.Takes.sample(state.clip, state.time) || DM.TestPoses.stand();
     else pose = DM.TestPoses.testDance(state.beat);
     return state.mirror ? DM.Rig.mirrorPose(pose) : pose;
   }
@@ -171,7 +224,14 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (state.playing && state.pose === 'dance') state.beat += (dt * state.bpm * state.speed) / 60;
+    if (state.playing && state.pose === 'dance') {
+      state.beat += (dt * state.bpm * state.speed) / 60;
+      if (state.clip) {
+        state.time += dt * state.speed;
+        // Loop with a short pause at the end so the start is easy to see.
+        if (state.time > state.clip.duration + 0.6) state.time = 0;
+      }
+    }
 
     const pose = poseNow();
     const mats = DM.Rig.worldMatrices(skel, pose);

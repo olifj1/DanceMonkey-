@@ -3,26 +3,47 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
-- **0.1.0 first look** (after merging and Pages redeploys, ~1 minute):
-  1. Open the site in Safari, Share → Add to Home Screen, open it from the icon. The start page shows the dancing girl icon, Play and Make.
-  2. **Play:** the avatar dances on a lilac floor. Drag to turn round her; pinch to zoom. Pause / play, ½× ¾× 1× and Mirror all work. Try portrait and landscape.
-  3. **Make:** the dock opens (left in landscape, bottom in portrait). Tap the avatar's head: it highlights and the Head page opens.
-  4. Choose *Hand (left)* in the list, drag *Width*: both hands change. Untick *Both sides*, drag again: only the left hand changes.
-  5. Change a colour (iPhone's own colour screen opens; fine for now), hide the skirt, then close the app fully and reopen: the changes are still there.
-  6. *Reset this part* and *Reset the whole avatar* put things back.
-  7. Turn on Airplane mode and reopen the app: it still opens and dances.
+- **0.1.0 first look** (if not done yet):
+  1. Add to Home Screen from Safari and open from the icon: start page with Play and Make.
+  2. **Play:** she dances; drag to turn, pinch to zoom; pause, ½× ¾× 1× and Mirror work; portrait and landscape.
+  3. **Make → Avatar:** tap her head, the Head page opens. *Hand (left)* → Width changes both hands; with *Both
+     sides* off only the left. Colour and hide changes survive closing and reopening. Both reset buttons work.
+  4. Airplane mode: the app still opens and dances.
+- **0.2.0 camera tracking:**
+  1. With internet on, open **Make → Capture** and tap **Start camera**. Allow the camera. The first time, the
+     status says it's loading the tracker (a few seconds), then *Step into view…*.
+  2. Prop the phone up, step back until your whole body is in the preview. The pink skeleton follows you and
+     the avatar copies you. Check: raising your **right** arm raises the arm on the **same side of the screen**
+     with *Copy like a mirror* on, and the other side with it off.
+  3. Try: arms up / out / across, bending knees, turning side-on, nodding and turning your head, crouching,
+     walking out of shot (she should go back to standing still). Note anything upside down, back to front or very jittery.
+  4. Switch **Back** camera, **Accurate** tracker and each **Smoothing** level: the camera restarts, tracking continues.
+  5. **Record** with the 3 s count-in: big 3-2-1 over the scene, then *Recording 0:00* counting. Dance ~15 s,
+     **Stop and save**: *Take 1* appears in the list.
+  6. Tap the take's name to rename it. Tap **▶**: it switches to Play and the avatar repeats your dance;
+     speed and Mirror work; the picker in the play bar lists the take and the Test dance.
+  7. Close the app fully and reopen: the take is still there and plays. **Delete** removes it.
+  8. Leaving the Capture tab, switching to Play, or leaving the app turns the camera off (the green camera dot goes).
+  9. With Airplane mode on, after the tracker has loaded once with internet: Start camera still works.
+  10. Rough feel: how smooth is Fast vs Accurate on your phone? Is the delay acceptable for copying live?
 
 ## Next
+- **Tracking part 2 — video import:** pick a video from Photos, process every frame with the Accurate / heavy model
+  (not in real time), save it as a take. Progress bar; can be cancelled.
+- **Clean-up tools for takes:** re-smooth from the raw landmarks, foot locking (feet planted while on the floor),
+  trim start and end, sideways travel from the image position, hand twist from the palm.
+- **Vendor the tracker files** into the repo (`vendor/mediapipe/…`) so nothing comes from outside hosts
+  (needed for the app stores). The owner uploads them, or a session with network access fetches them.
 - **Rig editor:** move joints in 3D with a transform pad; saved rig with migration; avatar follows the edited rig.
-- **Pose editor:** select a bone (tap), rotate it with a pad; save poses; keyframes on beats → first Move clip.
+- **Pose editor:** select a bone (tap), rotate it with a pad; fix frames in a take; keyframes on beats.
 - **Editor help:** ⓘ texts in one dictionary, as in SideScroll.
 - **Inline colour picker:** port SideScroll's `colour-picker.js` so iPhone's full-screen picker isn't used.
-- **Add / remove parts:** new parts from a shape list, duplicate, delete (with mirrored pairs).
+- **Add / remove avatar parts:** new parts from a shape list, duplicate, delete (with mirrored pairs).
 
 ## Later
-- Music clock with Web Audio; Song editor (tap BPM, offset, sections).
-- Routine timeline (shared by the Routine editor and Create mode); Learn mode with section loop and countdown.
-- Project Backup (all `dancemonkey.` keys) and built-in content publishing.
-- Camera: MediaPipe pose tracking, puppet mode, recording, gesture buttons.
+- Music clock with Web Audio; Song editor (tap BPM, offset, sections); record takes to music.
+- Moves from takes (trim to beats); Routine timeline (shared by the Routine editor and Create mode); Learn mode.
+- Puppet mode and gesture buttons for players in Play.
+- Project Backup (all `dancemonkey.` keys and the IndexedDB takes) and built-in content publishing.
 - Soft skin blending at joints; spring physics for ponytails and skirts.
 - Stages, rewards, Wardrobe for the player.

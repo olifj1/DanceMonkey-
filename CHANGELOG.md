@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.2.0 — 8 December 2026
+Camera tracking: the avatar copies a dancer, and dances can be recorded.
+- **Capture** tab in Make: start the front or back camera and the avatar copies whoever is in view, live,
+  with the tracked skeleton drawn over a small preview. Uses Google's MediaPipe Pose Landmarker on the
+  device (no video leaves the phone); its files download the first time and are then kept for offline use.
+- Body points become bone rotations on our rig (hips, spine, chest, neck, head, arms, hands, legs, feet),
+  keeping the avatar's own proportions. Limbs out of view rest; feet stay on the floor.
+- Settings: Front / Back camera, Fast / Accurate tracker, Low / Medium / High smoothing, Copy like a mirror.
+- **Record** with a 0 / 3 / 5 second count-in; takes are saved on the device with the raw tracking data,
+  so they can be re-worked with better clean-up later. Rename, delete, or ▶ to dance a take.
+- **Play:** a picker chooses the Test dance or any take; speed and mirror work on takes too.
+- Tests: `node tools/test_retarget.js` (poses the rig, fakes the landmarks, checks they come back the same)
+  and the smoke test now covers the Capture tab and playing a take.
+
 ## 0.1.0 — 8 December 2026
 First version: the app shell, the start of the 3D engine and the Avatar editor.
 - Start page with **Play** and **Make**; installs to the Home Screen and works offline.

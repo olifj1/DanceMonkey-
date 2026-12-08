@@ -292,3 +292,68 @@ button.danger { color: var(--danger); }
 .soon { padding: 10px 2px; }
 .soon h3 { margin: 6px 0; }
 .soon p { color: var(--ink-soft); line-height: 1.45; }
+
+/* ---------- Play bar: dance picker ---------- */
+.dance-pick {
+  max-width: 150px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  padding: 9px 12px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* ---------- Countdown over the scene ---------- */
+.countdown {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 34vmin;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 6;
+}
+.countdown[hidden] { display: none; }
+@media (orientation: landscape) {
+  body.make .countdown { left: calc(var(--dock-w) + var(--safe-l)); }
+}
+@media (orientation: portrait) {
+  body.make .countdown { bottom: calc(var(--dock-h) + var(--safe-b)); }
+}
+
+/* ---------- Capture tab ---------- */
+.capture-status { font-weight: 600; margin: 4px 0 8px; }
+.capture-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #1b1430;
+}
+.capture-preview[hidden] { display: none; }
+.capture-preview video,
+.capture-preview canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.capture-preview.mirrored { transform: scaleX(-1); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+button.record { color: var(--danger); }
+button.record.on { background: var(--danger); color: #fff; border-color: transparent; }
+button.record:disabled { opacity: 0.45; }
+.capture button.wide { margin-top: 10px; }
+.take-row .part-name { flex: 1; }
+.take-length { color: var(--ink-soft); font-size: 13px; margin-right: 4px; }
+.eye.danger { color: var(--danger); }

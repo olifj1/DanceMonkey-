@@ -23,18 +23,62 @@ PAGES = [
     ('play-landscape', 'play.html?mode=play', None, (844, 390)),
     ('make-landscape', 'play.html?mode=make', 'tap', (844, 390)),
     ('make-portrait', 'play.html?mode=make', None, (390, 844)),
+    ('capture-landscape', 'play.html?mode=make', 'capture', (844, 390)),
+    ('take-playing', 'play.html?mode=make', 'take', (844, 390)),
 ]
+# The camera tracker downloads from these hosts; the test machine is offline,
+# so failures to reach them are expected here and checked separately.
+TRACKER_HOSTS = ('cdn.jsdelivr.net', 'storage.googleapis.com', 'dynamically imported module')
+def expected(msg):
+    return any(h in msg for h in TRACKER_HOSTS)
 problems = []
 with sync_playwright() as p:
-    browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
+    browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader',
+                                      '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
     for name, path, action, size in PAGES:
         ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block', device_scale_factor=2)
         page = ctx.new_page()
         page.on('pageerror', lambda e, n=name: problems.append(f'{n}: page error {e}'))
-        page.on('console', lambda m, n=name: m.type == 'error' and problems.append(f'{n}: console {m.text}'))
-        page.on('response', lambda r, n=name: r.status >= 400 and problems.append(f'{n}: {r.status} {r.url}'))
+        page.on('console', lambda m, n=name: m.type == 'error' and not expected(m.text + str(m.location)) and problems.append(f'{n}: console {m.text}'))
+        page.on('response', lambda r, n=name: r.status >= 400 and not expected(r.url) and problems.append(f'{n}: {r.status} {r.url}'))
+        page.route('**/*', lambda route: route.abort() if expected(route.request.url) else route.continue_())
         page.goto(base + path)
         page.wait_for_timeout(1200)
+        if action in ('tap', 'capture', 'take'):
+            page.evaluate(f"DM.Editors.open('{'avatar' if action == 'tap' else 'capture'}')")
+            page.wait_for_timeout(200)
+        if action == 'capture':
+            # Starting the camera offline should give a friendly message, not a crash.
+            page.get_by_text('Start camera').click()
+            page.wait_for_timeout(2500)
+            msg = page.locator('.capture-status').inner_text()
+            print(f'{name}: status after Start camera ->', msg)
+            if 'internet' not in msg:
+                problems.append(f'{name}: unexpected camera status: {msg}')
+            # Live pose path: the avatar follows a pose pushed by the tracker.
+            page.evaluate("DM.App.setPose('live'); DM.App.setLivePose(DM.TestPoses.testDance(1.0))")
+            page.wait_for_timeout(300)
+        if action == 'take':
+            # Record a take from the test dance, as the camera would, and dance it in Play.
+            take_id = page.evaluate('''async () => {
+                const rec = new DM.Takes.Recorder(DM.App.skel);
+                for (let i = 0; i <= 90; i++) rec.add(i / 30, DM.TestPoses.testDance(i / 30 * 2), []);
+                const take = rec.toTake('Test take');
+                await DM.Takes.save(take);
+                DM.App.emit('takes');
+                return take.id;
+            }''')
+            page.wait_for_timeout(400)
+            rows = page.locator('.take-row').count()
+            print(f'{name}: takes listed ->', rows)
+            if rows != 1:
+                problems.append(f'{name}: expected 1 take in the list, saw {rows}')
+            page.locator('.take-row .eye').first.click()
+            page.wait_for_timeout(900)
+            state = page.evaluate("[DM.App.state.mode, DM.App.state.dance, document.getElementById('dance-pick').value, DM.App.state.time > 0]")
+            print(f'{name}: after ▶ ->', state)
+            if state != ['play', take_id, take_id, True]:
+                problems.append(f'{name}: take did not start dancing: {state}')
         if action == 'tap':
             # Tap the avatar's head in the scene, which should open that part.
             box = page.locator('#stage').bounding_box()

@@ -16,6 +16,10 @@ with simple gestures.
 - **One data model:** a routine is a song plus moves placed on a beat timeline. Learn, Create and the Routine
   editor all use it.
 - **Camera tracking runs on the device** (MediaPipe pose / hand models, Apache 2.0, free). No video leaves the phone.
+- **Built-in routines are made with the same capture and clean-up tools players have**, to show players they
+  can make dances as good as the provided ones. One phone camera is weaker than a studio (jitter, guessed
+  depth, sliding feet, spins); the clean-up tools close the gap, and recording from a filmed video with the
+  most accurate model gives the best results.
 
 ## Content and editors
 | Content | What it holds | Editor |
@@ -37,14 +41,18 @@ with simple gestures.
 - **Gestures:** hover a hand over a big on-screen button to press it, for when she's standing back from the phone.
 
 ## Build order
-1. **App shell, engine start and Avatar editor.** *(0.1.0, this PR)* Start page, PWA, storage rules, toon
+1. **App shell, engine start and Avatar editor.** *(0.1.0, done)* Start page, PWA, storage rules, toon
    WebGL renderer, shape generators, biped skeleton, orbit camera, geometric avatar, test dance with speed and
    mirror, Make dock with the Avatar editor.
-2. **Rig editor and pose editor.** Move joints in 3D; pose bones with a rotate pad; keyframes on beats.
-3. **Moves and Songs.** Move clips as data, music clock (Web Audio) driving the dance, Song editor.
-4. **Routines and Learn mode.** The shared beat timeline, section looping, countdown, blends between moves.
-5. **Create mode and Wardrobe** for the player.
-6. **Camera:** pose tracking → puppet mode → recording moves → gestures.
+2. **Camera tracking, part 1** *(0.2.0)*: live copying in a Capture tab, recording takes, dancing takes in
+   Play. **Part 2:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
+   clean-up tools (smoothing strength on saved takes, foot locking, trimming, finding the beat).
+   Moved ahead of the editors below because it decides how both players and the built-in routines are made:
+   the same tools for both.
+3. **Rig editor and pose editor.** Move joints in 3D; pose bones with a rotate pad; keyframes on beats.
+4. **Moves and Songs.** Move clips as data, music clock (Web Audio) driving the dance, Song editor.
+5. **Routines and Learn mode.** The shared beat timeline, section looping, countdown, blends between moves.
+6. **Create mode, Wardrobe and puppet mode** for the player, plus gesture buttons.
 7. **Polish:** stages, rewards, Project Backup, publishing built-in content, soft skin blending at elbows and
    knees, swinging hair.
 

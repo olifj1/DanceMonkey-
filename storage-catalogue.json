@@ -12,6 +12,24 @@
       "scope": "transient",
       "what": "Which editor tab was open in Make mode.",
       "writtenBy": "editors/editor-shell.js"
+    },
+    "dancemonkey.capture.settings.v1": {
+      "store": "localStorage",
+      "scope": "local",
+      "what": "Capture tab choices on this device: camera side, tracker model, smoothing, count-in, mirror.",
+      "writtenBy": "editors/capture-editor.js"
+    },
+    "indexeddb:dancemonkey/takes": {
+      "store": "IndexedDB (database dancemonkey, store takes)",
+      "scope": "content",
+      "what": "Recorded takes: rig poses and raw tracker landmarks per frame (see game/takes.js).",
+      "writtenBy": "game/takes.js"
+    },
+    "indexeddb:dancemonkey/takeInfo": {
+      "store": "IndexedDB (database dancemonkey, store takeInfo)",
+      "scope": "content",
+      "what": "Name, date, length and frame count of each take, for quick listing.",
+      "writtenBy": "game/takes.js"
     }
   },
   "renamed": {}

@@ -421,3 +421,71 @@ body.capturing .capture-bar { display: flex; }
 }
 .record-round.on { background: var(--danger); color: #fff; }
 .record-round:disabled { opacity: 0.45; }
+
+/* ---------- Games ---------- */
+.big-button.games { background: #ffb020; }
+.game-ui { display: none; }
+body.game .game-ui { display: block; }
+body.game .play-bar,
+body.game .dock,
+body.game #mode-toggle { display: none; }
+.game-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(380px, 88vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 20px 22px 16px;
+  border-radius: 22px;
+  background: var(--paper);
+  text-align: center;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+  z-index: 6;
+}
+.game-card[hidden] { display: none; }
+.game-card h2 { margin: 4px 0 8px; font-size: 26px; }
+.game-card p { margin: 6px 0; line-height: 1.4; }
+.big-score { font-size: 64px; font-weight: 800; margin: 0; color: var(--accent); }
+.game-hud {
+  position: fixed;
+  top: calc(var(--safe-t) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 10px 6px 16px;
+  border-radius: 999px;
+  background: var(--glass);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  z-index: 5;
+  white-space: nowrap;
+}
+.game-hud[hidden] { display: none; }
+.hud-box { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.hud-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); }
+.hud-value { font-size: 24px; font-weight: 800; min-width: 2ch; text-align: center; }
+.hud-combo { min-width: 90px; text-align: center; font-weight: 800; color: var(--accent); }
+.game-status {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 18px);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-weight: 700;
+  line-height: 2.2;
+  white-space: nowrap;
+  z-index: 5;
+}
+.game-status:empty { display: none; }
+.game-pip.mirrored video { transform: scaleX(-1); }
+.game-card .big-button { display: block; width: 100%; border: 0; }
+@media (orientation: portrait) {
+  .game-hud { top: calc(var(--safe-t) + 60px); }
+}

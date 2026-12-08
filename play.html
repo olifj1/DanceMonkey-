@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#2a1f4a">
   <title>Dance Monkey</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=0.3.0">
+  <link rel="apple-touch-icon" href="icon2-192.png">
+  <link rel="stylesheet" href="style.css?v=0.5.0">
 </head>
 <body class="play">
   <canvas id="stage" aria-label="Dance floor"></canvas>
@@ -35,6 +35,33 @@
 
   <div id="countdown" class="countdown" hidden></div>
 
+  <!-- Games -->
+  <section id="game-ui" class="game-ui" aria-label="Game">
+    <div id="game-start" class="game-card">
+      <h2>Catch the stars</h2>
+      <p>Prop the phone up where it can see all of you, then step back. Reach out and touch the stars before they fly past!</p>
+      <p id="game-best-start" class="hint"></p>
+      <button type="button" id="game-go" class="big-button">Start</button>
+    </div>
+    <div id="game-hud" class="game-hud" hidden>
+      <div class="hud-box"><span class="hud-label">Score</span><span id="game-score" class="hud-value">0</span></div>
+      <div id="game-combo" class="hud-combo"></div>
+      <div class="hud-box"><span class="hud-label">Time</span><span id="game-time" class="hud-value">60</span></div>
+      <button type="button" id="game-stop" class="pill">Stop</button>
+    </div>
+    <div id="game-end" class="game-card" hidden>
+      <h2>Time’s up!</h2>
+      <p id="game-final" class="big-score">0</p>
+      <p id="game-best" class="hint"></p>
+      <button type="button" id="game-again" class="big-button">Play again</button>
+      <a class="big-button secondary" href="index.html">Home</a>
+    </div>
+    <p id="game-status" class="game-status"></p>
+    <div id="game-pip" class="capture-pip game-pip" hidden>
+      <div class="capture-preview"><video id="game-video" playsinline muted></video></div>
+    </div>
+  </section>
+
   <!-- Make mode -->
   <aside class="dock" aria-label="Editors">
     <div class="dock-tabs" id="dock-tabs"></div>
@@ -57,12 +84,15 @@
   <script src="game/tracker.js?v=0.2.0"></script>
   <script src="game/takes.js?v=0.2.0"></script>
   <script src="game/bvh.js?v=0.4.0"></script>
-  <script src="game/main.js?v=0.3.0"></script>
+  <script src="game/travel.js?v=0.5.0"></script>
+  <script src="game/live.js?v=0.5.0"></script>
+  <script src="game/main.js?v=0.5.0"></script>
   <script src="editors/ui-kit.js?v=0.3.0"></script>
   <script src="editors/editor-shell.js?v=0.3.0"></script>
   <script src="editors/avatar-editor.js?v=0.3.0"></script>
-  <script src="editors/capture-editor.js?v=0.4.0"></script>
+  <script src="editors/capture-editor.js?v=0.5.0"></script>
   <script src="editors/lighting-editor.js?v=0.3.0"></script>
+  <script src="game/catch-game.js?v=0.5.0"></script>
   <script src="register-sw.js?v=0.1.0"></script>
 </body>
 </html>

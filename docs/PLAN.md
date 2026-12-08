@@ -35,6 +35,12 @@ with simple gestures.
 | Stages | Stage shape, props, camera angles for Play | **Stage**: placed in the scene with a transform pad |
 | Rewards | Stars, unlocks (outfits, stages) | A small rules page, later |
 
+## Body-as-controller games (direction agreed 8 Dec 2026)
+Content for full routines is the slow part, so games that need little content come alongside: the avatar seen
+from behind copies the player, and things come towards them to catch, dodge, duck, punch or pass through
+(hole in the wall). Catch the stars (0.5.0) is the first. These prove the tracking is fun while dance content
+is gathered (short moves from CMU / Mixamo / one session with a dancer, assembled into routines on the beat).
+
 ## Player modes
 - **Learn / dance along:** the avatar dances, she follows. Loop a section, speed ½× / ¾× / 1×, mirror,
   turn the camera, step-by-step "5, 6, 7, 8" countdown for each move.
@@ -52,6 +58,8 @@ with simple gestures.
    shadows, Lighting tab, full-screen capture view, slim neutral avatar.
    Then *(0.4.0)* **BVH mocap import** through the same retargeting, so professional mocap (CMU, free for
    commercial use) can be compared with and used alongside camera takes.
+   Then *(0.5.0)* **moving around and jumping** from the camera picture, the camera following the dancer, and the
+   first body-controller game, **Catch the stars** (seen from behind, touch stars with your hands).
    **Part 2, next:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
    clean-up tools (smoothing strength on saved takes, foot locking, trimming, finding the beat).
    Tracking comes before the editors below because it decides how both players and the built-in routines are

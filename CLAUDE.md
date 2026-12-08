@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.4.0** (see `CHANGELOG.md`).
+Current version: **0.5.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -41,8 +41,8 @@ Current version: **0.4.0** (see `CHANGELOG.md`).
 ## Layout
 | Path | What |
 |---|---|
-| `index.html` | Start page: Play and Make |
-| `play.html` | The scene. `?mode=play` (dance) or `?mode=make` (editors). Switch with the top-right button |
+| `index.html` | Start page: Play, Games and Make |
+| `play.html` | The scene. `?mode=play` (dance), `?mode=make` (editors) or `?mode=game` (games). Play/Make switch with the top-right button |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
 | `engine/renderer.js` | `DM.Renderer`: soft toon shading, fill light + 2 spotlights with shadow maps; `setLighting`, `renderShadows`, `begin`, `draw` |
@@ -57,6 +57,9 @@ Current version: **0.4.0** (see `CHANGELOG.md`).
 | `game/retarget.js` | `DM.Retarget`: MediaPipe landmarks → rig pose (`Retargeter`), One Euro `Smoother`, `convert` (axes) |
 | `game/tracker.js` | `DM.Tracker`: camera + MediaPipe Pose Landmarker (pinned version from CDN), `start` / `stop` / `explain` |
 | `game/bvh.js` | `DM.BVH`: `parse` BVH text, `pose` (forward kinematics), `toTake` (via the camera retargeting) |
+| `game/travel.js` | `DM.Travel`: where the dancer is from the camera picture — sideways, towards / away, jumps |
+| `game/live.js` | `DM.Live`: one live tracking session (tracker → smoothing → pose → travel), shared by Capture and games |
+| `game/catch-game.js` | Catch the stars (game mode): stars, hand hits, score, HUD, rounds |
 | `game/takes.js` | `DM.Takes`: takes in IndexedDB (`list`, `get`, `save`, `rename`, `remove`), `Recorder`, `sample(take, t)` |
 | `game/main.js` | `DM.App`: scene state, modes, play bar, frame loop; events via `App.on(fn)` |
 | `editors/ui-kit.js` | `DM.UI`: shared panel pieces (`el`, `button`, `slider`, `toggle`, `colourField`, `chips`, `show` formats) |
@@ -68,6 +71,7 @@ Current version: **0.4.0** (see `CHANGELOG.md`).
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/smoke_test.py` | Headless check of every page |
 | `tools/test_retarget.js` | Round-trip test of the retargeting (no camera needed) |
+| `tools/test_travel.js` | Travel test with a pretend pinhole camera at several heights |
 | `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
 
 Scripts are plain globals under `window.DM`, loaded in order by `play.html` (engine → game → editors).
@@ -110,7 +114,14 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Retargeting** uses directions only: torso frames from the hip / shoulder lines and the body's up direction,
   head from ears and nose (tilted back by `HEAD_PITCH`), every limb bone turned the smallest amount from its
   parent to point along its tracked segment (so no twist yet). Unseen limbs (visibility < 0.5) rest in the
-  standing pose. `groundOffset` keeps the lowest foot on the floor. No sideways travel yet.
+  standing pose. `groundOffset` keeps the lowest foot on the floor; `DM.Travel` then adds movement and jumps.
+- **Travel** (`game/travel.js`): picture positions are converted to metres with the shoulder–hip length (metres
+  from the world landmarks ÷ picture length). Sideways = hip movement since the start (or *Centre me here*);
+  towards / away = body size against the start size, assuming 2.5 m at the start; both × the *Moving around*
+  amount, kept within 3.4 m. Jumps = the lower foot rising above its last half-second, where past positions are
+  first shrunk towards the picture's horizon by the change in body size (so walking away isn't a jump). The
+  horizon is a running straight-line fit of foot height against body size while the feet are down; until it's
+  learnt, a bigger rise is needed. Uses raw (unsmoothed) body size for the jump maths.
 - **Smoothing** is a One Euro filter per landmark coordinate (levels in `SMOOTHING`), applied before retargeting.
   Recordings keep the **raw** landmarks too, so takes can be retargeted again with better methods later.
 - **Mirror:** recorded poses are the dancer's true left and right. "Copy like a mirror" (`state.liveMirror`) only
@@ -127,6 +138,12 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Mocap licences:** CMU (`mocap.cs.cmu.edu`) is free for research and commercial use. Bandai Namco's set
   (CC BY-NC-ND), Motorica and the Cyprus dance DB are non-commercial: fine to try, never ship. AIST++ needs its
   terms checked before shipping. Built-in content must only use data we may ship.
+- **Games** (`?mode=game`): a game adds a scene layer with `App.addLayer({ update(dt, mats), casters(), draw(renderer, pulse) })`,
+  frames the camera with `App.frame('behind')`, turns mirroring off, and swaps the lighting with `App.useLighting(fn)`
+  (never saved; `useLighting(null)` restores). It starts the camera itself with `DM.Live` and only during a round.
+  Hands are hit-tested at 60% along the hand bone. `DM.CatchGame` has hooks for the headless test.
+- **Camera follow:** each frame the camera's target eases towards the hips (x and z), except in the Lighting tab
+  or while a framing glide runs.
 - `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `light-select`. `App.chooseDance(id | 'test')` loads a take for Play.
 
 ## Testing
@@ -135,9 +152,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   saved, that starting the camera offline gives a friendly message (tracker hosts are blocked in the test),
   that a saved take is listed and dances in Play, that the Lighting tab opens a lamp and saves a mirrored move,
   that an avatar saved before a redesign is kept and can be swapped back, the capturing layout, and that the
-  CMU sample imports and dances. It saves screenshots (default `.screenshots/`,
+  CMU sample imports and dances, and a game round (a star at the hand scores, no mirroring). It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_retarget.js` and `node tools/test_bvh.js` after any change to `game/retarget.js`, `game/bvh.js` or the rig.
+- `node tools/test_retarget.js`, `node tools/test_bvh.js` and `node tools/test_travel.js` after any change to tracking, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

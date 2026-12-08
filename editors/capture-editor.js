@@ -8,7 +8,7 @@
 
   const SETTINGS_KEY = 'dancemonkey.capture.settings.v1';
   const settings = Object.assign(
-    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true },
+    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true, travel: 1 },
     DM.Storage.read(SETTINGS_KEY) || {}
   );
   const saveSettings = () => DM.Storage.write(SETTINGS_KEY, settings);
@@ -19,8 +19,6 @@
     [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32],
   ];
 
-  const retargeter = new DM.Retarget.Retargeter(App.skel, DM.TestPoses.stand());
-  const smoother = new DM.Retarget.Smoother(settings.smoothing);
 
   let running = false;
   let starting = false;
@@ -132,9 +130,15 @@
     }),
     chips('Smoothing', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], settings.smoothing, (v) => {
       settings.smoothing = v;
-      smoother.setLevel(v);
+      DM.Live.setSmoothing(v);
       saveSettings();
     }),
+    chips('Moving around', [[0, 'Stay on the spot'], [1, 'Real size'], [2, '2×'], [3, '3×']], settings.travel, (v) => {
+      settings.travel = Number(v);
+      DM.Live.setTravel(settings.travel);
+      saveSettings();
+    }),
+    button('Centre me here', 'wide', () => DM.Live.recentre()),
     mirrorToggle,
     el('h4', 'group', 'Record'),
     chips('Count in', [[0, 'Off'], [3, '3 s'], [5, '5 s']], settings.countdown, (v) => {
@@ -177,13 +181,15 @@
     syncButtons();
     setCapturing(true);
     preview.classList.toggle('mirrored', settings.facing === 'user');
-    smoother.setLevel(settings.smoothing);
     try {
-      await DM.Tracker.start({
+      await DM.Live.start({
+        skel: App.skel,
         video,
         facing: settings.facing,
         model: settings.model,
-        onResult,
+        smoothing: settings.smoothing,
+        travel: settings.travel,
+        onFrame,
         onStatus: setStatus,
       });
       if (!starting) return; // stopped while loading
@@ -192,7 +198,7 @@
       setStatus('Step into view…');
     } catch (err) {
       console.warn(err);
-      DM.Tracker.stop();
+      DM.Live.stop();
       setCapturing(false);
       setStatus(DM.Tracker.explain(err));
     }
@@ -205,7 +211,7 @@
     if (recorder || countdownTimer) stopRecording();
     starting = false;
     running = false;
-    DM.Tracker.stop();
+    DM.Live.stop();
     setCapturing(false);
     if (App.state.pose === 'live') App.setPose('stand');
     setStatus('Camera off.');
@@ -218,28 +224,26 @@
     startCamera();
   }
 
-  function onResult(r) {
+  function onFrame(f) {
     if (!running) return;
-    if (!r) {
+    if (!f) {
       setStatus('Step into view…');
       drawOverlay(null);
       return;
     }
-    const pts = smoother.apply(DM.Retarget.convert(r.world), r.t);
-    const pose = retargeter.pose(pts);
-    drawOverlay(r.image);
-    if (!pose) {
+    drawOverlay(f.image);
+    if (!f.pose) {
       setStatus('Step back so your shoulders and hips are in view.');
       return;
     }
-    setStatus(recorder ? 'Recording' : 'Tracking');
-    App.setLivePose(pose);
+    setStatus(recorder ? 'Recording' : f.move && f.move.y > 0 ? 'Jump!' : 'Tracking');
+    App.setLivePose(f.pose);
     if (recorder) {
-      recorder.add(r.t, pose, r.world);
-      const s = Math.floor(recorder.duration());
-      if (s !== shownSeconds) {
-        shownSeconds = s;
-        recInfo.textContent = `Recording ${time(s)}`;
+      recorder.add(f.t, f.pose, f.world);
+      const sec = Math.floor(recorder.duration());
+      if (sec !== shownSeconds) {
+        shownSeconds = sec;
+        recInfo.textContent = `Recording ${time(sec)}`;
       }
     }
   }

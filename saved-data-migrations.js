@@ -1,0 +1,26 @@
+// Upgrades saved data when a stored format changes.
+// Each step maps an old shape to a new one and is safe to run again.
+// Never require players to clear their data: add a step here instead.
+(function () {
+  const DM = (window.DM = window.DM || {});
+
+  const STEPS = {
+    // dancemonkey.avatar.v1 — { version, parts: [...] }
+    'dancemonkey.avatar.v1': [
+      (data) => {
+        if (!data || typeof data !== 'object') return null;
+        if (!Array.isArray(data.parts)) data.parts = [];
+        if (!data.version) data.version = 1;
+        return data;
+      },
+    ],
+  };
+
+  function upgrade(key, value) {
+    const steps = STEPS[key];
+    if (!steps) return value;
+    return steps.reduce((v, step) => (v == null ? v : step(v)), value);
+  }
+
+  DM.Migrations = { upgrade };
+})();

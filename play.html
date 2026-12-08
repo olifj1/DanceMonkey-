@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#2a1f4a">
+  <title>Dance Monkey</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css?v=0.1.0">
+</head>
+<body class="play">
+  <canvas id="stage" aria-label="Dance floor"></canvas>
+  <div id="error" class="error" hidden></div>
+
+  <header class="top-bar">
+    <a class="pill" href="index.html">‹ Home</a>
+    <button type="button" class="pill" id="mode-toggle">✎ Make</button>
+  </header>
+
+  <!-- Play mode -->
+  <nav class="play-bar" aria-label="Dance controls">
+    <button type="button" class="round" id="play-toggle" aria-label="Pause">❚❚</button>
+    <div class="seg" role="group" aria-label="Speed">
+      <button type="button" data-speed="0.5">½×</button>
+      <button type="button" data-speed="0.75">¾×</button>
+      <button type="button" data-speed="1">1×</button>
+    </div>
+    <button type="button" class="pill" id="mirror-toggle">Mirror</button>
+    <span class="now-playing">Test dance</span>
+  </nav>
+
+  <!-- Make mode -->
+  <aside class="dock" aria-label="Editors">
+    <div class="dock-tabs" id="dock-tabs"></div>
+    <div class="dock-panel" id="dock-panel"></div>
+  </aside>
+
+  <script src="saved-data-migrations.js?v=0.1.0"></script>
+  <script src="engine/math.js?v=0.1.0"></script>
+  <script src="engine/shapes.js?v=0.1.0"></script>
+  <script src="engine/renderer.js?v=0.1.0"></script>
+  <script src="engine/rig.js?v=0.1.0"></script>
+  <script src="engine/camera.js?v=0.1.0"></script>
+  <script src="game/storage.js?v=0.1.0"></script>
+  <script src="game/avatar-data.js?v=0.1.0"></script>
+  <script src="game/avatar.js?v=0.1.0"></script>
+  <script src="game/test-poses.js?v=0.1.0"></script>
+  <script src="game/main.js?v=0.1.0"></script>
+  <script src="editors/editor-shell.js?v=0.1.0"></script>
+  <script src="editors/avatar-editor.js?v=0.1.0"></script>
+  <script src="register-sw.js?v=0.1.0"></script>
+</body>
+</html>

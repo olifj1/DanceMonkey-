@@ -1,0 +1,18 @@
+{
+  "about": "Every storage key the app uses. scope: content (authored game content, to be built in and published), progress (a player's own progress), local (this device's settings), transient (session only). renamed maps old key -> new key.",
+  "keys": {
+    "dancemonkey.avatar.v1": {
+      "store": "localStorage",
+      "scope": "content",
+      "what": "The avatar's parts: shape, size, position, colour and shown/hidden. { version, parts }",
+      "writtenBy": "game/avatar-data.js"
+    },
+    "dancemonkey.editor.tab": {
+      "store": "sessionStorage",
+      "scope": "transient",
+      "what": "Which editor tab was open in Make mode.",
+      "writtenBy": "editors/editor-shell.js"
+    }
+  },
+  "renamed": {}
+}

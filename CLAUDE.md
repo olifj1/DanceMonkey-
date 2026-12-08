@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.2.0** (see `CHANGELOG.md`).
+Current version: **0.3.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -45,20 +45,24 @@ Current version: **0.2.0** (see `CHANGELOG.md`).
 | `play.html` | The scene. `?mode=play` (dance) or `?mode=make` (editors). Switch with the top-right button |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
-| `engine/renderer.js` | `DM.Renderer`: one toon-shaded WebGL program; `upload`, `begin`, `draw(gpu, model, colour, opts)` |
+| `engine/renderer.js` | `DM.Renderer`: soft toon shading, fill light + 2 spotlights with shadow maps; `setLighting`, `renderShadows`, `begin`, `draw` |
 | `engine/rig.js` | `DM.Rig`: biped skeleton, `worldMatrices(skel, pose)`, `mirrorPose`, `blendPoses` |
-| `engine/camera.js` | `DM.OrbitCamera`: drag to orbit, pinch to zoom, tap → `onTap`, `ray()` for picking |
+| `engine/camera.js` | `DM.OrbitCamera`: drag to orbit, pinch to zoom, tap → `onTap`, `ray()` for picking, `glideTo` framings |
 | `game/storage.js` | `DM.Storage`: read (through migrations), write, debounced saves |
 | `game/avatar-data.js` | `DM.AvatarData`: default parts, load/save (`dancemonkey.avatar.v1`) |
-| `game/avatar.js` | `DM.Avatar`: builds a mesh per part, draws it on its bone, tap picking |
+| `game/avatar.js` | `DM.Avatar`: builds a mesh per part, draws it on its bone, shadow `casters`, tap picking |
+| `game/lighting-data.js` | `DM.LightingData`: default lighting, load/save (`dancemonkey.lighting.v1`) |
+| `game/stage.js` | `DM.Stage`: the round cyclorama and the lamp fixtures; lamp picking |
 | `game/test-poses.js` | `DM.TestPoses`: stand, T-pose and a procedural test dance (until real moves exist) |
 | `game/retarget.js` | `DM.Retarget`: MediaPipe landmarks → rig pose (`Retargeter`), One Euro `Smoother`, `convert` (axes) |
 | `game/tracker.js` | `DM.Tracker`: camera + MediaPipe Pose Landmarker (pinned version from CDN), `start` / `stop` / `explain` |
 | `game/takes.js` | `DM.Takes`: takes in IndexedDB (`list`, `get`, `save`, `rename`, `remove`), `Recorder`, `sample(take, t)` |
 | `game/main.js` | `DM.App`: scene state, modes, play bar, frame loop; events via `App.on(fn)` |
-| `editors/editor-shell.js` | `DM.Editors`: the Make dock and its tabs; `register({id, label, render})` |
+| `editors/ui-kit.js` | `DM.UI`: shared panel pieces (`el`, `button`, `slider`, `toggle`, `colourField`, `chips`, `show` formats) |
+| `editors/editor-shell.js` | `DM.Editors`: the Make dock and its tabs; `register({id, label, render, enter?, leave?})` |
 | `editors/avatar-editor.js` | Avatar editor |
-| `editors/capture-editor.js` | Capture tab: camera, live copying, recording and the takes list |
+| `editors/capture-editor.js` | Capture tab: camera, live copying, recording and the takes list; floating camera view and bar |
+| `editors/lighting-editor.js` | Lighting tab |
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/smoke_test.py` | Headless check of every page |
@@ -77,6 +81,23 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   mirroring the X position.
 - The renderer uses Uint16 indices: keep any one mesh under 65,536 vertices.
 - Tap picking uses each part's bounding sphere, preferring smaller parts.
+- **Avatar redesigns:** `DESIGN` in `game/avatar-data.js` numbers the default look. Raising it moves a device's
+  older saved avatar to `dancemonkey.avatar.previous.v1` (never deleted) and starts the new defaults; *Swap with
+  the previous avatar* swaps them. A swapped-in avatar is saved with `onlySaved` so new default parts aren't
+  added to it. Only raise `DESIGN` for a real new look, and say so in the PR.
+
+## Stage and lighting
+- **Cyclorama** (`game/stage.js`, `CYC`): a lathe — floor radius 4.2 m, a 1.6 m curve, wall up to 8 m. The camera
+  stays inside it (`maxDist` 5.2, pitch never below the floor).
+- **Lights** (`game/lighting-data.js`): fill light (`ambient` × `ambientColour`) plus up to two spotlights
+  (`Renderer.MAX_LIGHTS`). Left / right are as the audience sees the stage (the dancer's right). Beam = degrees
+  from the centre to the edge (the editor shows the full width); soft edge blends the outer part of the beam.
+- **Shading:** a soft two-step toon response per light, faded by the beam, then `compress` rolls bright light off
+  instead of clipping. Shadow maps: 1024², depth packed into RGBA (works on every phone), back faces drawn into
+  the map, a small normal offset and slope bias against acne, 5-tap softening. Only the avatar casts shadows;
+  the cyclorama and lamps don't. Lamps don't receive shadows.
+- Changing lighting: edit the object, then `App.lightingChanged()` (re-applies and saves). The Lighting tab glides
+  the camera to the 'rig' framing (`App.frame`) and back to 'dancer' when left.
 
 ## Camera tracking
 - **Tracker files** come from `cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@<VERSION>` and
@@ -92,15 +113,18 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   Recordings keep the **raw** landmarks too, so takes can be retargeted again with better methods later.
 - **Mirror:** recorded poses are the dancer's true left and right. "Copy like a mirror" (`state.liveMirror`) only
   changes what's shown live; Play's Mirror button mirrors any dance.
+- While the camera runs, `body.capturing` makes the scene full screen, tucks the dock away (`.peek` brings it back
+  over the scene via the bar's *Settings*), and shows the floating `.capture-pip` and `.capture-bar`.
 - The camera runs only while the Capture tab is open in Make; leaving the tab, switching to Play or hiding the
   app stops it (`leave`, the `mode` event, `visibilitychange`).
-- `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`. `App.chooseDance(id | 'test')` loads a take for Play.
+- `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `light-select`. `App.chooseDance(id | 'test')` loads a take for Play.
 
 ## Testing
 - `python3 tools/smoke_test.py [folder]` serves the repo, blocks service workers, opens every page (landscape
   and portrait), fails on page errors, console errors or 404s, checks tap-to-select, that a paired edit is
   saved, that starting the camera offline gives a friendly message (tracker hosts are blocked in the test),
-  and that a saved take is listed and dances in Play. It saves screenshots (default `.screenshots/`,
+  that a saved take is listed and dances in Play, that the Lighting tab opens a lamp and saves a mirrored move,
+  that an avatar saved before a redesign is kept and can be swapped back, and the capturing layout. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
 - `node tools/test_retarget.js` after any change to `game/retarget.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
@@ -111,5 +135,6 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 ## Gotchas
 - An absolutely positioned `<canvas>` with `height: auto` uses its own pixel size, not the space between
   `top` and `bottom`: always give `#stage` an explicit width and height.
+- `DM.Editors` reads the remembered tab before any tab opens (opening the first tab overwrites it).
 - `input type=color` opens iPhone's full-screen picker. SideScroll's inline colour picker should be ported (TASKS).
 - The app name matches a well-known song; fine for development, worth rechecking before the app stores.

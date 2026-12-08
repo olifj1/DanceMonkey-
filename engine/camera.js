@@ -11,9 +11,39 @@
     this.dist = opts.dist ?? 3.6;
     this.fov = opts.fov ?? 0.75;
     this.minDist = 1.2;
-    this.maxDist = 7;
+    this.maxDist = 5.2; // stay inside the cyclorama
     this.onTap = null;
   }
+
+  // Glide to a framing: { target, yaw, pitch, dist, fov } (any of them).
+  // Touching the screen stops the glide.
+  OrbitCamera.prototype.glideTo = function (goal) {
+    this.goal = Object.assign({}, goal);
+  };
+
+  // Call every frame with the seconds since the last one.
+  OrbitCamera.prototype.update = function (dt) {
+    const g = this.goal;
+    if (!g) return;
+    const k = 1 - Math.exp(-dt * 6);
+    let moving = false;
+    const ease = (cur, want) => {
+      const next = cur + (want - cur) * k;
+      if (Math.abs(want - next) > 1e-3) moving = true;
+      return Math.abs(want - next) > 1e-4 ? next : want;
+    };
+    if (g.target) this.target = this.target.map((c, i) => ease(c, g.target[i]));
+    if (g.yaw !== undefined) {
+      // Turn the short way round.
+      let d = g.yaw - this.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.yaw = ease(this.yaw, this.yaw + d);
+    }
+    if (g.pitch !== undefined) this.pitch = ease(this.pitch, g.pitch);
+    if (g.dist !== undefined) this.dist = ease(this.dist, g.dist);
+    if (g.fov !== undefined) this.fov = ease(this.fov, g.fov);
+    if (!moving) this.goal = null;
+  };
 
   OrbitCamera.prototype.eye = function () {
     const cp = Math.cos(this.pitch);
@@ -51,6 +81,7 @@
     let tap = null;
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId);
+      this.goal = null;
       pts.set(e.pointerId, [e.clientX, e.clientY]);
       tap = pts.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
       if (pts.size === 2) {
@@ -66,7 +97,7 @@
       if (tap && Math.hypot(cur[0] - tap.x, cur[1] - tap.y) > 8) tap = null;
       if (pts.size === 1) {
         this.yaw -= (cur[0] - prev[0]) * 0.008;
-        this.pitch = clamp(this.pitch + (cur[1] - prev[1]) * 0.006, -0.35, 1.3);
+        this.pitch = clamp(this.pitch + (cur[1] - prev[1]) * 0.006, -0.08, 1.3);
       } else if (pts.size === 2) {
         const [a, b] = [...pts.values()];
         const d = Math.hypot(a[0] - b[0], a[1] - b[1]);

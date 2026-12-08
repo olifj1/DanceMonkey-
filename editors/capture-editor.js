@@ -29,23 +29,16 @@
   let shownSeconds = -1;
   let lastStatus = '';
 
-  const el = (tag, cls, text) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
-  };
-  const button = (text, cls, onClick) => {
-    const b = el('button', cls, text);
-    b.type = 'button';
-    b.addEventListener('click', onClick);
-    return b;
-  };
+  const { el, button, chips } = DM.UI;
   const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   // ---- Panel (built once and kept, so the live video isn't torn down) ----
   const root = el('div', 'capture');
   const status = el('p', 'capture-status', 'The avatar copies whoever is in front of the camera.');
+
+  // While the camera runs, the scene goes full screen: the camera view floats
+  // in a corner, the panel tucks away, and a bar holds Record, Camera off and
+  // Settings (which brings the panel back over the scene).
   const preview = el('div', 'capture-preview');
   const video = el('video');
   video.muted = true;
@@ -53,29 +46,36 @@
   video.setAttribute('muted', '');
   const overlay = el('canvas');
   preview.append(video, overlay);
-  preview.hidden = true;
+  const pipCaption = el('div', 'capture-pip-caption', '');
+  const pip = el('div', 'capture-pip');
+  pip.append(preview, pipCaption);
+  pip.hidden = true;
+  document.body.append(pip);
+
+  const bar = el('nav', 'capture-bar');
+  bar.setAttribute('aria-label', 'Camera controls');
+  const barRecord = button('● Record', 'record-round', () => (recorder || countdownTimer ? stopRecording() : beginCountdown()));
+  const barStop = button('Camera off', 'pill', () => stopCamera());
+  const barPanel = button('Settings', 'pill', () => {
+    const peek = !document.body.classList.contains('peek');
+    document.body.classList.toggle('peek', peek);
+    barPanel.classList.toggle('on', peek);
+  });
+  bar.append(barStop, barRecord, barPanel);
+  document.body.append(bar);
+
+  function setCapturing(on) {
+    pip.hidden = !on;
+    document.body.classList.toggle('capturing', on);
+    if (!on) {
+      document.body.classList.remove('peek');
+      barPanel.classList.remove('on');
+    }
+  }
 
   const startBtn = button('Start camera', 'primary wide', () => (running || starting ? stopCamera() : startCamera()));
   const recordBtn = button('● Record', 'record wide', () => (recorder || countdownTimer ? stopRecording() : beginCountdown()));
   const recInfo = el('p', 'hint', '');
-
-  function chips(label, options, value, onPick) {
-    const wrap = el('div', 'field');
-    wrap.append(el('div', 'field-label', label));
-    const row = el('div', 'chips');
-    const set = (v) => row.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.v === String(v)));
-    for (const [v, text] of options) {
-      const c = button(text, 'chip', () => {
-        set(v);
-        onPick(v);
-      });
-      c.dataset.v = String(v);
-      row.append(c);
-    }
-    set(value);
-    wrap.append(row);
-    return wrap;
-  }
 
   const mirrorToggle = el('label', 'toggle');
   const mirrorBox = el('input');
@@ -91,7 +91,6 @@
 
   root.append(
     status,
-    preview,
     startBtn,
     el('p', 'hint', 'Prop the phone up, step back until your whole body is in view, and use good light.'),
     chips('Camera', [['user', 'Front'], ['environment', 'Back']], settings.facing, (v) => {
@@ -125,6 +124,7 @@
     if (text === lastStatus) return;
     lastStatus = text;
     status.textContent = text;
+    pipCaption.textContent = text;
   }
 
   function syncButtons() {
@@ -133,9 +133,11 @@
     if (startBtn.textContent !== startText) startBtn.textContent = startText;
     startBtn.classList.toggle('primary', !live);
     const recText = recorder ? '■ Stop and save' : countdownTimer ? 'Cancel' : '● Record';
-    if (recordBtn.textContent !== recText) recordBtn.textContent = recText;
-    recordBtn.disabled = !running;
-    recordBtn.classList.toggle('on', !!recorder);
+    for (const b of [recordBtn, barRecord]) {
+      if (b.textContent !== recText) b.textContent = recText;
+      b.disabled = !running;
+      b.classList.toggle('on', !!recorder);
+    }
   }
 
   // ---- Camera ----------------------------------------------------------
@@ -143,7 +145,7 @@
     if (running || starting) return;
     starting = true;
     syncButtons();
-    preview.hidden = false;
+    setCapturing(true);
     preview.classList.toggle('mirrored', settings.facing === 'user');
     smoother.setLevel(settings.smoothing);
     try {
@@ -161,7 +163,7 @@
     } catch (err) {
       console.warn(err);
       DM.Tracker.stop();
-      preview.hidden = true;
+      setCapturing(false);
       setStatus(DM.Tracker.explain(err));
     }
     starting = false;
@@ -174,7 +176,7 @@
     starting = false;
     running = false;
     DM.Tracker.stop();
-    preview.hidden = true;
+    setCapturing(false);
     if (App.state.pose === 'live') App.setPose('stand');
     setStatus('Camera off.');
     syncButtons();

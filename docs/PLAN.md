@@ -12,6 +12,8 @@ with simple gestures.
 - **Everything made on the phone.** No external 3D tools: our own 3D biped rig, and avatars built from simple
   shapes (capsules, ellipsoids, rounded boxes, cones, lathe profiles) with colour pickers. A stylised,
   geometric look, not sculpted detail.
+- **A neutral, simple default avatar** (slim, short hair, top and trousers); players change it in the Wardrobe.
+- **A cyclorama stage with two front spotlights and real shadows**, all editable.
 - **Standard bone names**, so a .glb or other motion data could still be mapped on later if wanted.
 - **One data model:** a routine is a song plus moves placed on a beat timeline. Learn, Create and the Routine
   editor all use it.
@@ -29,7 +31,8 @@ with simple gestures.
 | Moves | A clip of poses, a whole number of beats long; name, icon, difficulty | **Moves**: record with the camera, pose by hand on keyframes, trim to the beat, clean up jitter, preview slow / mirrored |
 | Songs | Audio, BPM, first-beat offset, sections | **Songs**: tap along to set the beat, mark verses and choruses |
 | Routines | Song + moves on a beat timeline, blends, practice sections | **Routines**: the shared timeline, with extra author options |
-| Stages | Floor, backdrop, lights, camera angles | **Stage**: placed in the scene with a transform pad |
+| Lighting | Spotlights, fill light, backdrop colour | **Lighting** (built: 0.3.0) |
+| Stages | Stage shape, props, camera angles for Play | **Stage**: placed in the scene with a transform pad |
 | Rewards | Stars, unlocks (outfits, stages) | A small rules page, later |
 
 ## Player modes
@@ -44,11 +47,13 @@ with simple gestures.
 1. **App shell, engine start and Avatar editor.** *(0.1.0, done)* Start page, PWA, storage rules, toon
    WebGL renderer, shape generators, biped skeleton, orbit camera, geometric avatar, test dance with speed and
    mirror, Make dock with the Avatar editor.
-2. **Camera tracking, part 1** *(0.2.0)*: live copying in a Capture tab, recording takes, dancing takes in
-   Play. **Part 2:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
+2. **Camera tracking.** Part 1 *(0.2.0, done)*: live copying in a Capture tab, recording takes, dancing
+   takes in Play. Then *(0.3.0)* the stage, lighting and new avatar look: cyclorama, two spotlights with
+   shadows, Lighting tab, full-screen capture view, slim neutral avatar.
+   **Part 2, next:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
    clean-up tools (smoothing strength on saved takes, foot locking, trimming, finding the beat).
-   Moved ahead of the editors below because it decides how both players and the built-in routines are made:
-   the same tools for both.
+   Tracking comes before the editors below because it decides how both players and the built-in routines are
+   made: the same tools for both.
 3. **Rig editor and pose editor.** Move joints in 3D; pose bones with a rotate pad; keyframes on beats.
 4. **Moves and Songs.** Move clips as data, music clock (Web Audio) driving the dance, Song editor.
 5. **Routines and Learn mode.** The shared beat timeline, section looping, countdown, blends between moves.

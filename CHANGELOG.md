@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.3.0 — 8 December 2026
+A proper stage, lighting with shadows, and a new look for the avatar.
+- **New avatar:** slimmer, gender-neutral and simple — short hair, eyes, a plain top with short sleeves,
+  trousers and trainers. Narrower shoulders and hips on the rig. An avatar edited before this change is kept
+  safely, and *Swap with the previous avatar* (bottom of the Avatar list) brings it back (and swaps again).
+- **Cyclorama:** the floor curves smoothly up into a round wall all the way round, so there's never a corner
+  or edge behind the dancer, from any angle.
+- **Two spotlights** in front and above, one left and one right, aimed at the dancer, with **real shadows**
+  (one from each light). Lamps hang on poles. A soft fill light keeps the shadows from going black.
+- **Lighting tab** in Make: tap a lamp (the camera pulls back so both are in view) or pick it from the list.
+  On / off, shadows on / off, colour, brightness, beam width, soft edge, where it hangs and where it points.
+  Left and right change together, mirrored, unless *Both sides* is off. Fill light brightness and colour,
+  backdrop colour, and Reset. Saved on the device.
+- **Capture:** while the camera runs the scene goes full screen; the camera view floats in the top corner
+  with its status, the panel tucks away, and a bar holds *Camera off*, *Record* and *Settings* (brings the panel back).
+- Fixed: Make mode now reopens the tab you were last on.
+
 ## 0.2.0 — 8 December 2026
 Camera tracking: the avatar copies a dancer, and dances can be recorded.
 - **Capture** tab in Make: start the front or back camera and the avatar copies whoever is in view, live,

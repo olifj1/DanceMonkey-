@@ -23,11 +23,13 @@
   const camera = new DM.OrbitCamera();
   camera.attach(canvas);
 
-  const floor = renderer.upload(DM.Shapes.disc(2.4));
-  const floorColour = DM.Renderer.hex('#d9c9f2');
-  const ring = renderer.upload(DM.Shapes.flare(2.4, 2.45, 0.04));
-  const ringColour = DM.Renderer.hex('#c9a8f0');
-  const shadow = renderer.upload(DM.Shapes.disc(0.3));
+  const lighting = DM.LightingData.load();
+  const stage = new DM.Stage(renderer);
+  function applyLighting() {
+    renderer.setLighting(lighting);
+    stage.setLighting(lighting);
+  }
+  applyLighting();
 
   const state = {
     mode: 'play',
@@ -44,6 +46,8 @@
     time: 0, // seconds into the take
     livePose: null, // latest pose from the camera
     liveMirror: true, // show the camera pose like a mirror
+    selectedLight: null, // light id, in the Lighting tab
+    bothLights: true, // edit the left and right spotlights together
   };
 
   const listeners = new Set();
@@ -57,7 +61,49 @@
     state,
     parts,
     skel,
+    lighting,
     emit,
+    lightById: (id) => lighting.lights.find((l) => l.id === id) || null,
+    // The light and, when editing both together, its pair.
+    lightTargets(light) {
+      const out = [light];
+      if (state.bothLights && light.pair) {
+        const other = App.lightById(light.pair);
+        if (other) out.push(other);
+      }
+      return out;
+    },
+    // Camera framings: 'dancer' (the usual view) or 'rig' (wide, showing the lamps).
+    frame(view) {
+      if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
+      else camera.glideTo({ target: [0, 0.68, 0], pitch: 0.12, dist: 3.6, fov: 0.75 });
+    },
+    selectLight(id) {
+      if (state.selectedLight === id) return;
+      state.selectedLight = id;
+      emit('light-select');
+    },
+    lightingChanged() {
+      applyLighting();
+      DM.LightingData.save(lighting);
+    },
+    resetLighting() {
+      const fresh = DM.LightingData.reset();
+      Object.keys(lighting).forEach((k) => delete lighting[k]);
+      Object.assign(lighting, fresh);
+      applyLighting();
+      state.selectedLight = null;
+      emit('light-select');
+    },
+    hasPreviousAvatar: () => DM.AvatarData.hasPrevious(),
+    swapPreviousAvatar() {
+      const other = DM.AvatarData.swapPrevious(parts.map((p) => Object.assign({}, p)));
+      if (!other) return;
+      parts.splice(0, parts.length, ...other);
+      parts.forEach((p) => avatar.rebuild(p));
+      state.selected = null;
+      emit('select');
+    },
     on(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -202,7 +248,12 @@
   let lastMats = null;
   camera.onTap = (x, y, w, h) => {
     if (state.mode !== 'make' || !lastMats) return;
-    const hit = avatar.pick(camera.ray(x, y, w, h), lastMats);
+    const ray = camera.ray(x, y, w, h);
+    if (DM.Editors && DM.Editors.isOpen('lighting')) {
+      App.selectLight(stage.pick(ray));
+      return;
+    }
+    const hit = avatar.pick(ray, lastMats);
     App.select(hit ? hit.id : null);
   };
 
@@ -224,6 +275,7 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    camera.update(dt);
     if (state.playing && state.pose === 'dance') {
       state.beat += (dt * state.bpm * state.speed) / 60;
       if (state.clip) {
@@ -238,23 +290,18 @@
     lastMats = mats;
 
     const aspect = renderer.resize();
+    renderer.renderShadows(avatar.casters(mats));
     renderer.begin(camera.matrices(aspect));
-    const ident = DM.Math.m4.ident();
-    renderer.draw(floor, ident, floorColour);
-    renderer.draw(ring, DM.Math.m4.fromRT([0, 0, 0, 1], [0, 0.04, 0]), ringColour, { doubleSided: true });
-    const hips = mats[skel.index.hips];
-    renderer.draw(shadow, DM.Math.m4.fromRT([0, 0, 0, 1], [hips[12], 0.003, hips[14]]), [0, 0, 0], {
-      alpha: 0.16,
-      unlit: true,
-      noDepthWrite: true,
-    });
+    const pulse = 0.5 + 0.5 * Math.sin(now / 180);
+    const lightingOpen = state.mode === 'make' && DM.Editors && DM.Editors.isOpen('lighting');
+    stage.draw(lightingOpen ? state.selectedLight : null, pulse);
 
     let highlight = null;
-    if (state.mode === 'make' && state.selected) {
+    if (state.mode === 'make' && state.selected && DM.Editors && DM.Editors.isOpen('avatar')) {
       const sel = partById(state.selected);
       if (sel) highlight = new Set(App.editTargets(sel).map((p) => p.id));
     }
-    avatar.draw(mats, highlight, 0.5 + 0.5 * Math.sin(now / 180));
+    avatar.draw(mats, highlight, pulse);
     requestAnimationFrame(frame);
   }
 

@@ -25,6 +25,10 @@ PAGES = [
     ('make-portrait', 'play.html?mode=make', None, (390, 844)),
     ('capture-landscape', 'play.html?mode=make', 'capture', (844, 390)),
     ('take-playing', 'play.html?mode=make', 'take', (844, 390)),
+    ('lighting-landscape', 'play.html?mode=make', 'lighting', (844, 390)),
+    ('lighting-portrait', 'play.html?mode=make', 'lighting', (390, 844)),
+    ('capturing-view', 'play.html?mode=make', 'capturing', (844, 390)),
+    ('previous-avatar', 'play.html?mode=make', 'previous', (844, 390)),
 ]
 # The camera tracker downloads from these hosts; the test machine is offline,
 # so failures to reach them are expected here and checked separately.
@@ -44,6 +48,67 @@ with sync_playwright() as p:
         page.route('**/*', lambda route: route.abort() if expected(route.request.url) else route.continue_())
         page.goto(base + path)
         page.wait_for_timeout(1200)
+        if action == 'lighting':
+            # The Lighting tab frames the lamps; tapping one opens it; edits are saved.
+            page.evaluate("DM.Editors.open('lighting')")
+            page.wait_for_timeout(1500)
+            page.evaluate("DM.App.selectLight('spot.L')")
+            page.wait_for_timeout(300)
+            title = page.locator('.part-title').all_text_contents()
+            print(f'{name}: light page ->', title)
+            if title != ['Spotlight (left)']:
+                problems.append(f'{name}: light page did not open: {title}')
+            # Sliders: brightness, beam, soft edge, then the lamp's left / right.
+            page.locator('.dock-panel input[type=range]').nth(3).evaluate(
+                "el => { el.value = 3.5; el.dispatchEvent(new Event('input')); }")
+            page.wait_for_timeout(600)
+            page.reload()
+            page.wait_for_timeout(1500)
+            xs = page.evaluate("DM.App.lighting.lights.map(l => l.pos[0])")
+            print(f'{name}: lamp x after moving left lamp ->', xs)
+            if not (abs(xs[0] - 3.5) < 0.06 and abs(xs[1] + 3.5) < 0.06):  # left lamp moved, right mirrored
+                problems.append(f'{name}: mirrored lamp move not saved: {xs}')
+            page.evaluate("localStorage.clear()")
+            page.reload()
+            page.wait_for_timeout(1500)
+            page.evaluate("DM.App.selectLight('spot.L')")
+            page.wait_for_timeout(1200)
+        if action == 'previous':
+            # An avatar saved before the redesign is kept aside, the new look starts, and it can be swapped back.
+            page.evaluate('''() => {
+                localStorage.setItem('dancemonkey.avatar.v1', JSON.stringify({ version: 1, parts: [
+                    { id: 'head', name: 'Head', group: 'Body', bone: 'head', kind: 'blob', colour: '#ff0000', rx: 0.15, ry: 0.16, rz: 0.15, at: [0, 0.13, 0], show: true },
+                    { id: 'skirt', name: 'Skirt', group: 'Clothes', bone: 'hips', kind: 'flare', colour: '#ff6fae', rTop: 0.15, rBottom: 0.25, length: 0.22, at: [0, 0.02, 0], show: true }
+                ] }));
+            }''')
+            page.reload()
+            page.wait_for_timeout(1000)
+            page.evaluate("DM.Editors.open('avatar')")
+            first = page.evaluate("[DM.App.partById('skirt') === null, DM.App.partById('head').colour, !!localStorage.getItem('dancemonkey.avatar.previous.v1')]")
+            print(f'{name}: after redesign (no skirt, new head colour, previous kept) ->', first)
+            if first[0] is not True or first[1] == '#ff0000' or first[2] is not True:
+                problems.append(f'{name}: redesign switch-over wrong: {first}')
+            page.on('dialog', lambda d: d.accept())
+            page.get_by_text('Swap with the previous avatar').click()
+            page.wait_for_timeout(600)
+            page.reload()
+            page.wait_for_timeout(1000)
+            back = page.evaluate("[DM.App.parts.length, DM.App.partById('head').colour, !!DM.App.partById('skirt')]")
+            print(f'{name}: after swapping back ->', back)
+            if back != [2, '#ff0000', True]:
+                problems.append(f'{name}: swap to previous avatar wrong: {back}')
+            page.evaluate("localStorage.clear()")
+        if action == 'capturing':
+            # What the scene looks like while the camera runs (simulated: no real camera here).
+            page.evaluate("DM.Editors.open('capture')")
+            page.evaluate('''() => {
+                document.body.classList.add('capturing');
+                document.querySelector('.capture-pip').hidden = false;
+                document.querySelector('.capture-pip-caption').textContent = 'Tracking';
+                DM.App.setPose('live');
+                DM.App.setLivePose(DM.TestPoses.testDance(1.0));
+            }''')
+            page.wait_for_timeout(800)
         if action in ('tap', 'capture', 'take'):
             page.evaluate(f"DM.Editors.open('{'avatar' if action == 'tap' else 'capture'}')")
             page.wait_for_timeout(200)

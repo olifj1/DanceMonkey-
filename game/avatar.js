@@ -72,6 +72,17 @@
     }
   };
 
+  // What casts shadows: every shown part, on its bone.
+  Avatar.prototype.casters = function (worldMats) {
+    const out = [];
+    for (const p of this.parts) {
+      if (p.show === false) continue;
+      const b = this.built.get(p.id);
+      if (b) out.push({ gpu: b.gpu, model: worldMats[b.boneIndex], doubleSided: p.kind === 'flare' });
+    }
+    return out;
+  };
+
   // Nearest shown part hit by a ray, using each part's bounding sphere.
   Avatar.prototype.pick = function (ray, worldMats) {
     let best = null;

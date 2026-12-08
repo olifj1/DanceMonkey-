@@ -6,12 +6,11 @@
   const App = DM.App;
   if (!App) return; // the scene failed to start
 
+  const { el, slider, toggle, colourField } = DM.UI;
   const GROUPS = ['Body', 'Face', 'Hair', 'Clothes'];
 
   // Slider settings per shape kind. show: how the value is written for people.
-  const cm2 = (v) => `${Math.round(v * 200)} cm`; // radius or half size, shown as full width
-  const cm = (v) => `${Math.round(v * 100)} cm`;
-  const pc = (v) => `${Math.round(v * 100)}%`;
+  const { cm, cm2, pc } = DM.UI.show;
   const SIZE = {
     limb: [
       { f: 'r1', label: 'Thickness at the joint', min: 0.01, max: 0.15, step: 0.002, show: cm2 },
@@ -41,13 +40,6 @@
     { i: 1, label: 'Up / down', min: -0.3, max: 0.4 },
     { i: 2, label: 'Back / front', min: -0.3, max: 0.3 },
   ];
-
-  const el = (tag, cls, text) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
-  };
 
   function poseRow() {
     const row = el('div', 'chips');
@@ -88,42 +80,20 @@
         panel.append(row);
       }
     }
+    if (App.hasPreviousAvatar()) {
+      const swap = el('button', 'wide', 'Swap with the previous avatar');
+      swap.type = 'button';
+      swap.addEventListener('click', () => {
+        if (confirm('Swap to the avatar you had before the new look? You can swap back the same way.')) App.swapPreviousAvatar();
+      });
+      panel.append(swap);
+    }
     const reset = el('button', 'danger wide', 'Reset the whole avatar');
     reset.type = 'button';
     reset.addEventListener('click', () => {
       if (confirm('Put every part back to how it started? This can’t be undone.')) App.resetAvatar();
     });
     panel.append(reset);
-  }
-
-  function slider(label, value, min, max, step, show, onInput) {
-    const wrap = el('label', 'field');
-    const top = el('div', 'field-label');
-    const val = el('span', 'field-value', show(value));
-    top.append(document.createTextNode(label), val);
-    const input = el('input');
-    input.type = 'range';
-    input.min = min;
-    input.max = max;
-    input.step = step;
-    input.value = value;
-    input.addEventListener('input', () => {
-      const v = Number(input.value);
-      val.textContent = show(v);
-      onInput(v);
-    });
-    wrap.append(top, input);
-    return wrap;
-  }
-
-  function toggle(label, on, onChange) {
-    const wrap = el('label', 'toggle');
-    const box = el('input');
-    box.type = 'checkbox';
-    box.checked = on;
-    box.addEventListener('change', () => onChange(box.checked));
-    wrap.append(box, el('span', null, label));
-    return wrap;
   }
 
   function partPage(panel, part) {
@@ -151,19 +121,14 @@
     }
     panel.append(flags);
 
-    const colour = el('label', 'field');
-    colour.append(el('div', 'field-label', 'Colour'));
-    const input = el('input');
-    input.type = 'color';
-    input.value = part.colour;
-    input.addEventListener('input', () => {
-      targets().forEach((t) => {
-        t.colour = input.value;
-        App.partChanged(t, { shape: false });
-      });
-    });
-    colour.append(input);
-    panel.append(colour);
+    panel.append(
+      colourField('Colour', part.colour, (value) => {
+        targets().forEach((t) => {
+          t.colour = value;
+          App.partChanged(t, { shape: false });
+        });
+      })
+    );
 
     panel.append(el('h4', 'group', 'Size'));
     for (const s of SIZE[part.kind] || []) {

@@ -5,12 +5,24 @@
   const DM = (window.DM = window.DM || {});
 
   const STEPS = {
-    // dancemonkey.avatar.v1 — { version, parts: [...] }
+    // dancemonkey.avatar.v1 — { version, design, onlySaved?, parts: [...] }
+    // (a missing design means 1; game/avatar-data.js moves older designs aside)
     'dancemonkey.avatar.v1': [
       (data) => {
         if (!data || typeof data !== 'object') return null;
         if (!Array.isArray(data.parts)) data.parts = [];
         if (!data.version) data.version = 1;
+        return data;
+      },
+    ],
+    'dancemonkey.avatar.previous.v1': [
+      (data) => (data && Array.isArray(data.parts) ? data : null),
+    ],
+    // dancemonkey.lighting.v1 — { version, ambient, ambientColour, backdrop, lights: [...] }
+    'dancemonkey.lighting.v1': [
+      (data) => {
+        if (!data || typeof data !== 'object') return null;
+        if (!Array.isArray(data.lights)) data.lights = [];
         return data;
       },
     ],

@@ -89,6 +89,33 @@
 
   const takesList = el('div', 'takes');
 
+  // Import a mocap file (BVH) as a take, made the same way as a camera take.
+  const importInfo = el('p', 'hint', '');
+  const fileInput = el('input');
+  fileInput.type = 'file';
+  fileInput.hidden = true; // no "accept" filter: iPhone greys out .bvh files it doesn't recognise
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files && fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    const name = file.name.replace(/\.[^.]+$/, '');
+    if (!/\.bvh$/i.test(file.name)) {
+      importInfo.textContent = 'That isn’t a .bvh file. Choose a BVH motion file.';
+      return;
+    }
+    importInfo.textContent = `Importing “${name}”…`;
+    try {
+      const take = DM.BVH.toTake(DM.BVH.parse(await file.text()), App.skel, name);
+      await DM.Takes.save(take);
+      importInfo.textContent = `Imported “${name}” (${time(take.duration)}). Press ▶ to watch it.`;
+      App.emit('takes');
+    } catch (err) {
+      console.warn(err);
+      importInfo.textContent = `Couldn’t import “${name}”: ${err.message || err}`;
+    }
+  });
+  const importBtn = button('Import a mocap file (BVH)…', 'wide', () => fileInput.click());
+
   root.append(
     status,
     startBtn,
@@ -117,7 +144,10 @@
     recordBtn,
     recInfo,
     el('h4', 'group', 'Takes'),
-    takesList
+    takesList,
+    importBtn,
+    fileInput,
+    importInfo
   );
 
   function setStatus(text) {
@@ -338,7 +368,7 @@
             App.emit('takes');
           }
         });
-        name.append(el('span', 'part-name', t.name), el('span', 'take-length', time(t.duration)));
+        name.append(el('span', 'part-name', t.name), el('span', 'take-length', (t.source === 'bvh' ? 'mocap · ' : '') + time(t.duration)));
         const play = button('▶', 'eye', () => {
           stopCamera();
           App.setMode('play');

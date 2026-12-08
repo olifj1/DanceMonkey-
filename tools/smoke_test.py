@@ -29,6 +29,7 @@ PAGES = [
     ('lighting-portrait', 'play.html?mode=make', 'lighting', (390, 844)),
     ('capturing-view', 'play.html?mode=make', 'capturing', (844, 390)),
     ('previous-avatar', 'play.html?mode=make', 'previous', (844, 390)),
+    ('bvh-import', 'play.html?mode=make', 'import', (844, 390)),
 ]
 # The camera tracker downloads from these hosts; the test machine is offline,
 # so failures to reach them are expected here and checked separately.
@@ -98,6 +99,22 @@ with sync_playwright() as p:
             if back != [2, '#ff0000', True]:
                 problems.append(f'{name}: swap to previous avatar wrong: {back}')
             page.evaluate("localStorage.clear()")
+        if action == 'import':
+            # Import the CMU sample as a take, then dance it in Play.
+            page.evaluate("DM.Editors.open('capture')")
+            page.wait_for_timeout(200)
+            page.locator('.capture input[type=file]').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'cmu_60_01_start.bvh'))
+            page.wait_for_timeout(1500)
+            info = page.get_by_text('Imported').all_text_contents()
+            print(f'{name}: import ->', info)
+            if not info:
+                problems.append(f'{name}: BVH import did not finish')
+            page.locator('.take-row .eye').first.click()
+            page.wait_for_timeout(1500)
+            state = page.evaluate("[DM.App.state.mode, DM.App.state.clip && DM.App.state.clip.source]")
+            print(f'{name}: dancing ->', state)
+            if state != ['play', 'bvh']:
+                problems.append(f'{name}: imported take did not dance: {state}')
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).
             page.evaluate("DM.Editors.open('capture')")

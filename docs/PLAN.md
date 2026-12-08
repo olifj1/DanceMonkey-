@@ -50,6 +50,8 @@ with simple gestures.
 2. **Camera tracking.** Part 1 *(0.2.0, done)*: live copying in a Capture tab, recording takes, dancing
    takes in Play. Then *(0.3.0)* the stage, lighting and new avatar look: cyclorama, two spotlights with
    shadows, Lighting tab, full-screen capture view, slim neutral avatar.
+   Then *(0.4.0)* **BVH mocap import** through the same retargeting, so professional mocap (CMU, free for
+   commercial use) can be compared with and used alongside camera takes.
    **Part 2, next:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
    clean-up tools (smoothing strength on saved takes, foot locking, trimming, finding the beat).
    Tracking comes before the editors below because it decides how both players and the built-in routines are

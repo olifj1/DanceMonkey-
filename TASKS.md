@@ -43,7 +43,16 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
      over the scene; tap it again to hide. Record / stop from the bar works. *Camera off* brings the panel back.
   7. Smoothness: does it still run smoothly with the shadows (play, and while the camera is tracking)?
 
+- **0.4.0 mocap import:**
+  1. Unzip your CMU pack in the Files app. In Make → Capture, scroll to Takes → **Import a mocap file (BVH)…**,
+     pick `60/60_01.bvh`. After a moment: *Imported “60_01” (0:18)*, and it appears in the list marked *mocap*.
+  2. Tap **▶**: Play dances the salsa. Speed and Mirror work. The dancer moves around the stage as recorded.
+  3. Import its partner, `61/61_01.bvh`, and compare: they're the two halves of the same dance.
+  4. Try a few more (different subjects when you download them). Note any that fail and the message shown.
+  5. Close and reopen: imported takes are kept.
+
 ## Next
+- **Camera follows the dancer** (optional in Play) for takes that travel, so they stay in frame.
 - **Tracking part 2 — video import:** pick a video from Photos, process every frame with the Accurate / heavy model
   (not in real time), save it as a take. Progress bar; can be cancelled.
 - **Clean-up tools for takes:** re-smooth from the raw landmarks, foot locking (feet planted while on the floor),

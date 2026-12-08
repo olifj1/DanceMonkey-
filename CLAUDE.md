@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.3.0** (see `CHANGELOG.md`).
+Current version: **0.4.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -56,6 +56,7 @@ Current version: **0.3.0** (see `CHANGELOG.md`).
 | `game/test-poses.js` | `DM.TestPoses`: stand, T-pose and a procedural test dance (until real moves exist) |
 | `game/retarget.js` | `DM.Retarget`: MediaPipe landmarks → rig pose (`Retargeter`), One Euro `Smoother`, `convert` (axes) |
 | `game/tracker.js` | `DM.Tracker`: camera + MediaPipe Pose Landmarker (pinned version from CDN), `start` / `stop` / `explain` |
+| `game/bvh.js` | `DM.BVH`: `parse` BVH text, `pose` (forward kinematics), `toTake` (via the camera retargeting) |
 | `game/takes.js` | `DM.Takes`: takes in IndexedDB (`list`, `get`, `save`, `rename`, `remove`), `Recorder`, `sample(take, t)` |
 | `game/main.js` | `DM.App`: scene state, modes, play bar, frame loop; events via `App.on(fn)` |
 | `editors/ui-kit.js` | `DM.UI`: shared panel pieces (`el`, `button`, `slider`, `toggle`, `colourField`, `chips`, `show` formats) |
@@ -67,6 +68,7 @@ Current version: **0.3.0** (see `CHANGELOG.md`).
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/smoke_test.py` | Headless check of every page |
 | `tools/test_retarget.js` | Round-trip test of the retargeting (no camera needed) |
+| `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
 
 Scripts are plain globals under `window.DM`, loaded in order by `play.html` (engine → game → editors).
 
@@ -117,6 +119,14 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   over the scene via the bar's *Settings*), and shows the floating `.capture-pip` and `.capture-bar`.
 - The camera runs only while the Capture tab is open in Make; leaving the tab, switching to Play or hiding the
   app stops it (`leave`, the `mode` event, `visibilitychange`).
+- **BVH import** (`game/bvh.js`): joint names matched loosely (`NAMES`, `SIDES`); file units scaled so its hip
+  height matches our rig; joint positions become tracker-style body points (ears and nose placed from the head
+  joint's turn) and go through `Retargeter`, then root x/z travel is added, centred on the clip's average.
+  Resampled to 30 fps. Takes keep `source: 'bvh'`, `sourceFile`, `sourceFps`. No smoothing (mocap is clean).
+  The file picker has no `accept` filter because iPhone greys out .bvh files it doesn't recognise.
+- **Mocap licences:** CMU (`mocap.cs.cmu.edu`) is free for research and commercial use. Bandai Namco's set
+  (CC BY-NC-ND), Motorica and the Cyprus dance DB are non-commercial: fine to try, never ship. AIST++ needs its
+  terms checked before shipping. Built-in content must only use data we may ship.
 - `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `light-select`. `App.chooseDance(id | 'test')` loads a take for Play.
 
 ## Testing
@@ -124,9 +134,10 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   and portrait), fails on page errors, console errors or 404s, checks tap-to-select, that a paired edit is
   saved, that starting the camera offline gives a friendly message (tracker hosts are blocked in the test),
   that a saved take is listed and dances in Play, that the Lighting tab opens a lamp and saves a mirrored move,
-  that an avatar saved before a redesign is kept and can be swapped back, and the capturing layout. It saves screenshots (default `.screenshots/`,
+  that an avatar saved before a redesign is kept and can be swapped back, the capturing layout, and that the
+  CMU sample imports and dances. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_retarget.js` after any change to `game/retarget.js` or the rig.
+- `node tools/test_retarget.js` and `node tools/test_bvh.js` after any change to `game/retarget.js`, `game/bvh.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

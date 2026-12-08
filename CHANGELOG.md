@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.4.0 — 8 December 2026
+Import professional mocap.
+- **Import a mocap file (BVH)** at the bottom of Capture → Takes: pick a .bvh from Files and it becomes a take,
+  marked *mocap* in the list, that dances in Play with speed and Mirror like any other.
+- Imported motion goes through the same retargeting as camera takes (joint positions → body points → our rig),
+  so studio mocap and the player's own recordings are made, stored and played the same way. Limb directions
+  match the mocap exactly; feet stay on the floor; the dancer travels across the stage as recorded (centred).
+- Works with CMU's BVH files (tested on the salsa clips) and most other naming styles (Mixamo and similar).
+- Test: `node tools/test_bvh.js [file.bvh]`, with a 4-second CMU salsa sample in `tools/fixtures/`.
+
 ## 0.3.0 — 8 December 2026
 A proper stage, lighting with shadows, and a new look for the avatar.
 - **New avatar:** slimmer, gender-neutral and simple — short hair, eyes, a plain top with short sleeves,

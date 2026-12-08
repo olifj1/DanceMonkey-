@@ -29,6 +29,7 @@ const CORE_SHELL = [
   './game/retarget.js',
   './game/tracker.js',
   './game/takes.js',
+  './game/bvh.js',
   './game/main.js',
   './editors/ui-kit.js',
   './editors/editor-shell.js',

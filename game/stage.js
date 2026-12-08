@@ -1,0 +1,86 @@
+// The stage: a round cyclorama (a floor that curves smoothly up into a wall
+// all the way round, so there is never a corner or an edge behind the dancer)
+// and a lamp for each spotlight, hung from a pole.
+(function () {
+  const DM = (window.DM = window.DM || {});
+  const { v3, q, m4 } = DM.Math;
+  const S = DM.Shapes;
+
+  const CYC = { floor: 4.2, curve: 1.6, height: 8 };
+
+  function cycloramaMesh() {
+    const prof = [];
+    // Floor, normal up.
+    for (const r of [0, 1, 2, 3, CYC.floor]) prof.push({ r, y: 0, nr: 0, ny: 1 });
+    // The curve, normals pointing inwards.
+    for (let k = 1; k <= 12; k++) {
+      const a = (k / 12) * (Math.PI / 2);
+      prof.push({ r: CYC.floor + CYC.curve * Math.sin(a), y: CYC.curve - CYC.curve * Math.cos(a), nr: -Math.sin(a), ny: Math.cos(a) });
+    }
+    // The wall.
+    for (const y of [3, 5, CYC.height]) prof.push({ r: CYC.floor + CYC.curve, y, nr: -1, ny: 0 });
+    return S.lathe(prof, 72);
+  }
+
+  function Stage(renderer) {
+    this.renderer = renderer;
+    this.cyc = renderer.upload(cycloramaMesh());
+    this.body = renderer.upload(S.capsule(0.085, 0.11, 0.24, 16, 4));
+    this.lens = renderer.upload(S.ellipsoid(0.085, 0.012, 0.085, 20, 6));
+    this.bodyColour = DM.Renderer.hex('#2b2734');
+    this.offColour = DM.Renderer.hex('#5a5566');
+    this.backdrop = DM.Renderer.hex('#e4dff0');
+    this.lamps = [];
+  }
+
+  // Work out where each lamp sits; call when the lighting changes.
+  Stage.prototype.setLighting = function (lighting) {
+    this.backdrop = DM.Renderer.hex(lighting.backdrop);
+    for (const l of this.lamps) this.renderer.release(l.pole);
+    this.lamps = lighting.lights.map((l) => {
+      const dir = v3.norm(v3.sub(l.aim, l.pos));
+      const poleLen = Math.max(0.05, CYC.height - l.pos[1]);
+      return {
+        id: l.id,
+        on: l.on,
+        pos: l.pos.slice(),
+        bodyModel: m4.fromRT(q.fromTo([0, 1, 0], v3.scale(dir, -1)), l.pos),
+        lensModel: m4.fromRT(q.fromTo([0, 1, 0], dir), v3.add(l.pos, v3.scale(dir, 0.01))),
+        pole: this.renderer.upload(S.capsule(0.014, 0.014, poleLen, 8, 2)),
+        poleModel: m4.fromRT([0, 0, 0, 1], v3.add(l.pos, [0, 0.12, 0])),
+        colour: DM.Renderer.hex(l.colour),
+      };
+    });
+  };
+
+  Stage.prototype.draw = function (selectedId, pulse = 0) {
+    const r = this.renderer;
+    r.draw(this.cyc, m4.ident(), this.backdrop);
+    for (const l of this.lamps) {
+      const highlight = l.id === selectedId ? 0.25 + 0.3 * pulse : 0;
+      r.draw(this.body, l.bodyModel, this.bodyColour, { highlight, receive: false });
+      r.draw(l.pole, l.poleModel, this.bodyColour, { receive: false });
+      r.draw(this.lens, l.lensModel, l.on ? l.colour : this.offColour, { unlit: l.on, highlight });
+    }
+  };
+
+  // The lamp a ray hits, if any.
+  Stage.prototype.pick = function (ray) {
+    let best = null;
+    let bestT = Infinity;
+    for (const l of this.lamps) {
+      const oc = v3.sub(l.pos, ray.origin);
+      const t = v3.dot(oc, ray.dir);
+      if (t <= 0) continue;
+      const d2 = v3.dot(oc, oc) - t * t;
+      if (d2 < 0.25 * 0.25 && t < bestT) {
+        bestT = t;
+        best = l.id;
+      }
+    }
+    return best;
+  };
+
+  DM.Stage = Stage;
+  DM.Stage.CYC = CYC;
+})();

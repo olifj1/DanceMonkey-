@@ -12,20 +12,24 @@
 //
 // Saved in localStorage 'dancemonkey.avatar.v1' as { version, parts }.
 // Saved parts win; parts added to the defaults later are added on load.
+//
+// `design` numbers the default look. When the defaults are redesigned
+// (DESIGN goes up), a device's avatar saved under an older design is kept
+// in 'dancemonkey.avatar.previous.v1' and the new look starts; the Avatar
+// editor offers to bring the previous one back. Nothing is lost.
 (function () {
   const DM = (window.DM = window.DM || {});
   const KEY = 'dancemonkey.avatar.v1';
+  const PREVIOUS_KEY = 'dancemonkey.avatar.previous.v1';
+  const DESIGN = 2; // 1: girl in a skirt (0.1.0). 2: slim, neutral, simple (0.3.0).
 
   const C = {
-    skin: '#f2c4a0',
-    top: '#5b8def',
-    shorts: '#34407a',
-    skirt: '#ff6fae',
-    shoes: '#ffffff',
-    hair: '#6b3b1f',
-    eyes: '#2b2b3a',
-    cheeks: '#ff9aa8',
-    mouth: '#b0485a',
+    skin: '#d9a98a',
+    top: '#3fa7a3',
+    trousers: '#3d4459',
+    shoes: '#f2f2f2',
+    hair: '#3b2a20',
+    eyes: '#24242f',
   };
 
   // Make a left part and its mirrored right copy.
@@ -42,55 +46,85 @@
 
   function defaults() {
     const P = [
-      { id: 'head', name: 'Head', group: 'Body', bone: 'head', kind: 'blob', colour: C.skin, rx: 0.155, ry: 0.165, rz: 0.15, at: [0, 0.13, 0] },
-      { id: 'neck', name: 'Neck', group: 'Body', bone: 'neck', kind: 'limb', colour: C.skin, r1: 0.045, r2: 0.045, start: 0, end: 1 },
-      ...pairOf({ id: 'upperArm.L', name: 'Upper arm (left)', group: 'Body', bone: 'upperArm.L', kind: 'limb', colour: C.skin, r1: 0.045, r2: 0.042, start: 0, end: 1 }),
-      ...pairOf({ id: 'lowerArm.L', name: 'Lower arm (left)', group: 'Body', bone: 'lowerArm.L', kind: 'limb', colour: C.skin, r1: 0.041, r2: 0.036, start: 0, end: 1 }),
-      ...pairOf({ id: 'hand.L', name: 'Hand (left)', group: 'Body', bone: 'hand.L', kind: 'blob', colour: C.skin, rx: 0.05, ry: 0.042, rz: 0.032, at: [0.05, 0, 0] }),
-      ...pairOf({ id: 'upperLeg.L', name: 'Upper leg (left)', group: 'Body', bone: 'upperLeg.L', kind: 'limb', colour: C.skin, r1: 0.062, r2: 0.054, start: 0, end: 1 }),
-      ...pairOf({ id: 'lowerLeg.L', name: 'Lower leg (left)', group: 'Body', bone: 'lowerLeg.L', kind: 'limb', colour: C.skin, r1: 0.052, r2: 0.044, start: 0, end: 1 }),
+      { id: 'head', name: 'Head', group: 'Body', bone: 'head', kind: 'blob', colour: C.skin, rx: 0.112, ry: 0.132, rz: 0.118, at: [0, 0.11, 0] },
+      { id: 'neck', name: 'Neck', group: 'Body', bone: 'neck', kind: 'limb', colour: C.skin, r1: 0.034, r2: 0.034, start: -0.3, end: 1.2 },
+      ...pairOf({ id: 'upperArm.L', name: 'Upper arm (left)', group: 'Body', bone: 'upperArm.L', kind: 'limb', colour: C.skin, r1: 0.032, r2: 0.029, start: 0, end: 1 }),
+      ...pairOf({ id: 'lowerArm.L', name: 'Lower arm (left)', group: 'Body', bone: 'lowerArm.L', kind: 'limb', colour: C.skin, r1: 0.029, r2: 0.025, start: 0, end: 1 }),
+      ...pairOf({ id: 'hand.L', name: 'Hand (left)', group: 'Body', bone: 'hand.L', kind: 'blob', colour: C.skin, rx: 0.038, ry: 0.03, rz: 0.022, at: [0.035, 0, 0] }),
 
-      ...pairOf({ id: 'eye.L', name: 'Eye (left)', group: 'Face', bone: 'head', kind: 'blob', colour: C.eyes, rx: 0.024, ry: 0.032, rz: 0.014, at: [0.055, 0.15, 0.138] }),
-      ...pairOf({ id: 'cheek.L', name: 'Cheek (left)', group: 'Face', bone: 'head', kind: 'blob', colour: C.cheeks, rx: 0.03, ry: 0.018, rz: 0.012, at: [0.085, 0.095, 0.12] }),
-      { id: 'mouth', name: 'Mouth', group: 'Face', bone: 'head', kind: 'blob', colour: C.mouth, rx: 0.026, ry: 0.009, rz: 0.01, at: [0, 0.075, 0.136] },
+      ...pairOf({ id: 'eye.L', name: 'Eye (left)', group: 'Face', bone: 'head', kind: 'blob', colour: C.eyes, rx: 0.015, ry: 0.021, rz: 0.01, at: [0.04, 0.12, 0.108] }),
 
-      { id: 'hair', name: 'Hair', group: 'Hair', bone: 'head', kind: 'blob', colour: C.hair, rx: 0.165, ry: 0.14, rz: 0.15, at: [0, 0.19, -0.03] },
-      { id: 'fringe', name: 'Fringe', group: 'Hair', bone: 'head', kind: 'blob', colour: C.hair, rx: 0.12, ry: 0.05, rz: 0.06, at: [0, 0.24, 0.08] },
-      { id: 'bun', name: 'Hair band', group: 'Hair', bone: 'head', kind: 'blob', colour: C.hair, rx: 0.06, ry: 0.06, rz: 0.06, at: [0, 0.22, -0.19] },
-      { id: 'ponytail', name: 'Ponytail', group: 'Hair', bone: 'head', kind: 'blob', colour: C.hair, rx: 0.055, ry: 0.11, rz: 0.05, at: [0, 0.1, -0.22] },
+      { id: 'hair', name: 'Hair', group: 'Hair', bone: 'head', kind: 'blob', colour: C.hair, rx: 0.121, ry: 0.11, rz: 0.122, at: [0, 0.16, -0.02] },
 
-      { id: 'top', name: 'Top', group: 'Clothes', bone: 'chest', kind: 'box', colour: C.top, hx: 0.15, hy: 0.12, hz: 0.1, round: 0.07, at: [0, 0.03, 0] },
-      { id: 'belly', name: 'Top (waist)', group: 'Clothes', bone: 'spine', kind: 'blob', colour: C.top, rx: 0.135, ry: 0.11, rz: 0.1, at: [0, 0.06, 0] },
-      ...pairOf({ id: 'sleeve.L', name: 'Sleeve (left)', group: 'Clothes', bone: 'upperArm.L', kind: 'limb', colour: C.top, r1: 0.058, r2: 0.052, start: 0, end: 0.55 }),
-      { id: 'shorts', name: 'Shorts', group: 'Clothes', bone: 'hips', kind: 'box', colour: C.shorts, hx: 0.145, hy: 0.07, hz: 0.1, round: 0.06, at: [0, -0.01, 0] },
-      ...pairOf({ id: 'shortsLeg.L', name: 'Shorts leg (left)', group: 'Clothes', bone: 'upperLeg.L', kind: 'limb', colour: C.shorts, r1: 0.075, r2: 0.068, start: 0, end: 0.4 }),
-      { id: 'skirt', name: 'Skirt', group: 'Clothes', bone: 'hips', kind: 'flare', colour: C.skirt, rTop: 0.15, rBottom: 0.25, length: 0.22, at: [0, 0.02, 0] },
-      ...pairOf({ id: 'shoe.L', name: 'Shoe (left)', group: 'Clothes', bone: 'foot.L', kind: 'box', colour: C.shoes, hx: 0.055, hy: 0.035, hz: 0.1, round: 0.03, at: [0, -0.03, 0.05] }),
+      { id: 'top', name: 'Top', group: 'Clothes', bone: 'chest', kind: 'box', colour: C.top, hx: 0.11, hy: 0.11, hz: 0.072, round: 0.06, at: [0, 0.03, 0] },
+      { id: 'waist', name: 'Top (waist)', group: 'Clothes', bone: 'spine', kind: 'blob', colour: C.top, rx: 0.098, ry: 0.1, rz: 0.068, at: [0, 0.05, 0] },
+      ...pairOf({ id: 'sleeve.L', name: 'Sleeve (left)', group: 'Clothes', bone: 'upperArm.L', kind: 'limb', colour: C.top, r1: 0.04, r2: 0.036, start: 0, end: 0.5 }),
+      { id: 'trousers', name: 'Trousers', group: 'Clothes', bone: 'hips', kind: 'box', colour: C.trousers, hx: 0.108, hy: 0.07, hz: 0.076, round: 0.05, at: [0, -0.01, 0] },
+      ...pairOf({ id: 'trouserTop.L', name: 'Trouser leg, top (left)', group: 'Clothes', bone: 'upperLeg.L', kind: 'limb', colour: C.trousers, r1: 0.05, r2: 0.042, start: 0, end: 1 }),
+      ...pairOf({ id: 'trouserBottom.L', name: 'Trouser leg, bottom (left)', group: 'Clothes', bone: 'lowerLeg.L', kind: 'limb', colour: C.trousers, r1: 0.041, r2: 0.036, start: 0, end: 1 }),
+      ...pairOf({ id: 'shoe.L', name: 'Shoe (left)', group: 'Clothes', bone: 'foot.L', kind: 'box', colour: C.shoes, hx: 0.044, hy: 0.03, hz: 0.085, round: 0.026, at: [0, -0.035, 0.04] }),
     ];
     P.forEach((p) => (p.show = true));
     return P;
   }
 
-  function load() {
+  function merge(savedParts) {
     const base = defaults();
-    const saved = DM.Storage.read(KEY);
-    if (!saved || !Array.isArray(saved.parts)) return base;
-    const byId = new Map(saved.parts.filter((p) => p && p.id).map((p) => [p.id, p]));
+    const byId = new Map(savedParts.filter((p) => p && p.id).map((p) => [p.id, p]));
     const parts = base.map((d) => (byId.has(d.id) ? Object.assign({}, d, byId.get(d.id)) : d));
     // Keep saved parts the defaults don't know (made in a newer version).
-    for (const p of saved.parts) if (p && p.id && !base.some((d) => d.id === p.id)) parts.push(p);
+    for (const p of savedParts) if (p && p.id && !base.some((d) => d.id === p.id)) parts.push(p);
     return parts;
+  }
+
+  // A restored older avatar is kept exactly as it was: no new default parts added.
+  let onlySaved = false;
+
+  function load() {
+    onlySaved = false;
+    const saved = DM.Storage.read(KEY);
+    if (!saved || !Array.isArray(saved.parts)) return defaults();
+    if ((saved.design || 1) < DESIGN) {
+      // Redesigned defaults: keep the old avatar safe, start the new look.
+      DM.Storage.write(PREVIOUS_KEY, saved);
+      DM.Storage.remove(KEY);
+      return defaults();
+    }
+    if (saved.onlySaved) {
+      onlySaved = true;
+      return saved.parts.map((p) => Object.assign({}, p));
+    }
+    return merge(saved.parts);
   }
 
   const saver = DM.Storage.debounced(KEY);
   function save(parts) {
-    saver.save(() => ({ version: 1, parts }));
+    saver.save(() => ({ version: 1, design: DESIGN, onlySaved, parts }));
   }
   function reset() {
+    onlySaved = false;
     saver.flush();
     DM.Storage.remove(KEY);
     return defaults();
   }
 
-  DM.AvatarData = { KEY, defaults, load, save, reset };
+  // The avatar kept from before a redesign, if there is one.
+  function hasPrevious() {
+    const prev = DM.Storage.read(PREVIOUS_KEY);
+    return !!(prev && Array.isArray(prev.parts) && prev.parts.length);
+  }
+  // Swap: the previous avatar becomes current and the current one is kept as previous.
+  function swapPrevious(currentParts) {
+    const prev = DM.Storage.read(PREVIOUS_KEY);
+    if (!prev || !Array.isArray(prev.parts)) return null;
+    saver.flush();
+    DM.Storage.write(PREVIOUS_KEY, { version: 1, design: DESIGN, onlySaved, parts: currentParts });
+    // Keep the other avatar exactly as saved (older designs had different parts).
+    const parts = prev.parts.map((p) => Object.assign({}, p));
+    onlySaved = true;
+    DM.Storage.write(KEY, { version: 1, design: DESIGN, onlySaved: true, parts });
+    return parts;
+  }
+
+  DM.AvatarData = { KEY, PREVIOUS_KEY, DESIGN, defaults, load, save, reset, hasPrevious, swapPrevious };
 })();

@@ -6,6 +6,8 @@ when it is built it must cover every key marked **yes**.
 | Key | Store | Scope | In a backup? | Notes |
 |---|---|---|---|---|
 | `dancemonkey.avatar.v1` | localStorage | content | yes | The avatar's parts. Missing parts are filled from the defaults on load. |
+| `dancemonkey.avatar.previous.v1` | localStorage | content | yes | The avatar from before a redesign of the default look (or the one swapped out). |
+| `dancemonkey.lighting.v1` | localStorage | content | yes | Spotlights, fill light and backdrop colour. |
 | `dancemonkey.editor.tab` | sessionStorage | transient | no | Which Make tab was open. |
 | `dancemonkey.capture.settings.v1` | localStorage | local | no | Capture tab choices on this device. |
 | IndexedDB `dancemonkey` → `takes` | IndexedDB | content | yes | Recorded takes (typed arrays: times, poses, raw landmarks). About 1 MB a minute. |

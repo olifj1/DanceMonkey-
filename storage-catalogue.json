@@ -4,7 +4,7 @@
     "dancemonkey.avatar.v1": {
       "store": "localStorage",
       "scope": "content",
-      "what": "The avatar's parts: shape, size, position, colour and shown/hidden. { version, parts }",
+      "what": "The avatar's parts: shape, size, position, colour and shown/hidden. { version, design, onlySaved?, parts }",
       "writtenBy": "game/avatar-data.js"
     },
     "dancemonkey.editor.tab": {
@@ -30,6 +30,18 @@
       "scope": "content",
       "what": "Name, date, length and frame count of each take, for quick listing.",
       "writtenBy": "game/takes.js"
+    },
+    "dancemonkey.avatar.previous.v1": {
+      "store": "localStorage",
+      "scope": "content",
+      "what": "The avatar from before the default look was redesigned (or the one swapped out), so it can be swapped back.",
+      "writtenBy": "game/avatar-data.js"
+    },
+    "dancemonkey.lighting.v1": {
+      "store": "localStorage",
+      "scope": "content",
+      "what": "Stage lighting: spotlights (colour, brightness, beam, soft edge, position, aim, shadows), fill light and backdrop colour.",
+      "writtenBy": "game/lighting-data.js"
     }
   },
   "renamed": {}

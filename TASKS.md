@@ -27,6 +27,22 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   9. With Airplane mode on, after the tracker has loaded once with internet: Start camera still works.
   10. Rough feel: how smooth is Fast vs Accurate on your phone? Is the delay acceptable for copying live?
 
+- **0.3.0 stage, lighting and new avatar:**
+  1. **Play:** the new slim, neutral avatar dances on a curved stage (cyclorama) lit by two spotlights, with two
+     shadows on the floor. Turn the camera all the way round: no corners or edges anywhere behind the avatar.
+  2. If you'd edited the old avatar: it's replaced by the new look. Make → Avatar → bottom of the list →
+     *Swap with the previous avatar* brings the old one back; doing it again swaps back.
+  3. **Make → Lighting:** the camera pulls back and up so both lamps are in view (landscape). Tap a lamp: it glows and
+     its page opens. Change colour, brightness, beam width, soft edge: the pools of light on the floor change.
+  4. Move the lamp (left / right, height, back / front) and where it points: the other lamp mirrors it. Untick
+     *Both sides*: only this lamp changes. Shadows on / off works. Turn a light off from the list.
+  5. Fill light brightness / colour and Backdrop colour change the whole stage. *Reset all lighting* works.
+     Close and reopen: your lighting is kept, and Make reopens on the Lighting tab.
+  6. **Capture → Start camera:** the scene goes full screen, the camera view floats top right with its status,
+     the panel slides away and a bar shows *Camera off*, *Record*, *Settings*. *Settings* brings the panel back
+     over the scene; tap it again to hide. Record / stop from the bar works. *Camera off* brings the panel back.
+  7. Smoothness: does it still run smoothly with the shadows (play, and while the camera is tracking)?
+
 ## Next
 - **Tracking part 2 — video import:** pick a video from Photos, process every frame with the Accurate / heavy model
   (not in real time), save it as a take. Progress bar; can be cancelled.
@@ -39,6 +55,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **Editor help:** ⓘ texts in one dictionary, as in SideScroll.
 - **Inline colour picker:** port SideScroll's `colour-picker.js` so iPhone's full-screen picker isn't used.
 - **Add / remove avatar parts:** new parts from a shape list, duplicate, delete (with mirrored pairs).
+- **Lighting extras:** more than two lights, coloured backdrop washes, a "Shadow softness" setting, saved lighting looks.
 
 ## Later
 - Music clock with Web Audio; Song editor (tap BPM, offset, sections); record takes to music.

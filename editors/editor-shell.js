@@ -1,9 +1,17 @@
 // The Make-mode dock: a tab per editor. Each editor registers with
-// DM.Editors.register({ id, label, render(panelEl), leave?(), soon? }).
+// DM.Editors.register({ id, label, render(panelEl), enter?(), leave?(), soon? }).
 (function () {
   const DM = window.DM;
   const editors = [];
   let current = null;
+
+  // Read the last open tab now: opening the first tab below writes over it.
+  let savedTab = null;
+  try {
+    savedTab = sessionStorage.getItem('dancemonkey.editor.tab');
+  } catch (err) {
+    /* private mode: fine */
+  }
 
   const tabs = document.getElementById('dock-tabs');
   const panel = document.getElementById('dock-panel');
@@ -24,8 +32,10 @@
     const ed = editors.find((e) => e.id === id);
     if (!ed) return;
     // Let the editor being left tidy up (the Capture tab stops the camera).
-    if (current && current !== ed && current.leave) current.leave();
+    const changed = current !== ed;
+    if (current && changed && current.leave) current.leave();
     current = ed;
+    if (changed && ed.enter) ed.enter();
     try {
       sessionStorage.setItem('dancemonkey.editor.tab', id);
     } catch (err) {
@@ -58,13 +68,7 @@
     render,
     isOpen: (id) => current && current.id === id,
     restore() {
-      let id = null;
-      try {
-        id = sessionStorage.getItem('dancemonkey.editor.tab');
-      } catch (err) {
-        /* ignore */
-      }
-      if (id) open(id);
+      if (savedTab) open(savedTab);
     },
   };
 
@@ -73,7 +77,7 @@
     register({ id: 'moves', label: 'Moves', soon: 'Turn takes into dance moves: trim them to the beat, clean them up, fix poses by hand and preview them slowed down or mirrored.' });
     register({ id: 'songs', label: 'Songs', soon: 'Add music, tap along to set the beat, and mark the verses and choruses.' });
     register({ id: 'routines', label: 'Routines', soon: 'Lay moves along a song on a beat timeline. The same timeline becomes the player\'s Create mode.' });
-    register({ id: 'stage', label: 'Stage', soon: 'Build the dance floor, backdrop, lights and camera angles.' });
+    register({ id: 'stage', label: 'Stage', soon: 'Choose and shape the stage, add props, and set up camera angles for Play.' });
     DM.Editors.restore();
   });
 })();

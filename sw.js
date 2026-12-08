@@ -30,14 +30,17 @@ const CORE_SHELL = [
   './game/tracker.js',
   './game/takes.js',
   './game/bvh.js',
+  './game/travel.js',
+  './game/live.js',
+  './game/catch-game.js',
   './game/main.js',
   './editors/ui-kit.js',
   './editors/editor-shell.js',
   './editors/avatar-editor.js',
   './editors/capture-editor.js',
   './editors/lighting-editor.js',
-  './icon-192.png',
-  './icon-512.png',
+  './icon2-192.png',
+  './icon2-512.png',
 ];
 
 self.addEventListener('install', (event) => {

@@ -9,6 +9,7 @@ when it is built it must cover every key marked **yes**.
 | `dancemonkey.avatar.previous.v1` | localStorage | content | yes | The avatar from before a redesign of the default look (or the one swapped out). |
 | `dancemonkey.lighting.v1` | localStorage | content | yes | Spotlights, fill light and backdrop colour. |
 | `dancemonkey.editor.tab` | sessionStorage | transient | no | Which Make tab was open. |
-| `dancemonkey.capture.settings.v1` | localStorage | local | no | Capture tab choices on this device. |
+| `dancemonkey.capture.settings.v1` | localStorage | local | no | Camera choices on this device (Capture tab and games). |
+| `dancemonkey.games.best.v1` | localStorage | progress | yes | Best game scores. |
 | IndexedDB `dancemonkey` → `takes` | IndexedDB | content | yes | Recorded takes (typed arrays: times, poses, raw landmarks). About 1 MB a minute. |
 | IndexedDB `dancemonkey` → `takeInfo` | IndexedDB | content | yes (rebuildable from `takes`) | Small listing info for each take. |

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.5.0 — 8 December 2026
+Move around the stage, jump, and the first game.
+- **Moving around:** with the camera on, step sideways and the avatar steps sideways; walk towards or away
+  and it does too; **jump** and it leaves the floor. (Before, the feet were always kept on the floor, so a jump
+  looked like a crouch.) Works it out from where you are in the camera picture, scaled by your own body size.
+  Capture → *Moving around*: stay on the spot, real size, 2× or 3× (to roam more of the stage than the room
+  allows), and *Centre me here*. Recorded takes keep the movement.
+- **The camera follows the dancer** as they move about, for live tracking and for takes that travel.
+- **Games → Catch the stars** (new button on the start page): the camera sits behind the avatar so it moves
+  exactly as you do (no mirror). Stars fly in; touch them with either hand. Combos, 60-second rounds,
+  best score kept, little sounds made on the fly. Spotlights move behind the dancer during the game.
+- New neutral app icon (re-add to the Home Screen to see it).
+- Tests: `node tools/test_travel.js` (a pretend camera films someone stepping, walking and jumping, at three
+  camera heights); the smoke test plays a round without the camera.
+
 ## 0.4.0 — 8 December 2026
 Import professional mocap.
 - **Import a mocap file (BVH)** at the bottom of Capture → Takes: pick a .bvh from Files and it becomes a take,

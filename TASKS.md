@@ -51,7 +51,22 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   4. Try a few more (different subjects when you download them). Note any that fail and the message shown.
   5. Close and reopen: imported takes are kept.
 
+- **0.5.0 moving around and Catch the stars:**
+  1. Make → Capture → Start camera. Step left and right: the avatar steps the same way (on the same side of the
+     screen with *Copy like a mirror* on). Walk towards and away from the phone: it does too. The camera follows.
+  2. **Jump:** the avatar leaves the floor (status shows *Jump!*). Crouch: it crouches but doesn't jump.
+     Walk away and back: no false jumps. Tell me roughly how high the phone was.
+  3. *Moving around* 2× / 3× lets you roam further; *Stay on the spot* keeps it in the middle (jumps still work);
+     *Centre me here* re-centres. Record a take while moving: playing it back moves too.
+  4. Start page → **Games** → Catch the stars → Start. Count-in, then stars fly at you. Touch them with either
+     hand: a ping and the score goes up; misses break the combo. You see the avatar from behind, lit, moving as you
+     do (your left on the screen's left). 60 s, then your score and best. Play again / Home.
+  5. Try reaching high (or jumping) for the high stars. Is the reach distance fair? Too easy / too hard? Speed OK?
+  6. Re-add the app to the Home Screen to see the new neutral icon.
+
 ## Next
+- **More body-controller games:** walls with a cut-out shape to match (hole in the wall), things to dodge (step
+  or duck), lanes to step between, objects to punch or kick, feet hits.
 - **Camera follows the dancer** (optional in Play) for takes that travel, so they stay in frame.
 - **Tracking part 2 — video import:** pick a video from Photos, process every frame with the Accurate / heavy model
   (not in real time), save it as a take. Progress bar; can be cancelled.

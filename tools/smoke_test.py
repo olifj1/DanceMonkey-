@@ -30,6 +30,9 @@ PAGES = [
     ('capturing-view', 'play.html?mode=make', 'capturing', (844, 390)),
     ('previous-avatar', 'play.html?mode=make', 'previous', (844, 390)),
     ('bvh-import', 'play.html?mode=make', 'import', (844, 390)),
+    ('game-start', 'play.html?mode=game', None, (844, 390)),
+    ('game-round', 'play.html?mode=game', 'game', (844, 390)),
+    ('game-portrait', 'play.html?mode=game', 'game', (390, 844)),
 ]
 # The camera tracker downloads from these hosts; the test machine is offline,
 # so failures to reach them are expected here and checked separately.
@@ -115,6 +118,29 @@ with sync_playwright() as p:
             print(f'{name}: dancing ->', state)
             if state != ['play', 'bvh']:
                 problems.append(f'{name}: imported take did not dance: {state}')
+        if action == 'game':
+            # A round without the camera: poses are pushed by hand. A star at a hand is caught.
+            page.evaluate('''() => {
+                DM.App.setPose('live');
+                DM.App.setLivePose(DM.TestPoses.tpose());
+                DM.CatchGame.startWithoutCamera();
+            }''')
+            page.wait_for_timeout(300)
+            hand = page.evaluate('''() => {
+                const sk = DM.App.skel, i = sk.index['hand.L'];
+                const m = DM.Rig.worldMatrices(sk, DM.TestPoses.tpose())[i];
+                return [m[12] + 0.05, m[13], m[14]];
+            }''')
+            page.evaluate(f"DM.CatchGame.placeStar({hand})")
+            page.wait_for_timeout(400)
+            st = page.evaluate("DM.CatchGame.state()")
+            print(f'{name}: after a star at the left hand ->', st)
+            if st['score'] < 10:
+                problems.append(f'{name}: a star at the hand was not caught: {st}')
+            page.wait_for_timeout(2500)
+            mirror = page.evaluate("DM.App.state.liveMirror")
+            if mirror is not False:
+                problems.append(f'{name}: the game should not mirror the player')
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).
             page.evaluate("DM.Editors.open('capture')")

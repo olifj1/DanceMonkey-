@@ -25,9 +25,11 @@
 
   const lighting = DM.LightingData.load();
   const stage = new DM.Stage(renderer);
+  let lightingOverride = null; // a game's own lighting, while it runs
   function applyLighting() {
-    renderer.setLighting(lighting);
-    stage.setLighting(lighting);
+    const L = lightingOverride ? lightingOverride(lighting) : lighting;
+    renderer.setLighting(L);
+    stage.setLighting(L);
   }
   applyLighting();
 
@@ -51,6 +53,7 @@
   };
 
   const listeners = new Set();
+  const layers = new Set();
   const emit = (what) => listeners.forEach((fn) => fn(what));
 
   function partById(id) {
@@ -62,6 +65,7 @@
     parts,
     skel,
     lighting,
+    renderer,
     emit,
     lightById: (id) => lighting.lights.find((l) => l.id === id) || null,
     // The light and, when editing both together, its pair.
@@ -73,15 +77,29 @@
       }
       return out;
     },
-    // Camera framings: 'dancer' (the usual view) or 'rig' (wide, showing the lamps).
+    camera,
+    // Extra things in the scene (a game's objects): { update(dt, mats), casters(), draw(renderer, pulse) }.
+    addLayer(layer) {
+      layers.add(layer);
+      return () => layers.delete(layer);
+    },
+    // Camera framings: 'dancer' (the usual view), 'rig' (wide, showing the lamps),
+    // 'behind' (over the dancer's shoulder, for games).
     frame(view) {
-      if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
-      else camera.glideTo({ target: [0, 0.68, 0], pitch: 0.12, dist: 3.6, fov: 0.75 });
+      if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [camera.target[0], 1.0, camera.target[2]] });
+      else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
+      else camera.glideTo({ target: [camera.target[0], 0.68, camera.target[2]], yaw: 0.35, pitch: 0.12, dist: 3.6, fov: 0.75 });
     },
     selectLight(id) {
       if (state.selectedLight === id) return;
       state.selectedLight = id;
       emit('light-select');
+    },
+    // Light the scene differently without changing the saved lighting:
+    // fn(savedLighting) -> lighting to use, or null to go back.
+    useLighting(fn) {
+      lightingOverride = fn;
+      applyLighting();
     },
     lightingChanged() {
       applyLighting();
@@ -147,9 +165,8 @@
       emit('pose');
     },
     setMode(mode) {
-      state.mode = mode === 'make' ? 'make' : 'play';
-      document.body.classList.toggle('make', state.mode === 'make');
-      document.body.classList.toggle('play', state.mode === 'play');
+      state.mode = ['make', 'game'].includes(mode) ? mode : 'play';
+      for (const m of ['make', 'play', 'game']) document.body.classList.toggle(m, state.mode === m);
       const url = new URL(location.href);
       url.searchParams.set('mode', state.mode);
       history.replaceState(null, '', url);
@@ -159,6 +176,7 @@
       } else {
         App.setPose('stand');
       }
+      if (state.mode !== 'game') App.frame('dancer');
       emit('mode');
     },
     // Call after changing a part's shape fields (rebuild) or only its colour.
@@ -288,13 +306,25 @@
     const pose = poseNow();
     const mats = DM.Rig.worldMatrices(skel, pose);
     lastMats = mats;
+    for (const l of layers) l.update && l.update(dt, mats);
+
+    // The camera keeps the dancer in view as they move about the stage.
+    const lightingOpen = state.mode === 'make' && DM.Editors && DM.Editors.isOpen('lighting');
+    if (!lightingOpen && !camera.goal) {
+      const hips = mats[skel.index.hips];
+      const k = 1 - Math.exp(-dt * 3);
+      camera.target[0] += (hips[12] - camera.target[0]) * k;
+      camera.target[2] += (hips[14] - camera.target[2]) * k;
+    }
 
     const aspect = renderer.resize();
-    renderer.renderShadows(avatar.casters(mats));
+    const casters = avatar.casters(mats);
+    for (const l of layers) if (l.casters) casters.push(...l.casters());
+    renderer.renderShadows(casters);
     renderer.begin(camera.matrices(aspect));
     const pulse = 0.5 + 0.5 * Math.sin(now / 180);
-    const lightingOpen = state.mode === 'make' && DM.Editors && DM.Editors.isOpen('lighting');
     stage.draw(lightingOpen ? state.selectedLight : null, pulse);
+    for (const l of layers) l.draw && l.draw(renderer, pulse);
 
     let highlight = null;
     if (state.mode === 'make' && state.selected && DM.Editors && DM.Editors.isOpen('avatar')) {
@@ -308,7 +338,7 @@
   const startMode = new URLSearchParams(location.search).get('mode');
   // Editors register in their own scripts, which load after this one.
   window.addEventListener('DOMContentLoaded', () => {
-    App.setMode(startMode === 'make' ? 'make' : 'play');
+    App.setMode(startMode);
     syncPlayBar();
     requestAnimationFrame(frame);
   });

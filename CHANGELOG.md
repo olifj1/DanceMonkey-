@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.6.0 — 9 December 2026
+Face tracking and the Copy the face game.
+- **Games now has tabs:** ⭐ Catch the stars and 😜 **Copy the face**. The tabs hide during a round.
+- **Copy the face:** the avatar faces you like a mirror and copies your face — blinks and winks, mouth open,
+  smile, kiss, eyebrows up and down, and head turns. A face to pull is shown (Big smile, Surprised, Wink, Kiss,
+  Cross face, Eyes shut, Roar like a lion, Eyebrows up, Turn your head, Look up); hold it until the bar fills.
+  Bars show how close each part of your face is, with a mark where it counts. 10 points a face (+5 if quick),
+  60-second rounds, Skip, a face is skipped after 10 seconds, best score kept, *Easier* / *Normal*.
+- **Face tracking** with Google's MediaPipe Face Landmarker (free, on the device, from the same download as the
+  body tracker): 52 expression readings and the head's turn.
+- **The avatar has a mouth and eyebrows** now (added to saved avatars too), and face parts can move: eyes blink
+  and narrow in a smile, the mouth opens, widens and puckers, eyebrows lift, drop and tilt.
+- Tests: `node tools/test_face.js` (head turns, expressions, mirroring, matching every target); the smoke test
+  switches tabs and plays a face round with made-up readings.
+
 ## 0.5.0 — 8 December 2026
 Move around the stage, jump, and the first game.
 - **Moving around:** with the camera on, step sideways and the avatar steps sideways; walk towards or away

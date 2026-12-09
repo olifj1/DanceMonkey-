@@ -46,8 +46,14 @@
     "dancemonkey.games.best.v1": {
       "store": "localStorage",
       "scope": "progress",
-      "what": "Best scores in the games: { catch }.",
-      "writtenBy": "game/catch-game.js"
+      "what": "Best scores in the games: { catch, face }.",
+      "writtenBy": "game/catch-game.js, game/face-game.js"
+    },
+    "dancemonkey.games.settings.v1": {
+      "store": "localStorage",
+      "scope": "local",
+      "what": "Game choices on this device: { faceEase } (1 normal, 0.75 easier).",
+      "writtenBy": "game/face-game.js"
     }
   },
   "renamed": {}

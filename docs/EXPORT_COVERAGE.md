@@ -10,6 +10,7 @@ when it is built it must cover every key marked **yes**.
 | `dancemonkey.lighting.v1` | localStorage | content | yes | Spotlights, fill light and backdrop colour. |
 | `dancemonkey.editor.tab` | sessionStorage | transient | no | Which Make tab was open. |
 | `dancemonkey.capture.settings.v1` | localStorage | local | no | Camera choices on this device (Capture tab and games). |
-| `dancemonkey.games.best.v1` | localStorage | progress | yes | Best game scores. |
+| `dancemonkey.games.best.v1` | localStorage | progress | yes | Best game scores `{ catch, face }`. |
+| `dancemonkey.games.settings.v1` | localStorage | local | no | Game choices on this device (Copy the face: Easier / Normal). |
 | IndexedDB `dancemonkey` → `takes` | IndexedDB | content | yes | Recorded takes (typed arrays: times, poses, raw landmarks). About 1 MB a minute. |
 | IndexedDB `dancemonkey` → `takeInfo` | IndexedDB | content | yes (rebuildable from `takes`) | Small listing info for each take. |

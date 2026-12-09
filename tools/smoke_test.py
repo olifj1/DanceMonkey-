@@ -33,7 +33,23 @@ PAGES = [
     ('game-start', 'play.html?mode=game', None, (844, 390)),
     ('game-round', 'play.html?mode=game', 'game', (844, 390)),
     ('game-portrait', 'play.html?mode=game', 'game', (390, 844)),
+    ('face-start', 'play.html?mode=game&game=face', None, (844, 390)),
+    ('face-round', 'play.html?mode=game', 'face', (844, 390)),
+    ('face-portrait', 'play.html?mode=game&game=face', 'face', (390, 844)),
 ]
+# Made-up face readings that satisfy a target (for feeding the face game without a camera).
+FACE_FEED = '''(id) => {
+  const t = DM.Face.TARGETS.find((x) => x.id === id);
+  const blend = {};
+  let matrix = null;
+  for (const [name, min, max] of t.match[0]) {
+    if (name === 'headTurnLeft') matrix = Array.from(DM.Math.m4.fromRT(DM.Math.q.axisAngle([0, 1, 0], 0.5), [0, 0, 0]));
+    else if (name === 'headTurnRight') matrix = Array.from(DM.Math.m4.fromRT(DM.Math.q.axisAngle([0, 1, 0], -0.5), [0, 0, 0]));
+    else if (name === 'headTiltUp') matrix = Array.from(DM.Math.m4.fromRT(DM.Math.q.axisAngle([1, 0, 0], -0.5), [0, 0, 0]));
+    else blend[name] = max !== undefined && min === 0 ? 0 : Math.min(1, min + 0.25);
+  }
+  return { blend, matrix };
+}'''
 # The camera tracker downloads from these hosts; the test machine is offline,
 # so failures to reach them are expected here and checked separately.
 TRACKER_HOSTS = ('cdn.jsdelivr.net', 'storage.googleapis.com', 'dynamically imported module')
@@ -141,6 +157,32 @@ with sync_playwright() as p:
             mirror = page.evaluate("DM.App.state.liveMirror")
             if mirror is not False:
                 problems.append(f'{name}: the game should not mirror the player')
+        if action == 'face':
+            # Switch tabs from Catch the stars to Copy the face, then play without a camera.
+            if 'game=face' not in path:
+                page.locator('.game-tab[data-game=face]').click()
+                page.wait_for_timeout(400)
+            vis = page.evaluate("[document.getElementById('face-ui').hidden, document.getElementById('catch-ui').hidden, DM.App.state.liveMirror, DM.App.state.pose]")
+            print(f'{name}: face tab (face hidden, catch hidden, mirror, pose) ->', vis)
+            if vis != [False, True, True, 'face']:
+                problems.append(f'{name}: face tab not set up: {vis}')
+            page.evaluate("DM.FaceGame.startWithoutCamera()")
+            for _ in range(3):
+                tid = page.evaluate("DM.FaceGame.targetId()")
+                feed = page.evaluate(f"({FACE_FEED})('{tid}')")
+                # Feed until this face scores (game time can run slower than real time headless).
+                for _ in range(40):
+                    page.evaluate("([b, m]) => DM.FaceGame.feed(b, m)", [feed['blend'], feed['matrix']])
+                    page.wait_for_timeout(80)
+                    if page.evaluate("DM.FaceGame.targetId()") != tid:
+                        break
+            st = page.evaluate("DM.FaceGame.state()")
+            print(f'{name}: after copying three faces ->', st)
+            if st['score'] < 25:
+                problems.append(f'{name}: matching faces did not score: {st}')
+            busy = page.evaluate("document.body.classList.contains('game-busy')")
+            if not busy:
+                problems.append(f'{name}: tabs should hide during a round')
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).
             page.evaluate("DM.Editors.open('capture')")

@@ -10,7 +10,7 @@
   <title>Dance Monkey</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon2-192.png">
-  <link rel="stylesheet" href="style.css?v=0.5.0">
+  <link rel="stylesheet" href="style.css?v=0.6.0">
 </head>
 <body class="play">
   <canvas id="stage" aria-label="Dance floor"></canvas>
@@ -36,26 +36,68 @@
   <div id="countdown" class="countdown" hidden></div>
 
   <!-- Games -->
-  <section id="game-ui" class="game-ui" aria-label="Game">
-    <div id="game-start" class="game-card">
-      <h2>Catch the stars</h2>
-      <p>Prop the phone up where it can see all of you, then step back. Reach out and touch the stars before they fly past!</p>
-      <p id="game-best-start" class="hint"></p>
-      <button type="button" id="game-go" class="big-button">Start</button>
+  <section id="game-ui" class="game-ui" aria-label="Games">
+    <nav class="game-tabs" aria-label="Choose a game">
+      <button type="button" class="game-tab" data-game="catch">⭐ Catch the stars</button>
+      <button type="button" class="game-tab" data-game="face">😜 Copy the face</button>
+    </nav>
+
+    <div id="catch-ui" class="game-section" data-game="catch">
+      <div id="game-start" class="game-card">
+        <h2>Catch the stars</h2>
+        <p>Prop the phone up where it can see all of you, then step back. Reach out and touch the stars before they fly past!</p>
+        <p id="game-best-start" class="hint"></p>
+        <button type="button" id="game-go" class="big-button">Start</button>
+      </div>
+      <div id="game-hud" class="game-hud" hidden>
+        <div class="hud-box"><span class="hud-label">Score</span><span id="game-score" class="hud-value">0</span></div>
+        <div id="game-combo" class="hud-combo"></div>
+        <div class="hud-box"><span class="hud-label">Time</span><span id="game-time" class="hud-value">60</span></div>
+        <button type="button" id="game-stop" class="pill">Stop</button>
+      </div>
+      <div id="game-end" class="game-card" hidden>
+        <h2>Time’s up!</h2>
+        <p id="game-final" class="big-score">0</p>
+        <p id="game-best" class="hint"></p>
+        <button type="button" id="game-again" class="big-button">Play again</button>
+        <a class="big-button secondary" href="index.html">Home</a>
+      </div>
     </div>
-    <div id="game-hud" class="game-hud" hidden>
-      <div class="hud-box"><span class="hud-label">Score</span><span id="game-score" class="hud-value">0</span></div>
-      <div id="game-combo" class="hud-combo"></div>
-      <div class="hud-box"><span class="hud-label">Time</span><span id="game-time" class="hud-value">60</span></div>
-      <button type="button" id="game-stop" class="pill">Stop</button>
+
+    <div id="face-ui" class="game-section" data-game="face" hidden>
+      <div id="face-start" class="game-card">
+        <h2>Copy the face</h2>
+        <p>Hold the phone or prop it up close, so your face fills the camera. Pull the face you’re shown and hold it until the bar fills!</p>
+        <div class="chips face-ease" role="group" aria-label="How hard">
+          <button type="button" class="chip" data-ease="0.75">Easier</button>
+          <button type="button" class="chip" data-ease="1">Normal</button>
+        </div>
+        <p id="face-best-start" class="hint"></p>
+        <button type="button" id="face-go" class="big-button">Start</button>
+      </div>
+      <div id="face-hud" class="game-hud" hidden>
+        <div class="hud-box"><span class="hud-label">Score</span><span id="face-score" class="hud-value">0</span></div>
+        <div class="hud-box"><span class="hud-label">Time</span><span id="face-time" class="hud-value">60</span></div>
+        <button type="button" id="face-skip" class="pill">Skip</button>
+        <button type="button" id="face-stop" class="pill">Stop</button>
+      </div>
+      <div id="face-target" class="face-target" hidden>
+        <div class="face-target-top">
+          <span id="face-emoji" class="face-emoji">😁</span>
+          <span id="face-name" class="face-name">Big smile</span>
+        </div>
+        <div class="face-hold"><div id="face-hold-fill" class="face-hold-fill"></div></div>
+        <div id="face-parts" class="face-parts"></div>
+      </div>
+      <div id="face-end" class="game-card" hidden>
+        <h2>Time’s up!</h2>
+        <p id="face-final" class="big-score">0</p>
+        <p id="face-best" class="hint"></p>
+        <button type="button" id="face-again" class="big-button">Play again</button>
+        <a class="big-button secondary" href="index.html">Home</a>
+      </div>
     </div>
-    <div id="game-end" class="game-card" hidden>
-      <h2>Time’s up!</h2>
-      <p id="game-final" class="big-score">0</p>
-      <p id="game-best" class="hint"></p>
-      <button type="button" id="game-again" class="big-button">Play again</button>
-      <a class="big-button secondary" href="index.html">Home</a>
-    </div>
+
     <p id="game-status" class="game-status"></p>
     <div id="game-pip" class="capture-pip game-pip" hidden>
       <div class="capture-preview"><video id="game-video" playsinline muted></video></div>
@@ -75,24 +117,27 @@
   <script src="engine/rig.js?v=0.3.0"></script>
   <script src="engine/camera.js?v=0.3.0"></script>
   <script src="game/storage.js?v=0.1.0"></script>
-  <script src="game/avatar-data.js?v=0.3.0"></script>
-  <script src="game/avatar.js?v=0.3.0"></script>
+  <script src="game/avatar-data.js?v=0.6.0"></script>
+  <script src="game/avatar.js?v=0.6.0"></script>
   <script src="game/lighting-data.js?v=0.3.0"></script>
   <script src="game/stage.js?v=0.3.0"></script>
   <script src="game/test-poses.js?v=0.1.0"></script>
-  <script src="game/retarget.js?v=0.2.0"></script>
-  <script src="game/tracker.js?v=0.2.0"></script>
+  <script src="game/retarget.js?v=0.6.0"></script>
+  <script src="game/tracker.js?v=0.6.0"></script>
   <script src="game/takes.js?v=0.2.0"></script>
   <script src="game/bvh.js?v=0.4.0"></script>
   <script src="game/travel.js?v=0.5.0"></script>
   <script src="game/live.js?v=0.5.0"></script>
-  <script src="game/main.js?v=0.5.0"></script>
+  <script src="game/face.js?v=0.6.0"></script>
+  <script src="game/main.js?v=0.6.0"></script>
   <script src="editors/ui-kit.js?v=0.3.0"></script>
   <script src="editors/editor-shell.js?v=0.3.0"></script>
   <script src="editors/avatar-editor.js?v=0.3.0"></script>
   <script src="editors/capture-editor.js?v=0.5.0"></script>
   <script src="editors/lighting-editor.js?v=0.3.0"></script>
-  <script src="game/catch-game.js?v=0.5.0"></script>
+  <script src="game/games.js?v=0.6.0"></script>
+  <script src="game/catch-game.js?v=0.6.0"></script>
+  <script src="game/face-game.js?v=0.6.0"></script>
   <script src="register-sw.js?v=0.1.0"></script>
 </body>
 </html>

@@ -64,6 +64,17 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   5. Try reaching high (or jumping) for the high stars. Is the reach distance fair? Too easy / too hard? Speed OK?
   6. Re-add the app to the Home Screen to see the new neutral icon.
 
+- **0.6.0 Copy the face:**
+  1. Start page → Games → tap **😜 Copy the face**. The avatar's face fills the view; it now has a mouth and eyebrows.
+  2. Start (internet the first time: the face tracker downloads once). Hold the phone or prop it close. The avatar
+     copies you like a mirror: blink, wink, open your mouth, smile, pucker, raise and lower your eyebrows, turn your head.
+  3. **Check the sides:** wink your right eye — the avatar's eye on the *same side of the screen* should close.
+     Turn your head to your right — the avatar should turn to the same side of the screen. Tell me if either is backwards.
+  4. Pull each face shown; the bars fill as you get closer and the big bar fills while you hold it. Which faces are too
+     hard or too easy? (Try *Easier*.) Skip works; a face is skipped after 10 s. 60 s → score and best.
+  5. Tabs hide during a round and come back after. Switch back to Catch the stars: it still works as before.
+  6. Make → Avatar: the new Mouth and Eyebrow parts can be coloured, sized and moved like any other part.
+
 ## Next
 - **More body-controller games:** walls with a cut-out shape to match (hole in the wall), things to dodge (step
   or duck), lanes to step between, objects to punch or kick, feet hits.

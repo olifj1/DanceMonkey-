@@ -198,5 +198,5 @@
     return Number.isFinite(low) ? FLOOR_Y - low : 0;
   }
 
-  DM.Retarget = { LM, convert, Smoother, Retargeter, frame, groundOffset };
+  DM.Retarget = { LM, convert, Smoother, Retargeter, frame, fromBasis, groundOffset };
 })();

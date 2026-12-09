@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.5.0** (see `CHANGELOG.md`).
+Current version: **0.6.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -42,7 +42,7 @@ Current version: **0.5.0** (see `CHANGELOG.md`).
 | Path | What |
 |---|---|
 | `index.html` | Start page: Play, Games and Make |
-| `play.html` | The scene. `?mode=play` (dance), `?mode=make` (editors) or `?mode=game` (games). Play/Make switch with the top-right button |
+| `play.html` | The scene. `?mode=play` (dance), `?mode=make` (editors) or `?mode=game` (games, `&game=catch` or `face`). Play/Make switch with the top-right button |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
 | `engine/renderer.js` | `DM.Renderer`: soft toon shading, fill light + 2 spotlights with shadow maps; `setLighting`, `renderShadows`, `begin`, `draw` |
@@ -55,11 +55,14 @@ Current version: **0.5.0** (see `CHANGELOG.md`).
 | `game/stage.js` | `DM.Stage`: the round cyclorama and the lamp fixtures; lamp picking |
 | `game/test-poses.js` | `DM.TestPoses`: stand, T-pose and a procedural test dance (until real moves exist) |
 | `game/retarget.js` | `DM.Retarget`: MediaPipe landmarks → rig pose (`Retargeter`), One Euro `Smoother`, `convert` (axes) |
-| `game/tracker.js` | `DM.Tracker`: camera + MediaPipe Pose Landmarker (pinned version from CDN), `start` / `stop` / `explain` |
+| `game/tracker.js` | `DM.Tracker`: camera + MediaPipe Pose or Face Landmarker (`task: 'pose' | 'face'`, pinned version from CDN), `start` / `stop` / `explain` |
 | `game/bvh.js` | `DM.BVH`: `parse` BVH text, `pose` (forward kinematics), `toTake` (via the camera retargeting) |
 | `game/travel.js` | `DM.Travel`: where the dancer is from the camera picture — sideways, towards / away, jumps |
 | `game/live.js` | `DM.Live`: one live tracking session (tracker → smoothing → pose → travel), shared by Capture and games |
-| `game/catch-game.js` | Catch the stars (game mode): stars, hand hits, score, HUD, rounds |
+| `game/face.js` | `DM.Face`: face readings → avatar expression and head turn, mirroring, `TARGETS` and `match` for Copy the face |
+| `game/games.js` | `DM.Games`: the Games tabs; `register({ id, activate, deactivate })`, `setBusy` |
+| `game/catch-game.js` | Catch the stars (game tab): stars, hand hits, score, HUD, rounds |
+| `game/face-game.js` | Copy the face (game tab): face tracking, targets, hold bar, readings bars, rounds |
 | `game/takes.js` | `DM.Takes`: takes in IndexedDB (`list`, `get`, `save`, `rename`, `remove`), `Recorder`, `sample(take, t)` |
 | `game/main.js` | `DM.App`: scene state, modes, play bar, frame loop; events via `App.on(fn)` |
 | `editors/ui-kit.js` | `DM.UI`: shared panel pieces (`el`, `button`, `slider`, `toggle`, `colourField`, `chips`, `show` formats) |
@@ -71,6 +74,7 @@ Current version: **0.5.0** (see `CHANGELOG.md`).
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/smoke_test.py` | Headless check of every page |
 | `tools/test_retarget.js` | Round-trip test of the retargeting (no camera needed) |
+| `tools/test_face.js` | Face maths test: head turns, expressions, mirroring, target matching |
 | `tools/test_travel.js` | Travel test with a pretend pinhole camera at several heights |
 | `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
 
@@ -87,6 +91,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   mirroring the X position.
 - The renderer uses Uint16 indices: keep any one mesh under 65,536 vertices.
 - Tap picking uses each part's bounding sphere, preferring smaller parts.
+- **Face parts** have `face: 'eye' | 'brow' | 'mouth'` and move with an expression (`faceMove` in
+  `game/avatar.js`: scale, turn and lift around the part's own centre; the side comes from `at[0]`). New face parts
+  were added to the defaults, so saved avatars get them on load (no `DESIGN` change).
 - **Avatar redesigns:** `DESIGN` in `game/avatar-data.js` numbers the default look. Raising it moves a device's
   older saved avatar to `dancemonkey.avatar.previous.v1` (never deleted) and starts the new defaults; *Swap with
   the previous avatar* swaps them. A swapped-in avatar is saved with `onlySaved` so new default parts aren't
@@ -142,6 +149,16 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   frames the camera with `App.frame('behind')`, turns mirroring off, and swaps the lighting with `App.useLighting(fn)`
   (never saved; `useLighting(null)` restores). It starts the camera itself with `DM.Live` and only during a round.
   Hands are hit-tested at 60% along the hand bone. `DM.CatchGame` has hooks for the headless test.
+- **Games tabs** (`game/games.js`): `App.state.game` / `App.setGame(id)` (event `game`, kept in the URL). A game's
+  `activate` sets its framing, mirroring, pose and lighting; `deactivate` stops its camera and puts them back. Only
+  one runs at a time, so the games share `#game-status`, `#game-pip` and `#game-video`.
+- **Face tracking** (`game/face.js`): readings use Apple's names; `OWN_SIDE` says *Left* means the person's own left
+  (flip it if winks show on the wrong eye on the phone). Head turn = the transform's rotation (camera space: x to the
+  picture's right = the person's left, y up, z towards the camera), 90% copied, at most 55°; pseudo readings
+  `headTurnLeft/Right`, `headTiltUp/Down` (25° = 1). `App.setFace({ expression, head })` + pose `'face'` (standing, the
+  head turned, split 35% neck / 65% head); expressions are mirrored with `liveMirror`. Targets are data:
+  alternatives of `[reading, min, max?]`; *Easier* multiplies minimums by 0.75. Face tracking works best within about
+  1.5 m; it isn't run together with body tracking.
 - **Camera follow:** each frame the camera's target eases towards the hips (x and z), except in the Lighting tab
   or while a framing glide runs.
 - `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `light-select`. `App.chooseDance(id | 'test')` loads a take for Play.
@@ -152,9 +169,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   saved, that starting the camera offline gives a friendly message (tracker hosts are blocked in the test),
   that a saved take is listed and dances in Play, that the Lighting tab opens a lamp and saves a mirrored move,
   that an avatar saved before a redesign is kept and can be swapped back, the capturing layout, and that the
-  CMU sample imports and dances, and a game round (a star at the hand scores, no mirroring). It saves screenshots (default `.screenshots/`,
+  CMU sample imports and dances, a game round (a star at the hand scores, no mirroring), and switching to Copy the face and scoring three faces. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_retarget.js`, `node tools/test_bvh.js` and `node tools/test_travel.js` after any change to tracking, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js` and `node tools/test_face.js` after any change to tracking, faces, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

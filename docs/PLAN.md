@@ -60,6 +60,8 @@ is gathered (short moves from CMU / Mixamo / one session with a dancer, assemble
    commercial use) can be compared with and used alongside camera takes.
    Then *(0.5.0)* **moving around and jumping** from the camera picture, the camera following the dancer, and the
    first body-controller game, **Catch the stars** (seen from behind, touch stars with your hands).
+   Then *(0.6.0)* **face tracking** and a second game, **Copy the face** (pull the face shown; the avatar copies your
+   expressions), with Games tabs.
    **Part 2, next:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
    clean-up tools (smoothing strength on saved takes, foot locking, trimming, finding the beat).
    Tracking comes before the editors below because it decides how both players and the built-in routines are

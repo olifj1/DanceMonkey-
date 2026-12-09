@@ -1,13 +1,18 @@
-// Camera body tracking with Google's MediaPipe Pose Landmarker
-// (Apache 2.0, runs on the device: no video leaves the phone).
+// Camera tracking with Google's MediaPipe Pose Landmarker (the body) and
+// Face Landmarker (the face) — Apache 2.0, running on the device: no video
+// leaves the phone.
 //
 // The tracker's code and model are loaded from their official hosts the first
 // time; the service worker then keeps copies so it works offline. The version
 // is pinned so cached copies stay valid.
 //
-// DM.Tracker.start({ video, facing, model, onResult, onStatus })
-//   onResult({ world, image, t }) for each camera frame with a person in it,
-//   or onResult(null) when nobody is in view. t is in seconds.
+// DM.Tracker.start({ video, facing, task, model, onResult, onStatus })
+//   task 'pose' (default): onResult({ world, image, t }) for each camera frame
+//     with a person in it.
+//   task 'face': onResult({ face: { blend, matrix, points }, t }) — blend is
+//     { expressionName: 0..1 } (eyeBlinkLeft, jawOpen, mouthSmileLeft …),
+//     matrix the head's 4×4 transform (column-major), points the face's dots.
+//   onResult(null) when nobody is in view. t is in seconds.
 // DM.Tracker.stop()
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -20,9 +25,11 @@
     heavy: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task',
   };
 
+  const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
   let api = null;
   let fileset = null;
-  const landmarkers = {}; // model name -> promise of a landmarker
+  const landmarkers = {}; // 'pose:lite', 'face' … -> promise of a landmarker
 
   async function loadApi() {
     if (api) return api;
@@ -46,17 +53,25 @@
     return api;
   }
 
-  function landmarker(model) {
-    const name = MODELS[model] ? model : 'lite';
-    if (!landmarkers[name]) {
-      landmarkers[name] = (async () => {
+  function landmarker(task, model) {
+    const key = task === 'face' ? 'face' : `pose:${MODELS[model] ? model : 'lite'}`;
+    if (!landmarkers[key]) {
+      landmarkers[key] = (async () => {
         await loadApi();
         const make = (delegate) =>
-          api.PoseLandmarker.createFromOptions(fileset, {
-            baseOptions: { modelAssetPath: MODELS[name], delegate },
-            runningMode: 'VIDEO',
-            numPoses: 1,
-          });
+          task === 'face'
+            ? api.FaceLandmarker.createFromOptions(fileset, {
+                baseOptions: { modelAssetPath: FACE_MODEL, delegate },
+                runningMode: 'VIDEO',
+                numFaces: 1,
+                outputFaceBlendshapes: true,
+                outputFacialTransformationMatrixes: true,
+              })
+            : api.PoseLandmarker.createFromOptions(fileset, {
+                baseOptions: { modelAssetPath: MODELS[model] || MODELS.lite, delegate },
+                runningMode: 'VIDEO',
+                numPoses: 1,
+              });
         try {
           return await make('GPU');
         } catch (err) {
@@ -64,14 +79,24 @@
           return await make('CPU');
         }
       })();
-      landmarkers[name].catch(() => delete landmarkers[name]);
+      landmarkers[key].catch(() => delete landmarkers[key]);
     }
-    return landmarkers[name];
+    return landmarkers[key];
+  }
+
+  // A face result -> { blend, matrix, points }, or null.
+  function faceOf(res) {
+    if (!res || !res.faceLandmarks || !res.faceLandmarks.length) return null;
+    const blend = {};
+    const cats = res.faceBlendshapes && res.faceBlendshapes[0] && res.faceBlendshapes[0].categories;
+    for (const c of cats || []) blend[c.categoryName] = c.score;
+    const m = res.facialTransformationMatrixes && res.facialTransformationMatrixes[0];
+    return { blend, matrix: m ? Array.from(m.data || m) : null, points: res.faceLandmarks[0] };
   }
 
   let run = null; // { stream, video, raf, stopped }
 
-  async function start({ video, facing = 'user', model = 'lite', onResult, onStatus = () => {} }) {
+  async function start({ video, facing = 'user', task = 'pose', model = 'lite', onResult, onStatus = () => {} }) {
     stop();
     const me = { stopped: false, video, raf: 0, stream: null };
     run = me;
@@ -90,7 +115,7 @@
     await video.play();
 
     onStatus('Loading the tracker… (needs the internet the first time)');
-    const lm = await landmarker(model);
+    const lm = await landmarker(task, model);
     if (me.stopped) return;
     onStatus('Tracking');
 
@@ -110,7 +135,10 @@
         console.warn('Tracking frame failed', err);
         return;
       }
-      if (res && res.worldLandmarks && res.worldLandmarks.length) {
+      if (task === 'face') {
+        const face = faceOf(res);
+        onResult(face ? { face, t: stamp / 1000 } : null);
+      } else if (res && res.worldLandmarks && res.worldLandmarks.length) {
         onResult({ world: res.worldLandmarks[0], image: res.landmarks[0], t: stamp / 1000 });
       } else {
         onResult(null);
@@ -144,5 +172,5 @@
     return `Tracking couldn’t start: ${(err && err.message) || err}`;
   }
 
-  DM.Tracker = { start, stop, explain, isRunning: () => !!run, VERSION, BASE, MODELS };
+  DM.Tracker = { start, stop, explain, isRunning: () => !!run, VERSION, BASE, MODELS, FACE_MODEL };
 })();

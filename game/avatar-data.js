@@ -9,6 +9,8 @@
 //            'box'   rounded box: hx, hy, hz (half sizes), round
 //            'flare' open cone hanging down: rTop, rBottom, length
 //   at       [x, y, z] metres from the bone's joint (blob, box, flare)
+//   face     'eye' | 'brow' | 'mouth': moves with the face tracker's expression
+//            (the side comes from at[0]: + is the avatar's left)
 //
 // Saved in localStorage 'dancemonkey.avatar.v1' as { version, parts }.
 // Saved parts win; parts added to the defaults later are added on load.
@@ -30,6 +32,8 @@
     shoes: '#f2f2f2',
     hair: '#3b2a20',
     eyes: '#24242f',
+    mouth: '#8c3d4a',
+    brows: '#2b1d15',
   };
 
   // Make a left part and its mirrored right copy.
@@ -52,7 +56,9 @@
       ...pairOf({ id: 'lowerArm.L', name: 'Lower arm (left)', group: 'Body', bone: 'lowerArm.L', kind: 'limb', colour: C.skin, r1: 0.029, r2: 0.025, start: 0, end: 1 }),
       ...pairOf({ id: 'hand.L', name: 'Hand (left)', group: 'Body', bone: 'hand.L', kind: 'blob', colour: C.skin, rx: 0.038, ry: 0.03, rz: 0.022, at: [0.035, 0, 0] }),
 
-      ...pairOf({ id: 'eye.L', name: 'Eye (left)', group: 'Face', bone: 'head', kind: 'blob', colour: C.eyes, rx: 0.015, ry: 0.021, rz: 0.01, at: [0.04, 0.12, 0.108] }),
+      ...pairOf({ id: 'eye.L', name: 'Eye (left)', group: 'Face', face: 'eye', bone: 'head', kind: 'blob', colour: C.eyes, rx: 0.015, ry: 0.021, rz: 0.01, at: [0.04, 0.12, 0.108] }),
+      ...pairOf({ id: 'brow.L', name: 'Eyebrow (left)', group: 'Face', face: 'brow', bone: 'head', kind: 'blob', colour: C.brows, rx: 0.022, ry: 0.0055, rz: 0.008, at: [0.042, 0.153, 0.104] }),
+      { id: 'mouth', name: 'Mouth', group: 'Face', face: 'mouth', bone: 'head', kind: 'blob', colour: C.mouth, rx: 0.026, ry: 0.0065, rz: 0.01, at: [0, 0.062, 0.108] },
 
       { id: 'hair', name: 'Hair', group: 'Hair', bone: 'head', kind: 'blob', colour: C.hair, rx: 0.121, ry: 0.11, rz: 0.122, at: [0, 0.16, -0.02] },
 

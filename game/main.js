@@ -47,6 +47,8 @@
     clip: null, // the loaded take while dance is a take id
     time: 0, // seconds into the take
     livePose: null, // latest pose from the camera
+    face: null, // latest face from the camera: { expression, head } (pose 'face')
+    game: 'catch', // which game is open in game mode
     liveMirror: true, // show the camera pose like a mirror
     selectedLight: null, // light id, in the Lighting tab
     bothLights: true, // edit the left and right spotlights together
@@ -86,7 +88,8 @@
     // Camera framings: 'dancer' (the usual view), 'rig' (wide, showing the lamps),
     // 'behind' (over the dancer's shoulder, for games).
     frame(view) {
-      if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [camera.target[0], 1.0, camera.target[2]] });
+      if (view === 'face') camera.glideTo({ yaw: 0, pitch: 0.04, dist: 1.25, fov: 0.5, target: [camera.target[0], 1.24, camera.target[2]] });
+      else if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [camera.target[0], 1.0, camera.target[2]] });
       else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
       else camera.glideTo({ target: [camera.target[0], 0.68, camera.target[2]], yaw: 0.35, pitch: 0.12, dist: 3.6, fov: 0.75 });
     },
@@ -143,6 +146,18 @@
     },
     setLivePose(pose) {
       if (pose) state.livePose = pose;
+    },
+    // The face tracker's latest: { expression, head } (see game/face.js), or null.
+    setFace(face) {
+      state.face = face;
+    },
+    setGame(id) {
+      if (state.game === id) return;
+      state.game = id;
+      const url = new URL(location.href);
+      url.searchParams.set('game', id);
+      history.replaceState(null, '', url);
+      emit('game');
     },
     // Dance a recorded take (id) or the test dance ('test').
     async chooseDance(id) {
@@ -279,6 +294,18 @@
   let last = performance.now();
   function poseNow() {
     let pose;
+    if (state.pose === 'face') {
+      // Standing still, with the head turned the way the face tracker says.
+      pose = DM.TestPoses.stand();
+      const head = state.face && state.face.head;
+      if (head) {
+        const h = state.liveMirror ? [head[0], -head[1], -head[2], head[3]] : head;
+        const neck = DM.Math.q.slerp([0, 0, 0, 1], h, 0.35);
+        pose.rot.neck = neck;
+        pose.rot.head = DM.Math.q.mul([-neck[0], -neck[1], -neck[2], neck[3]], h);
+      }
+      return pose;
+    }
     if (state.pose === 'live') {
       pose = state.livePose || DM.TestPoses.stand();
       return state.liveMirror ? DM.Rig.mirrorPose(pose) : pose;
@@ -331,11 +358,17 @@
       const sel = partById(state.selected);
       if (sel) highlight = new Set(App.editTargets(sel).map((p) => p.id));
     }
-    avatar.draw(mats, highlight, pulse);
+    let expression = null;
+    if (state.face && state.face.expression && (state.pose === 'face' || state.pose === 'live')) {
+      expression = state.liveMirror ? DM.Face.mirrorExpression(state.face.expression) : state.face.expression;
+    }
+    avatar.draw(mats, highlight, pulse, expression);
     requestAnimationFrame(frame);
   }
 
   const startMode = new URLSearchParams(location.search).get('mode');
+  const startGame = new URLSearchParams(location.search).get('game');
+  if (startGame) state.game = startGame;
   // Editors register in their own scripts, which load after this one.
   window.addEventListener('DOMContentLoaded', () => {
     App.setMode(startMode);

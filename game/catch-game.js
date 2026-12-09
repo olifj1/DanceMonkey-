@@ -238,6 +238,7 @@
     }
     if (audio && audio.state === 'suspended') audio.resume();
     show('hud');
+    DM.Games.setBusy(true);
     stars = [];
     score = 0;
     combo = 0;
@@ -250,6 +251,7 @@
       console.warn(err);
       stopTracking();
       show('start');
+      DM.Games.setBusy(false);
       setText('status', ui.status, DM.Tracker.explain(err));
       return;
     }
@@ -272,8 +274,9 @@
 
   function finish() {
     running = false;
+    DM.Games.setBusy(false);
     const best = Math.max(readBest(), score);
-    DM.Storage.write(BEST_KEY, { catch: best });
+    DM.Storage.write(BEST_KEY, Object.assign({}, DM.Storage.read(BEST_KEY) || {}, { catch: best }));
     ui.final.textContent = String(score);
     ui.best.textContent = score >= best && score > 0 ? 'A new best!' : `Best: ${best}`;
     show('end');
@@ -281,6 +284,7 @@
 
   function quit() {
     running = false;
+    DM.Games.setBusy(false);
     stars = [];
     stopTracking();
     show('start');
@@ -293,9 +297,9 @@
     stopTracking();
   });
 
-  App.on((what) => {
-    if (what !== 'mode') return;
-    if (App.state.mode === 'game') {
+  DM.Games.register({
+    id: 'catch',
+    activate() {
       if (mirrorBefore === null) mirrorBefore = App.state.liveMirror;
       App.state.liveMirror = false; // seen from behind: your left is the screen's left
       App.frame('behind');
@@ -307,16 +311,20 @@
         })),
       }));
       ui.best.textContent = '';
+      lastShown = {};
+      ui.status.textContent = '';
       $('game-best-start').textContent = readBest() ? `Best: ${readBest()}` : '';
       show('start');
-    } else {
+    },
+    deactivate() {
       if (mirrorBefore !== null) {
         App.state.liveMirror = mirrorBefore;
         App.useLighting(null);
       }
       mirrorBefore = null;
       if (running || tracking) quit();
-    }
+      show('start');
+    },
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && (running || tracking)) {

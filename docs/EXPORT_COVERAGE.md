@@ -13,4 +13,5 @@ when it is built it must cover every key marked **yes**.
 | `dancemonkey.games.best.v1` | localStorage | progress | yes | Best game scores `{ catch, face }`. |
 | `dancemonkey.games.settings.v1` | localStorage | local | no | Game choices on this device (Copy the face: Easier / Normal). |
 | IndexedDB `dancemonkey` → `takes` | IndexedDB | content | yes | Recorded takes (typed arrays: times, poses, raw landmarks). About 1 MB a minute. |
+| IndexedDB `dancemonkey` → `videos` | IndexedDB | content | optional (large) | Filmed / imported videos for (re)processing, ~20 MB a minute. A backup should offer to include them. |
 | IndexedDB `dancemonkey` → `takeInfo` | IndexedDB | content | yes (rebuildable from `takes`) | Small listing info for each take. |

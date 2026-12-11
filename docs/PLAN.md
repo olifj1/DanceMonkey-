@@ -62,7 +62,10 @@ is gathered (short moves from CMU / Mixamo / one session with a dancer, assemble
    first body-controller game, **Catch the stars** (seen from behind, touch stars with your hands).
    Then *(0.6.0)* **face tracking** and a second game, **Copy the face** (pull the face shown; the avatar copies your
    expressions), with Games tabs.
-   **Part 2, next:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
+   Then *(0.7.0)* **record a video and process it afterwards**, and import videos (Heavy model, every frame, gaps
+   filled, smoothing both ways).
+   **Next:** multiple camera angles, then clean-up tools.
+   **Was part 2:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
    clean-up tools (smoothing strength on saved takes, foot locking, trimming, finding the beat).
    Tracking comes before the editors below because it decides how both players and the built-in routines are
    made: the same tools for both.

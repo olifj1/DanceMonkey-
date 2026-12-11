@@ -36,6 +36,7 @@ PAGES = [
     ('face-start', 'play.html?mode=game&game=face', None, (844, 390)),
     ('face-round', 'play.html?mode=game', 'face', (844, 390)),
     ('face-portrait', 'play.html?mode=game&game=face', 'face', (390, 844)),
+    ('video-import', 'play.html?mode=make', 'video', (844, 390)),
 ]
 # Made-up face readings that satisfy a target (for feeding the face game without a camera).
 FACE_FEED = '''(id) => {
@@ -122,7 +123,7 @@ with sync_playwright() as p:
             # Import the CMU sample as a take, then dance it in Play.
             page.evaluate("DM.Editors.open('capture')")
             page.wait_for_timeout(200)
-            page.locator('.capture input[type=file]').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'cmu_60_01_start.bvh'))
+            page.locator('.capture input[type=file]:not([accept])').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'cmu_60_01_start.bvh'))
             page.wait_for_timeout(1500)
             info = page.get_by_text('Imported').all_text_contents()
             print(f'{name}: import ->', info)
@@ -183,6 +184,48 @@ with sync_playwright() as p:
             busy = page.evaluate("document.body.classList.contains('game-busy')")
             if not busy:
                 problems.append(f'{name}: tabs should hide during a round')
+        if action == 'video':
+            # The frame-by-frame loop really seeks through a video (a stand-in tracker finds nobody).
+            n = page.evaluate('''async () => {
+                const blob = await (await fetch('tools/fixtures/test-clip.webm')).blob();
+                const out = await DM.VideoProcess.track(blob, { detector: () => null });
+                return [out.frames.length, Math.round(out.aspect * 100)];
+            }''')
+            print(f'{name}: frames tracked in a 2 s video, aspect x100 ->', n)
+            if not (55 <= n[0] <= 61 and n[1] == 133):
+                problems.append(f'{name}: video frames not walked through: {n}')
+            # Importing a video offline: the video is kept and listed to process later.
+            page.evaluate("DM.Editors.open('capture')")
+            page.wait_for_timeout(200)
+            page.locator('.capture input[type=file][accept="video/*"]').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-clip.webm'))
+            page.wait_for_timeout(2500)
+            info = page.locator('.capture .hint').all_text_contents()
+            kept = [t for t in info if 'video is kept' in t]
+            print(f'{name}: after importing offline ->', kept)
+            if not kept:
+                problems.append(f'{name}: no "video is kept" message: {info}')
+            waiting = page.get_by_text('not processed').count()
+            if waiting != 1:
+                problems.append(f'{name}: expected the video listed as not processed, saw {waiting}')
+            # A processed video take shows its extra buttons; deleting the video keeps the dance.
+            ok = page.evaluate('''async () => {
+                const vids = await DM.Takes.listVideos();
+                const rec = new DM.Takes.Recorder(DM.App.skel, { source: 'video', model: 'heavy' });
+                for (let i = 0; i <= 30; i++) rec.add(i / 30, DM.TestPoses.testDance(i / 15), []);
+                const take = rec.toTake('Filmed');
+                await DM.Takes.attachVideo(take, vids[0].id);
+                DM.App.emit('takes');
+                await new Promise((r) => setTimeout(r, 400));
+                const extra = document.querySelectorAll('.take-extra').length;
+                await DM.Takes.removeVideo(vids[0].id);
+                const after = await DM.Takes.get(take.id);
+                return [extra, !!after, after && after.videoId, (await DM.Takes.listVideos()).length];
+            }''')
+            print(f'{name}: extra buttons, take kept, videoId, videos left ->', ok)
+            if ok != [1, True, None, 0]:
+                problems.append(f'{name}: video take handling wrong: {ok}')
+            page.evaluate("DM.App.emit('takes')")
+            page.wait_for_timeout(400)
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).
             page.evaluate("DM.Editors.open('capture')")

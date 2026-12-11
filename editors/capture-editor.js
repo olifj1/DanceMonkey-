@@ -8,7 +8,7 @@
 
   const SETTINGS_KEY = 'dancemonkey.capture.settings.v1';
   const settings = Object.assign(
-    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true, travel: 1 },
+    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true, travel: 1, recordAs: 'live' },
     DM.Storage.read(SETTINGS_KEY) || {}
   );
   const saveSettings = () => DM.Storage.write(SETTINGS_KEY, settings);
@@ -22,7 +22,10 @@
 
   let running = false;
   let starting = false;
-  let recorder = null;
+  let recorder = null; // a live recording
+  let videoRec = null; // a video recording: { mr, chunks, started, timer }
+  let busy = false; // processing a video
+  const isRecording = () => !!(recorder || videoRec);
   let countdownTimer = 0;
   let shownSeconds = -1;
   let lastStatus = '';
@@ -52,7 +55,7 @@
 
   const bar = el('nav', 'capture-bar');
   bar.setAttribute('aria-label', 'Camera controls');
-  const barRecord = button('● Record', 'record-round', () => (recorder || countdownTimer ? stopRecording() : beginCountdown()));
+  const barRecord = button('● Record', 'record-round', () => (isRecording() || countdownTimer ? stopRecording() : beginCountdown()));
   const barStop = button('Camera off', 'pill', () => stopCamera());
   const barPanel = button('Settings', 'pill', () => {
     const peek = !document.body.classList.contains('peek');
@@ -72,7 +75,7 @@
   }
 
   const startBtn = button('Start camera', 'primary wide', () => (running || starting ? stopCamera() : startCamera()));
-  const recordBtn = button('● Record', 'record wide', () => (recorder || countdownTimer ? stopRecording() : beginCountdown()));
+  const recordBtn = button('● Record', 'record wide', () => (isRecording() || countdownTimer ? stopRecording() : beginCountdown()));
   const recInfo = el('p', 'hint', '');
 
   const mirrorToggle = el('label', 'toggle');
@@ -114,6 +117,31 @@
   });
   const importBtn = button('Import a mocap file (BVH)…', 'wide', () => fileInput.click());
 
+  // Import a video (from Photos or Files) and process it like a filmed take.
+  const videoInput = el('input');
+  videoInput.type = 'file';
+  videoInput.accept = 'video/*';
+  videoInput.hidden = true;
+  videoInput.addEventListener('change', () => {
+    const file = videoInput.files && videoInput.files[0];
+    videoInput.value = '';
+    if (file) processVideo(file, file.name.replace(/\.[^.]+$/, '') || 'Video');
+  });
+  const importVideoBtn = button('Import a video (Photos or Files)…', 'wide', () => {
+    if (!busy) videoInput.click();
+  });
+
+  // Progress while a video is processed.
+  const proc = el('div', 'processing');
+  proc.hidden = true;
+  const procLabel = el('div', 'processing-label', '');
+  const procBar = el('div', 'processing-bar');
+  const procFill = el('div', 'processing-fill');
+  procBar.append(procFill);
+  let cancelProcessing = false;
+  const procCancel = button('Stop processing', 'eye', () => (cancelProcessing = true));
+  proc.append(procLabel, procBar, procCancel);
+
   root.append(
     status,
     startBtn,
@@ -141,14 +169,22 @@
     button('Centre me here', 'wide', () => DM.Live.recentre()),
     mirrorToggle,
     el('h4', 'group', 'Record'),
+    chips('Record as', [['live', 'Live'], ['video', 'Video, then process']], settings.recordAs, (v) => {
+      settings.recordAs = v;
+      saveSettings();
+    }),
+    el('p', 'hint', 'Video is more accurate: every frame is tracked carefully after you stop, which takes a minute or two.'),
     chips('Count in', [[0, 'Off'], [3, '3 s'], [5, '5 s']], settings.countdown, (v) => {
       settings.countdown = Number(v);
       saveSettings();
     }),
     recordBtn,
     recInfo,
+    proc,
     el('h4', 'group', 'Takes'),
     takesList,
+    importVideoBtn,
+    videoInput,
     importBtn,
     fileInput,
     importInfo
@@ -166,11 +202,12 @@
     const startText = live ? 'Stop camera' : 'Start camera';
     if (startBtn.textContent !== startText) startBtn.textContent = startText;
     startBtn.classList.toggle('primary', !live);
-    const recText = recorder ? '■ Stop and save' : countdownTimer ? 'Cancel' : '● Record';
+    const recText = isRecording() ? '■ Stop and save' : countdownTimer ? 'Cancel' : '● Record';
+    importVideoBtn.disabled = busy;
     for (const b of [recordBtn, barRecord]) {
       if (b.textContent !== recText) b.textContent = recText;
-      b.disabled = !running;
-      b.classList.toggle('on', !!recorder);
+      b.disabled = !running || busy;
+      b.classList.toggle('on', isRecording());
     }
   }
 
@@ -208,7 +245,7 @@
 
   function stopCamera() {
     if (!running && !starting) return;
-    if (recorder || countdownTimer) stopRecording();
+    if (isRecording() || countdownTimer) stopRecording();
     starting = false;
     running = false;
     DM.Live.stop();
@@ -236,7 +273,7 @@
       setStatus('Step back so your shoulders and hips are in view.');
       return;
     }
-    setStatus(recorder ? 'Recording' : f.move && f.move.y > 0 ? 'Jump!' : 'Tracking');
+    setStatus(isRecording() ? 'Recording' : f.move && f.move.y > 0 ? 'Jump!' : 'Tracking');
     App.setLivePose(f.pose);
     if (recorder) {
       recorder.add(f.t, f.pose, f.world);
@@ -314,6 +351,10 @@
   }
 
   function startRecording() {
+    if (settings.recordAs === 'video') {
+      startVideoRecording();
+      return;
+    }
     recorder = new DM.Takes.Recorder(App.skel, { model: settings.model, source: 'live' });
     shownSeconds = -1;
     recInfo.textContent = 'Recording 0:00';
@@ -327,6 +368,10 @@
       showCount(null);
       recInfo.textContent = '';
       syncButtons();
+      return;
+    }
+    if (videoRec) {
+      await stopVideoRecording();
       return;
     }
     const rec = recorder;
@@ -349,20 +394,144 @@
     }
   }
 
+  // ---- Video recording and processing -------------------------------------------
+  function pickVideoType() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    return ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+  }
+
+  function startVideoRecording() {
+    const stream = DM.Tracker.stream();
+    if (!stream || !window.MediaRecorder) {
+      recInfo.textContent = 'This device can’t record video here. Choose “Live” instead.';
+      return;
+    }
+    const type = pickVideoType();
+    let mr;
+    try {
+      mr = new MediaRecorder(stream, Object.assign({ videoBitsPerSecond: 2500000 }, type ? { mimeType: type } : {}));
+    } catch (err) {
+      recInfo.textContent = `Video recording couldn’t start: ${err.message || err}`;
+      return;
+    }
+    const rec = { mr, chunks: [], started: performance.now(), timer: 0 };
+    mr.addEventListener('dataavailable', (e) => e.data && e.data.size && rec.chunks.push(e.data));
+    mr.start(1000);
+    rec.timer = setInterval(() => {
+      recInfo.textContent = `Recording video ${time((performance.now() - rec.started) / 1000)}`;
+    }, 500);
+    videoRec = rec;
+    recInfo.textContent = 'Recording video 0:00';
+    syncButtons();
+  }
+
+  async function stopVideoRecording() {
+    const rec = videoRec;
+    videoRec = null;
+    clearInterval(rec.timer);
+    syncButtons();
+    const stopped = new Promise((r) => rec.mr.addEventListener('stop', r, { once: true }));
+    try {
+      rec.mr.stop();
+    } catch (err) {
+      /* already stopped */
+    }
+    await stopped;
+    const seconds = (performance.now() - rec.started) / 1000;
+    const blob = new Blob(rec.chunks, { type: rec.mr.mimeType || rec.chunks[0]?.type || 'video/mp4' });
+    if (seconds < 1 || !blob.size) {
+      recInfo.textContent = 'That recording was too short to keep.';
+      return;
+    }
+    // Free the phone for processing.
+    stopCamera();
+    const count = (await DM.Takes.list()).length;
+    processVideo(blob, `Take ${count + 1}`);
+  }
+
+  // Save the video first (so nothing filmed is lost), then process it into a take.
+  // videoId: an already saved video to process again.
+  async function processVideo(blob, name, { videoId = null } = {}) {
+    if (busy) return;
+    busy = true;
+    cancelProcessing = false;
+    proc.hidden = false;
+    let shown = -1;
+    const progress = (f, text) => {
+      const pc = Math.round(f * 100);
+      if (pc === shown && text === procLabel.dataset.text) return;
+      shown = pc;
+      procLabel.dataset.text = text;
+      procLabel.textContent = text === 'Processing' ? `Processing “${name}”… ${pc}%` : text;
+      procFill.style.width = `${pc}%`;
+    };
+    progress(0, `Saving “${name}”…`);
+    syncButtons();
+    let id = videoId;
+    try {
+      if (!id) id = await DM.Takes.saveVideo(blob, name);
+      const { frames, aspect } = await DM.VideoProcess.track(blob, {
+        model: 'heavy',
+        onProgress: progress,
+        isCancelled: () => cancelProcessing,
+      });
+      const take = DM.VideoProcess.toTake(frames, App.skel, name, {
+        smoothing: settings.smoothing,
+        travel: settings.travel,
+        aspect,
+      });
+      await DM.Takes.attachVideo(take, id);
+      recInfo.textContent = `Processed “${name}” (${time(take.duration)}). Press ▶ to watch it.`;
+    } catch (err) {
+      console.warn(err);
+      const kept = id ? ' The video is kept: process it from the list when you’re ready.' : '';
+      if (err.message === 'cancelled') recInfo.textContent = `Stopped.${kept}`;
+      else if (/fetch|import|load|network|tracker/i.test(String(err.message))) recInfo.textContent = DM.Tracker.explain(err) + kept;
+      else recInfo.textContent = `Couldn’t process “${name}”: ${err.message || err}.${kept}`;
+    }
+    busy = false;
+    proc.hidden = true;
+    syncButtons();
+    App.emit('takes');
+  }
+
+  const mb = (bytes) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+
   // ---- Takes list ------------------------------------------------------
   async function refreshTakes() {
     let rows;
+    let videos = [];
     try {
       rows = await DM.Takes.list();
+      videos = await DM.Takes.listVideos();
     } catch (err) {
       takesList.replaceChildren(el('p', 'hint', 'Takes can’t be saved on this device.'));
       return;
     }
-    if (!rows.length) {
+    const waiting = videos.filter((v) => !v.takeId);
+    const videoById = new Map(videos.map((v) => [v.id, v]));
+    if (!rows.length && !waiting.length) {
       takesList.replaceChildren(el('p', 'hint', 'No takes yet. Start the camera and press Record.'));
       return;
     }
+    const waitingRows = waiting.map((v) => {
+      const row = el('div', 'part-row take-row');
+      const label = el('div', 'part-pick');
+      label.append(el('span', 'part-name', v.name), el('span', 'take-length', `video · not processed · ${mb(v.size)}`));
+      const go = button('Process', 'eye', async () => {
+        const full = await DM.Takes.getVideo(v.id);
+        if (full) processVideo(full.blob, v.name, { videoId: v.id });
+      });
+      const del = button('Delete', 'eye danger', async () => {
+        if (!confirm(`Delete the video “${v.name}”? This can’t be undone.`)) return;
+        await DM.Takes.removeVideo(v.id);
+        App.emit('takes');
+      });
+      row.append(label, go, del);
+      return row;
+    });
     takesList.replaceChildren(
+      ...waitingRows,
       ...rows.map((t) => {
         const row = el('div', 'part-row take-row');
         const name = button('', 'part-pick', async () => {
@@ -372,7 +541,8 @@
             App.emit('takes');
           }
         });
-        name.append(el('span', 'part-name', t.name), el('span', 'take-length', (t.source === 'bvh' ? 'mocap · ' : '') + time(t.duration)));
+        const badge = t.source === 'bvh' ? 'mocap · ' : t.source === 'video' ? 'video · ' : '';
+        name.append(el('span', 'part-name', t.name), el('span', 'take-length', badge + time(t.duration)));
         const play = button('▶', 'eye', () => {
           stopCamera();
           App.setMode('play');
@@ -386,7 +556,24 @@
           App.emit('takes');
         });
         row.append(name, play, del);
-        return row;
+        const v = t.videoId && videoById.get(t.videoId);
+        if (!v) return row;
+        // Takes made from a video: process it again (with today's settings), or free the space.
+        const extra = el('div', 'take-extra');
+        extra.append(
+          button('Process again', 'eye', async () => {
+            const full = await DM.Takes.getVideo(v.id);
+            if (full) processVideo(full.blob, t.name, { videoId: v.id });
+          }),
+          button(`Delete video (${mb(v.size)}), keep the dance`, 'eye', async () => {
+            if (!confirm('Delete the video? The dance made from it is kept, but it can’t be processed again.')) return;
+            await DM.Takes.removeVideo(v.id);
+            App.emit('takes');
+          })
+        );
+        const wrap = el('div', 'take-wrap');
+        wrap.append(row, extra);
+        return wrap;
       })
     );
   }

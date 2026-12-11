@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.7.0 — 11 December 2026
+Record a video and process it afterwards, for more accurate takes; import videos.
+- **Capture → Record as → Video, then process:** records the camera as a video while the avatar still copies you
+  live. When you stop, the camera turns off and every frame is tracked with the most accurate (Heavy) model, short
+  losses (an arm out of view for a moment) are filled in, and smoothing runs both forwards and backwards so it
+  doesn't lag. A progress bar shows how far it's got; it can be stopped.
+- **Import a video (Photos or Files)…** processes any video the same way — for example a dance a teacher filmed.
+- The video is **saved before processing**, so nothing filmed is lost: if processing is stopped or can't run (no
+  internet the first time), the video is listed as *not processed* with *Process* and *Delete*. Takes made from a
+  video can be processed again (with the current smoothing and moving-around settings), or their video deleted to
+  free space while keeping the dance.
+- In a test with made-up jittery tracker readings, processing afterwards came out about twice as close to the real
+  dance as live (3.5° average limb error against 7.7°).
+- Takes database is now version 2 (adds a `videos` store; existing takes untouched).
+- Tests: `node tools/test_video_process.js`; the smoke test walks a real video frame by frame and checks the
+  import, keep-the-video and delete-the-video paths.
+
 ## 0.6.0 — 9 December 2026
 Face tracking and the Copy the face game.
 - **Games now has tabs:** ⭐ Catch the stars and 😜 **Copy the face**. The tabs hide during a round.

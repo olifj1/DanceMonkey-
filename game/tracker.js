@@ -172,5 +172,18 @@
     return `Tracking couldn’t start: ${(err && err.message) || err}`;
   }
 
-  DM.Tracker = { start, stop, explain, isRunning: () => !!run, VERSION, BASE, MODELS, FACE_MODEL };
+  DM.Tracker = {
+    start,
+    stop,
+    explain,
+    isRunning: () => !!run,
+    // The live camera's stream (for recording video alongside tracking), or null.
+    stream: () => (run && run.stream) || null,
+    // A landmarker for processing a video without the camera ('pose' or 'face').
+    landmarker,
+    VERSION,
+    BASE,
+    MODELS,
+    FACE_MODEL,
+  };
 })();

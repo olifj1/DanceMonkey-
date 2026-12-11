@@ -10,10 +10,17 @@
 //     landmarks Float32Array, per frame: 33 × (x, y, z, visibility), MediaPipe axes, unsmoothed
 //     duration  seconds }
 // 'takeInfo' holds the small fields only, for quick listing.
+//
+// Takes made from a video ('source' 'video') also have videoId: the filmed
+// video, kept in the 'videos' store so it can be processed again:
+//   { id 'video-…', name, created, type (e.g. 'video/mp4'), size, blob, takeId | null }
+// A video whose takeId is null hasn't been processed yet (processing was
+// stopped or failed): it is listed so it can be processed later. Nothing filmed
+// is lost unless it is deleted.
 (function () {
   const DM = (window.DM = window.DM || {});
   const DB_NAME = 'dancemonkey';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2; // 2: added 'videos'
   const POSE_ROOT = 3;
 
   let dbPromise = null;
@@ -25,6 +32,7 @@
           const d = req.result;
           if (!d.objectStoreNames.contains('takes')) d.createObjectStore('takes', { keyPath: 'id' });
           if (!d.objectStoreNames.contains('takeInfo')) d.createObjectStore('takeInfo', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('videos')) d.createObjectStore('videos', { keyPath: 'id' });
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
@@ -59,6 +67,7 @@
     duration: take.duration,
     frames: take.times.length,
     source: take.source,
+    videoId: take.videoId || null,
   });
 
   const Takes = {
@@ -83,10 +92,69 @@
       take.name = name;
       await Takes.save(take);
     },
-    remove(id) {
-      return tx(['takes', 'takeInfo'], 'readwrite', (t) => {
+    async remove(id) {
+      const take = await Takes.get(id);
+      await tx(['takes', 'takeInfo', 'videos'], 'readwrite', (t) => {
         t.objectStore('takes').delete(id);
         t.objectStore('takeInfo').delete(id);
+        if (take && take.videoId) t.objectStore('videos').delete(take.videoId);
+      });
+    },
+
+    // ---- Filmed videos ----
+    // Store a video; returns its id. takeId is set once it has been processed.
+    saveVideo(blob, name) {
+      const v = {
+        id: `video-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        name,
+        created: new Date().toISOString(),
+        type: blob.type || 'video/mp4',
+        size: blob.size,
+        blob,
+        takeId: null,
+      };
+      return tx(['videos'], 'readwrite', (t) => {
+        t.objectStore('videos').put(v);
+        return v.id;
+      });
+    },
+    getVideo(id) {
+      return tx(['videos'], 'readonly', (t) => req(t.objectStore('videos').get(id)));
+    },
+    // Videos without their blobs (for listing).
+    listVideos() {
+      return tx(['videos'], 'readonly', (t) => req(t.objectStore('videos').getAll())).then((rows) =>
+        (rows || []).map(({ blob, ...rest }) => rest).sort((a, b) => String(a.created).localeCompare(String(b.created)))
+      );
+    },
+    // Link a processed take and its video both ways (replacing an older take of the same video).
+    async attachVideo(take, videoId) {
+      const v = await Takes.getVideo(videoId);
+      if (!v) return;
+      const old = v.takeId && v.takeId !== take.id ? await Takes.get(v.takeId) : null;
+      take.videoId = videoId;
+      v.takeId = take.id;
+      await tx(['takes', 'takeInfo', 'videos'], 'readwrite', (t) => {
+        if (old) {
+          t.objectStore('takes').delete(old.id);
+          t.objectStore('takeInfo').delete(old.id);
+        }
+        t.objectStore('takes').put(take);
+        t.objectStore('takeInfo').put(info(take));
+        t.objectStore('videos').put(v);
+      });
+    },
+    // Delete just the video, keeping the dance made from it.
+    async removeVideo(videoId) {
+      const v = await Takes.getVideo(videoId);
+      const take = v && v.takeId ? await Takes.get(v.takeId) : null;
+      await tx(['takes', 'takeInfo', 'videos'], 'readwrite', (t) => {
+        t.objectStore('videos').delete(videoId);
+        if (take) {
+          take.videoId = null;
+          t.objectStore('takes').put(take);
+          t.objectStore('takeInfo').put(info(take));
+        }
       });
     },
     newId: () => `take-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,

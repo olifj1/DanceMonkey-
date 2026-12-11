@@ -562,3 +562,15 @@ body.game-busy .game-tabs { display: none; }
 .face-part.ok .face-part-fill { background: #2bb673; }
 .face-part-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
 .countdown.small { font-size: 16vmin; }
+
+/* ---------- Capture: processing a video ---------- */
+.processing { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--line); }
+.processing[hidden] { display: none; }
+.processing-label { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.processing-bar { height: 10px; border-radius: 999px; background: #fff; overflow: hidden; margin-bottom: 8px; }
+.processing-fill { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width 0.2s; }
+.take-wrap { border-bottom: 1px solid var(--line); }
+.take-wrap .take-row { border-bottom: 0; }
+.take-extra { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px; }
+.take-extra .eye { font-size: 12px; }
+button.wide:disabled { opacity: 0.45; }

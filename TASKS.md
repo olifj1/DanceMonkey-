@@ -99,9 +99,27 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
      stops with it. ▶ the take: the dance and the music line up as you danced them. Do the same with *Video, then process*.
   6. Does the music play through the phone speaker with the silent switch on? (iPhone may mute web audio then.)
 
+- **0.9.0 routines and the timeline:**
+  1. Make → **Routines** (scroll the tabs right). The timeline opens under the scene with the *Demo routine*: bar
+     numbers, the song's waveform (appears after a moment), coloured blocks. Portrait and landscape.
+  2. ▶: the music plays, the playhead moves and the strip scrolls along, the avatar dances each block. Do the moves
+     change on the beat? Are the joins smooth? Which moves look wrong or awkward?
+  3. Drag along the bar numbers / waveform: the avatar and music jump there. Drag the empty track to scroll; pinch to
+     zoom; − / + too.
+  4. **New** routine. Tap a move (the avatar shows it), tap the track: a block appears on that bar. Tap the track
+     again for another. Tap the move again to stop.
+  5. Tap a block: it gets an outline and a dark handle. Drag it along; drag the handle to make it longer (it repeats
+     the move). Try *Mirror*, the lengths, *Duplicate*, *Delete*, and tapping another move to swap it. *Bars* → *Beats*
+     snapping.
+  6. **New demo** makes a different random routine. Change a routine's music to *No music* and back.
+  7. Switch to **Play**: the routine dances to its song; the picker lists routines (▦). Close and reopen: routines are kept.
+  8. Is the strip big enough to use with a finger? Too cramped in landscape?
+
 ## Next
-- **Routine timeline** (see `docs/PLAN.md` → Routine timeline): first a *Moves* tab to cut moves from takes on the
-  beat, then routines playing in Play, then the timeline strip editor, sections and practice looping.
+- **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview
+  looping); they appear in the routine tray next to the test moves.
+- **Timeline extras:** sections (Intro / Chorus…) and looping a section to practise; drag a move from the tray straight
+  onto the track; undo; copy a few bars.
 - **Multiple camera angles:** two or three phones (or a phone + an older phone/iPad) film at once; import their videos
   into one take; line them up by the music's sound; work out where each camera stood from the dancer's own body;
   combine each joint from the view that sees it best. Fixes depth, turns and hidden limbs.

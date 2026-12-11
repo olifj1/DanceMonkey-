@@ -1,5 +1,5 @@
 // The play page: one scene, two modes.
-//   Play (?mode=play)  the avatar dances (the test dance or a recorded take);
+//   Play (?mode=play)  the avatar dances (the test dance, a routine or a recorded take);
 //                      speed and mirror controls.
 //   Make (?mode=make)  the editor dock opens beside the scene.
 // Editors talk to the scene through DM.App.
@@ -43,8 +43,9 @@
     pose: 'dance', // 'dance' | 'stand' | 'tpose' | 'live' (the camera drives the avatar)
     selected: null, // part id
     bothSides: true,
-    dance: 'test', // what Play dances: 'test' or a take id
+    dance: 'test', // what Play dances: 'test', 'routine:<id>' or a take id
     clip: null, // the loaded take while dance is a take id
+    routine: null, // the routine while dance is 'routine:<id>' (the saved object itself, so edits show at once)
     time: 0, // seconds into the take
     livePose: null, // latest pose from the camera
     face: null, // latest face from the camera: { expression, head } (pose 'face')
@@ -193,9 +194,14 @@
       history.replaceState(null, '', url);
       emit('game');
     },
-    // Dance a recorded take (id) or the test dance ('test').
+    // Dance a recorded take (id), a routine ('routine:<id>') or the test dance ('test').
     async chooseDance(id) {
-      if (!id || id === 'test' || !DM.Takes) {
+      state.routine = null;
+      if (id && id.startsWith('routine:') && DM.Routines) {
+        state.routine = DM.Routines.get(id.slice(8));
+        state.dance = state.routine ? id : 'test';
+        state.clip = null;
+      } else if (!id || id === 'test' || !DM.Takes) {
         state.dance = 'test';
         state.clip = null;
       } else {
@@ -210,6 +216,14 @@
       if (state.clip && state.clip.song && state.clip.song.id) {
         await App.chooseSong(state.clip.song.id);
         if (DM.Music) DM.Music.pause();
+      }
+      // A routine brings its song, from the start.
+      if (state.routine) {
+        if (state.routine.songId) await App.chooseSong(state.routine.songId);
+        if (DM.Music) {
+          DM.Music.pause();
+          DM.Music.seek(0);
+        }
       }
       emit('dance');
       syncMusic();
@@ -318,7 +332,8 @@
   const picker = $('dance-pick');
   async function refreshPicker() {
     const takes = DM.Takes ? await DM.Takes.list().catch(() => []) : [];
-    const options = [['test', 'Test dance'], ...takes.map((t) => [t.id, t.name])];
+    const routines = DM.Routines ? DM.Routines.list() : [];
+    const options = [['test', 'Test dance'], ...routines.map((r) => ['routine:' + r.id, `▦ ${r.name}`]), ...takes.map((t) => [t.id, t.name])];
     const sig = JSON.stringify(options) + state.dance;
     if (picker.dataset.sig === sig) return;
     picker.dataset.sig = sig;
@@ -368,7 +383,7 @@
     if (what === 'song' || what === 'songs' || what === 'mode') refreshSongPicker();
   });
   App.on((what) => {
-    if (what === 'takes' || what === 'dance' || what === 'mode') refreshPicker();
+    if (what === 'takes' || what === 'dance' || what === 'mode' || what === 'routines') refreshPicker();
   });
 
   $('mode-toggle').addEventListener('click', () => App.setMode(state.mode === 'make' ? 'play' : 'make'));
@@ -411,6 +426,7 @@
     }
     if (state.pose === 'tpose') pose = DM.TestPoses.tpose();
     else if (state.pose === 'stand') pose = DM.TestPoses.stand();
+    else if (state.routine) pose = DM.Routines.sample(state.routine, state.beat);
     else if (state.clip) pose = DM.Takes.sample(state.clip, state.time) || DM.TestPoses.stand();
     else pose = DM.TestPoses.testDance(state.beat);
     return state.mirror ? DM.Rig.mirrorPose(pose) : pose;
@@ -438,6 +454,8 @@
         }
       } else {
         state.beat += (dt * (state.song ? state.song.bpm : state.bpm) * state.speed) / 60;
+        // A routine without music starts again after its end.
+        if (state.routine && state.mode === 'play' && state.beat > DM.Routines.length(state.routine) + 2) state.beat = -1;
         if (state.clip) {
           state.time += dt * state.speed;
           // Loop with a short pause at the end so the start is easy to see.

@@ -41,7 +41,11 @@
     } catch (err) {
       /* private mode: fine */
     }
-    tabs.querySelectorAll('.dock-tab').forEach((b) => b.classList.toggle('on', b.dataset.editor === id));
+    tabs.querySelectorAll('.dock-tab').forEach((b) => {
+      b.classList.toggle('on', b.dataset.editor === id);
+      // Tabs scroll sideways on small screens: keep the open one in sight.
+      if (b.dataset.editor === id && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
     render();
   }
 
@@ -75,7 +79,6 @@
   // Editors still to be built, so the plan is visible in the app.
   window.addEventListener('DOMContentLoaded', () => {
     register({ id: 'moves', label: 'Moves', soon: 'Turn takes into dance moves: trim them to the beat, clean them up, fix poses by hand and preview them slowed down or mirrored.' });
-    register({ id: 'routines', label: 'Routines', soon: 'Lay moves along a song on a beat timeline. The same timeline becomes the player\'s Create mode.' });
     register({ id: 'stage', label: 'Stage', soon: 'Choose and shape the stage, add props, and set up camera angles for Play.' });
     DM.Editors.restore();
   });

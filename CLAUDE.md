@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.8.0** (see `CHANGELOG.md`).
+Current version: **0.9.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -68,6 +68,8 @@ Current version: **0.8.0** (see `CHANGELOG.md`).
 | `game/beat.js` | `DM.Beat`: `analyse(samples, rate)` → `{ bpm, offset, confidence }`, `TapTempo`, `position(bpm, offset, time)` |
 | `game/songs.js` | `DM.Songs`: built-in songs (`music/library.json`) plus imported ones; `list`, `get`, `url`, `importFile`, `update`, `resetBuiltIn`, `remove` |
 | `game/music.js` | `DM.Music`: one `<audio>` player (`load`, `play`, `pause`, `seek`, `time`, `setRate`, `setLoop`); event `blocked` |
+| `game/moves.js` | `DM.Moves`: the test moves (made in code), `pose(move, b)` (feet on the floor + `air`), `raw`, `grounded`, posing `helpers` |
+| `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
 | `game/main.js` | `DM.App`: scene state, modes, play bar, frame loop; events via `App.on(fn)` |
 | `editors/ui-kit.js` | `DM.UI`: shared panel pieces (`el`, `button`, `slider`, `toggle`, `colourField`, `chips`, `show` formats) |
@@ -75,6 +77,8 @@ Current version: **0.8.0** (see `CHANGELOG.md`).
 | `editors/avatar-editor.js` | Avatar editor |
 | `editors/capture-editor.js` | Capture tab: camera, live copying, recording and the takes list; floating camera view and bar |
 | `editors/lighting-editor.js` | Lighting tab |
+| `editors/timeline.js` | `DM.Timeline`: the canvas strip (bar numbers, waveform, blocks, playhead) and its touch handling |
+| `editors/routine-editor.js` | Routines tab: transport, routine settings, moves tray, block page; shows `#timeline` under the scene |
 | `editors/songs-editor.js` | Songs tab: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
 | `music/` | Built-in songs (`library.json` lists them with BPM and first beat) |
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
@@ -85,6 +89,7 @@ Current version: **0.8.0** (see `CHANGELOG.md`).
 | `tools/test_face.js` | Face maths test: head turns, expressions, mirroring, target matching |
 | `tools/test_travel.js` | Travel test with a pretend pinhole camera at several heights |
 | `tools/test_beat.js` | Beat finding on made-up drum tracks (and optionally a real file), tap tempo, beat positions |
+| `tools/test_moves.js` | Test moves and routines: valid poses, feet on the floor, clean loops, no jumps, smooth joins, editing |
 | `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
 
 Scripts are plain globals under `window.DM`, loaded in order by `play.html` (engine → game → editors).
@@ -178,7 +183,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   1.5 m; it isn't run together with body tracking.
 - **Camera follow:** each frame the camera's target eases towards the hips (x and z), except in the Lighting tab
   or while a framing glide runs.
-- `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `songs`, `light-select`. `App.chooseSong(id | null)`. `App.chooseDance(id | 'test')` loads a take for Play.
+- `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `songs`, `routines`, `light-select`. `App.chooseSong(id | null)`. `App.chooseDance(id | 'test')` loads a take for Play.
 
 ## Music
 - **Songs** (`game/songs.js`): built-in songs are files in `music/` listed in `music/library.json` (with `bpm`, `offset`
@@ -197,6 +202,25 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   file with a 206. The smoke test server supports ranges too.
 - iPhone may block autoplay: `DM.Music.play` rejects and emits `blocked`; Play shows *Tap ▶ to start the music*.
 
+## Moves and routines
+- **Moves** (`game/moves.js`) are `{ id, name, beats, colour, hold?, make(b) }`; `make` returns `{ root: [x, 0, z], rot, air }`
+  for b beats in. Arms are aimed by direction in chest space with `arm(rot, side, upper, lower)`, written as [out to that
+  side, up, forwards] (mirrored for the right); legs by `leg(rot, side, lift, bend, out)` with the foot kept flat.
+  `grounded` then puts the lowest foot on the floor (`DM.Retarget.groundOffset`) and adds `air`. Moves must loop (pose at
+  0 = pose at `beats`) unless `hold` (an ending: a longer block holds the last pose). Opposite directions must be
+  turned through with `turn`, not `mix` (mixing passes through zero). `tools/test_moves.js` checks all of this.
+- **Routines** (`game/routines.js`): `{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }`, positions in beats
+  from the song's first downbeat. Blocks are kept sorted and apart by `tidy`; `insert` pushes later blocks along. A block
+  longer than its move repeats it. `sample` blends from what played before over `BLEND` (half a beat), idle bounce in gaps.
+  Move ids starting `take:` are kept for moves cut from takes (not built yet).
+- **Play:** `App.chooseDance('routine:<id>')` sets `state.routine` (the stored object, so edits show at once) and its
+  song; `poseNow` samples it at `state.beat`, which the music drives.
+- **Routines tab:** `body.timeline-open` shows `#timeline` under the scene (landscape: right of the dock; portrait: above
+  it) and shrinks `#stage` by `--tl-h`. The tab runs the music itself (no loop) and its own animation frame loop, which
+  writes labels only when they change and redraws the canvas only when its signature changes. Tray moves preview by
+  swapping `state.routine` for a one-block routine. `DM.RoutineEditor` exposes the timeline for the smoke test.
+- **Waveform:** `DM.Songs.peaks(song)` decodes once per song (kept while the page is open), 40 peaks a second.
+
 ## Testing
 - `python3 tools/smoke_test.py [folder]` serves the repo, blocks service workers, opens every page (landscape
   and portrait), fails on page errors, console errors or 404s, checks tap-to-select, that a paired edit is
@@ -206,9 +230,10 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   CMU sample imports and dances, a game round (a star at the hand scores, no mirroring), switching to Copy the face and scoring three faces, and video processing (walks `tools/fixtures/test-clip.webm`
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
-  100 BPM test file imported). It saves screenshots (default `.screenshots/`,
+  100 BPM test file imported), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
+  block) and a routine dancing in Play. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js` and `node tools/test_beat.js` after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

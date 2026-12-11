@@ -67,6 +67,12 @@
       "what": "Imported songs { id, name, artist, type, size, blob, duration, bpm, offset, confidence, created } and beat edits to built-in songs { id, builtIn: true, bpm, offset }. Built-in songs themselves are files in music/ (music/library.json).",
       "writtenBy": "game/songs.js"
     },
+    "dancemonkey.routines.v1": {
+      "store": "localStorage",
+      "scope": "content",
+      "what": "Routines: { version, seeded, current, routines: [{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }] }. Beats count from the song's first downbeat.",
+      "writtenBy": "game/routines.js"
+    },
     "dancemonkey.play.v1": {
       "store": "localStorage",
       "scope": "local",

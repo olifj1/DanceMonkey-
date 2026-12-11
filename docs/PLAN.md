@@ -72,7 +72,8 @@ is gathered (short moves from CMU / Mixamo / one session with a dancer, assemble
 3. **Rig editor and pose editor.** Move joints in 3D; pose bones with a rotate pad; keyframes on beats.
 4. **Moves and Songs.** *(0.8.0, songs done)* Music in Play and while recording, a built-in song, imported songs,
    beat finding (BPM and first beat), Songs tab with beat check, tap along and nudges; takes remember their song.
-   **Next:** the Routine timeline (below), whose first step is cutting moves from takes.
+   Then *(0.9.0)* the **Routines tab and timeline** (build steps 2 and 3 below, using 14 test moves made in code).
+   **Next:** cutting moves from takes (step 1), then sections and practice looping.
 5. **Routines and Learn mode.** The shared beat timeline, section looping, countdown, blends between moves.
 6. **Create mode, Wardrobe and puppet mode** for the player, plus gesture buttons.
 7. **Polish:** stages, rewards, Project Backup, publishing built-in content, soft skin blending at elbows and
@@ -105,6 +106,10 @@ head), and a travel lane (where on the stage). Same block model, each block list
 
 **Practice (Learn mode).** Sections and any selected range loop; ½× / ¾× keep the music's pitch; a count-in
 of beats; mirror. The same clock already drives Play (music time → beat → pose).
+
+**Built in 0.9.0:** routines as data (`game/routines.js`), the test moves (`game/moves.js`), playback in Play, and the
+timeline strip in Make (`editors/timeline.js`, `editors/routine-editor.js`). Differences from the proposal: blocks
+loop their move when longer (stretching is a later option), and placing is tap-a-move-then-tap-the-track.
 
 **Build steps.** (1) Moves: trim a take to beats in a *Moves* tab (in / out on the beat grid, preview looping).
 (2) Timeline data and playback in Play (no editor yet: a test routine). (3) The timeline strip editor in Make.

@@ -16,4 +16,5 @@ when it is built it must cover every key marked **yes**.
 | IndexedDB `dancemonkey` → `videos` | IndexedDB | content | optional (large) | Filmed / imported videos for (re)processing, ~20 MB a minute. A backup should offer to include them. |
 | IndexedDB `dancemonkey` → `takeInfo` | IndexedDB | content | yes (rebuildable from `takes`) | Small listing info for each take. |
 | IndexedDB `dancemonkey` → `songs` | IndexedDB | content | yes (imported songs can be large, ~1 MB a minute) | Imported songs with their beat, and beat edits to built-in songs. |
+| `dancemonkey.routines.v1` | localStorage | content | yes | Routines (blocks of moves on beats) and which one is open. |
 | `dancemonkey.play.v1` | localStorage | local | no | Song chosen in Play. |

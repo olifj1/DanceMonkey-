@@ -1,0 +1,408 @@
+// The timeline strip: bar numbers, the song's waveform, and a track of move
+// blocks, drawn on one canvas. Used by the Routines tab (and later Create mode).
+//
+//   const tl = new DM.Timeline(canvas, {
+//     routine(), song(), beat(), playing(), armed(), snap() -> 1 | 4,
+//     selected() -> block | null, onSelect(block | null), onPlace(beat),
+//     onScrub(beat, done), onChange(block), totalBeats() })
+//   tl.setPeaks(peaks)   the waveform ({ perSecond, data }) or null
+//   tl.frame()           call every animation frame: redraws only when something changed
+//
+// Touch: drag the bar numbers or waveform to scrub; drag the empty track to
+// scroll; pinch to zoom; tap a block to choose it, drag it to move it, drag the
+// handle on its right edge to change its length; with a move chosen in the
+// tray, tap the track to put it there.
+(function () {
+  const DM = (window.DM = window.DM || {});
+
+  const RULER = 18;
+  const GAP = 4;
+  const TRACK = 44; // the blocks get at least this much; the waveform gets the rest (up to 44 px)
+  const HANDLE = 18;
+  const MIN_PPB = 3;
+  const MAX_PPB = 90;
+
+  class Timeline {
+    constructor(canvas, opts) {
+      this.canvas = canvas;
+      this.o = opts;
+      this.ppb = 12; // pixels per beat (a bar is 48 px)
+      this.start = -1; // the beat at the left edge
+      this.peaks = null;
+      this.dirty = true;
+      this.sig = '';
+      this.pointers = new Map();
+      this.g = null; // the gesture under way
+      canvas.style.touchAction = 'none';
+      canvas.addEventListener('pointerdown', (e) => this.down(e));
+      canvas.addEventListener('pointermove', (e) => this.move(e));
+      canvas.addEventListener('pointerup', (e) => this.up(e));
+      canvas.addEventListener('pointercancel', (e) => this.up(e, true));
+    }
+
+    setPeaks(p) {
+      this.peaks = p;
+      this.dirty = true;
+    }
+    redraw() {
+      this.dirty = true;
+    }
+
+    // ---- Beats, time and pixels ----------------------------------------------
+    get width() {
+      return this.canvas.clientWidth;
+    }
+    get height() {
+      return this.canvas.clientHeight;
+    }
+    minBeat() {
+      const s = this.o.song();
+      return s ? (-s.offset * s.bpm) / 60 : 0;
+    }
+    xOf(beat) {
+      return (beat - this.start) * this.ppb;
+    }
+    beatAt(x) {
+      return this.start + x / this.ppb;
+    }
+    clampView() {
+      const span = this.width / this.ppb;
+      const max = Math.max(this.minBeat(), this.o.totalBeats() - span * 0.6);
+      this.start = Math.max(this.minBeat() - 1, Math.min(max, this.start));
+    }
+    zoom(factor, aroundBeat) {
+      const x = this.xOf(aroundBeat);
+      this.ppb = Math.max(MIN_PPB, Math.min(MAX_PPB, this.ppb * factor));
+      this.start = aroundBeat - x / this.ppb;
+      this.clampView();
+      this.dirty = true;
+    }
+    show(beat) {
+      // Scroll so the beat is a little in from the left.
+      this.start = beat - (this.width * 0.15) / this.ppb;
+      this.clampView();
+      this.dirty = true;
+    }
+    waveH() {
+      return Math.max(18, Math.min(44, this.height - RULER - GAP - TRACK));
+    }
+    trackTop() {
+      return RULER + this.waveH() + GAP;
+    }
+
+    blockAt(x) {
+      const beat = this.beatAt(x);
+      return this.o.routine().blocks.find((b) => beat >= b.beat && beat < b.beat + b.beats) || null;
+    }
+    neighbours(block) {
+      const bl = this.o.routine().blocks;
+      const i = bl.indexOf(block);
+      return { prev: bl[i - 1] || null, next: bl[i + 1] || null };
+    }
+
+    // ---- Touch ---------------------------------------------------------------------
+    local(e) {
+      const r = this.canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    down(e) {
+      e.preventDefault();
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch (err) {
+        /* fine */
+      }
+      const p = this.local(e);
+      this.pointers.set(e.pointerId, p);
+      if (this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()];
+        this.g = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, ppb0: this.ppb, around: this.beatAt((a.x + b.x) / 2), mid0: (a.x + b.x) / 2 };
+        return;
+      }
+      if (this.pointers.size > 2) return;
+      const g = { type: 'pan', x0: p.x, y0: p.y, moved: false, start0: this.start };
+      if (p.y < this.trackTop()) {
+        g.type = 'scrub';
+        this.scrub(p.x, false);
+      } else {
+        const block = this.blockAt(p.x);
+        if (block) {
+          const sel = this.o.selected();
+          const right = this.xOf(block.beat + block.beats);
+          if (sel === block && p.x > right - HANDLE - 4) g.type = 'resize';
+          else g.type = 'block';
+          g.block = block;
+          g.beat0 = block.beat;
+          g.beats0 = block.beats;
+        }
+      }
+      this.g = g;
+    }
+    move(e) {
+      if (!this.pointers.has(e.pointerId)) return;
+      const p = this.local(e);
+      this.pointers.set(e.pointerId, p);
+      const g = this.g;
+      if (!g) return;
+      if (g.type === 'pinch') {
+        if (this.pointers.size < 2) return;
+        const [a, b] = [...this.pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        this.ppb = Math.max(MIN_PPB, Math.min(MAX_PPB, (g.ppb0 * d) / g.d0));
+        const mid = (a.x + b.x) / 2;
+        this.start = g.around - mid / this.ppb;
+        this.clampView();
+        this.dirty = true;
+        return;
+      }
+      const dx = p.x - g.x0;
+      if (!g.moved && Math.abs(dx) < 6 && Math.abs(p.y - g.y0) < 6) return;
+      g.moved = true;
+      const grid = this.o.snap();
+      if (g.type === 'scrub') this.scrub(p.x, false);
+      else if (g.type === 'pan') {
+        this.start = g.start0 - dx / this.ppb;
+        this.clampView();
+        this.dirty = true;
+      } else if (g.type === 'block') {
+        if (this.o.selected() !== g.block) this.o.onSelect(g.block);
+        const { prev, next } = this.neighbours(g.block);
+        let beat = Math.round((g.beat0 + dx / this.ppb) / grid) * grid;
+        const lo = prev ? prev.beat + prev.beats : 0;
+        const hi = next ? next.beat - g.block.beats : Infinity;
+        beat = Math.max(lo, Math.min(hi, beat));
+        if (beat !== g.block.beat && hi >= lo) {
+          g.block.beat = beat;
+          g.changed = true;
+          this.dirty = true;
+        }
+      } else if (g.type === 'resize') {
+        const { next } = this.neighbours(g.block);
+        const end = Math.round(this.beatAt(p.x) / grid) * grid;
+        let beats = Math.max(1, end - g.block.beat);
+        if (next) beats = Math.min(beats, next.beat - g.block.beat);
+        if (beats !== g.block.beats && beats >= 1) {
+          g.block.beats = beats;
+          g.changed = true;
+          this.dirty = true;
+        }
+      }
+    }
+    up(e, cancelled) {
+      this.pointers.delete(e.pointerId);
+      const g = this.g;
+      if (!g) return;
+      if (g.type === 'pinch') {
+        if (this.pointers.size === 0) this.g = null;
+        return;
+      }
+      this.g = null;
+      if (cancelled) return;
+      if (g.type === 'scrub') {
+        this.scrub(this.local(e).x, true);
+        return;
+      }
+      if (g.changed) this.o.onChange(g.block);
+      if (g.moved) return;
+      // A tap.
+      if (g.block) this.o.onSelect(g.block);
+      else if (this.o.armed()) {
+        const grid = this.o.snap();
+        this.o.onPlace(Math.max(0, Math.floor(this.beatAt(g.x0) / grid) * grid));
+      } else this.o.onSelect(null);
+    }
+    scrub(x, done) {
+      const beat = Math.max(this.minBeat(), Math.min(this.o.totalBeats(), this.beatAt(x)));
+      this.o.onScrub(beat, done);
+      this.dirty = true;
+    }
+
+    // ---- Drawing ------------------------------------------------------------------
+    frame() {
+      const w = this.width;
+      const h = this.height;
+      if (!w || !h) return;
+      const beat = this.o.beat();
+      // Keep the playhead in view while playing (unless a finger is on the strip).
+      if (this.o.playing() && !this.g) {
+        const x = this.xOf(beat);
+        if (x > w * 0.85 || x < 0) this.show(beat);
+      }
+      const r = this.o.routine();
+      const sel = this.o.selected();
+      const sig = [w, h, this.ppb, this.start, beat.toFixed(3), r.blocks.length, sel ? r.blocks.indexOf(sel) : -1, this.o.armed() || ''].join('|');
+      if (!this.dirty && sig === this.sig) return;
+      this.sig = sig;
+      this.dirty = false;
+      this.draw(w, h, beat);
+    }
+
+    draw(w, h, playBeat) {
+      const c = this.canvas;
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+      }
+      const g = c.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      const top = this.trackTop();
+      const WAVE = this.waveH();
+      const song = this.o.song();
+      const total = this.o.totalBeats();
+      const ppb = this.ppb;
+
+      // Background: the song's length is lighter than beyond it.
+      g.fillStyle = '#ece6f7';
+      g.fillRect(0, 0, w, h);
+      const x0 = Math.max(0, this.xOf(this.minBeat()));
+      const x1 = Math.min(w, this.xOf(total));
+      g.fillStyle = '#f9f6ff';
+      g.fillRect(x0, RULER, Math.max(0, x1 - x0), h - RULER);
+
+      // Waveform.
+      if (song && this.peaks) {
+        const { perSecond, data } = this.peaks;
+        const mid = RULER + WAVE / 2;
+        const spb = 60 / song.bpm;
+        g.fillStyle = '#b9a8e0';
+        for (let x = Math.floor(x0); x < x1; x += 2) {
+          const t0 = song.offset + this.beatAt(x) * spb;
+          const t1 = song.offset + this.beatAt(x + 2) * spb;
+          let m = 0;
+          const i1 = Math.min(data.length, Math.ceil(t1 * perSecond));
+          for (let i = Math.max(0, Math.floor(t0 * perSecond)); i < i1; i++) if (data[i] > m) m = data[i];
+          const hh = Math.max(1, m * (WAVE / 2 - 3));
+          g.fillRect(x, mid - hh, 1.5, hh * 2);
+        }
+      } else if (song) {
+        g.fillStyle = '#6b6385';
+        g.font = '12px ui-rounded, system-ui, sans-serif';
+        g.fillText('Reading the music…', 8, RULER + WAVE / 2 + 4);
+      }
+
+      // Beat and bar lines; bar numbers far enough apart to read.
+      const first = Math.floor(this.beatAt(0));
+      const last = Math.ceil(this.beatAt(w));
+      let every = 1;
+      while (every * 4 * ppb < 30) every *= 2;
+      g.font = '11px ui-rounded, system-ui, sans-serif';
+      g.textBaseline = 'middle';
+      for (let b = Math.max(0, first); b <= Math.min(total, last); b++) {
+        const x = Math.round(this.xOf(b)) + 0.5;
+        const bar = b % 4 === 0;
+        if (!bar && ppb < 7) continue;
+        g.strokeStyle = bar ? 'rgba(80,60,130,0.35)' : 'rgba(80,60,130,0.12)';
+        g.beginPath();
+        g.moveTo(x, bar ? 0 : RULER);
+        g.lineTo(x, h);
+        g.stroke();
+        if (bar && (b / 4) % every === 0) {
+          g.fillStyle = '#4a3f66';
+          g.fillText(String(b / 4 + 1), x + 3, RULER / 2);
+        }
+      }
+      g.strokeStyle = 'rgba(80,60,130,0.25)';
+      g.beginPath();
+      g.moveTo(0, RULER + 0.5);
+      g.lineTo(w, RULER + 0.5);
+      g.moveTo(0, top - GAP / 2);
+      g.lineTo(w, top - GAP / 2);
+      g.stroke();
+
+      // Blocks.
+      const r = this.o.routine();
+      const sel = this.o.selected();
+      const bh = h - top - 6;
+      for (const b of r.blocks) {
+        const bx0 = this.xOf(b.beat);
+        const bx1 = this.xOf(b.beat + b.beats);
+        if (bx1 < 0 || bx0 > w) continue;
+        const move = DM.Moves.get(b.moveId);
+        const x = bx0 + 1;
+        const bw = Math.max(2, bx1 - bx0 - 2);
+        g.fillStyle = move ? move.colour : '#ccc';
+        roundRect(g, x, top + 2, bw, bh, 7);
+        g.fill();
+        // Where a longer block starts its move again.
+        if (move && !move.hold && b.beats > move.beats) {
+          g.strokeStyle = 'rgba(0,0,0,0.18)';
+          g.setLineDash([3, 3]);
+          g.beginPath();
+          for (let k = move.beats; k < b.beats - 1e-6; k += move.beats) {
+            const xx = Math.round(this.xOf(b.beat + k)) + 0.5;
+            g.moveTo(xx, top + 6);
+            g.lineTo(xx, top + bh - 2);
+          }
+          g.stroke();
+          g.setLineDash([]);
+        }
+        // Name, clipped to the block.
+        g.save();
+        g.beginPath();
+        g.rect(x + 2, top, Math.max(0, bw - 4 - (sel === b ? HANDLE : 0)), bh + 4);
+        g.clip();
+        g.fillStyle = '#2a2140';
+        g.font = '600 12px ui-rounded, system-ui, sans-serif';
+        g.fillText((b.mirror ? '⇆ ' : '') + (move ? move.name : 'Missing move'), x + 6, top + 2 + bh / 2);
+        g.restore();
+        if (sel === b) {
+          g.lineWidth = 3;
+          g.strokeStyle = '#2a2140';
+          roundRect(g, x, top + 2, bw, bh, 7);
+          g.stroke();
+          g.lineWidth = 1;
+          // The length handle.
+          g.fillStyle = '#2a2140';
+          roundRect(g, x + bw - HANDLE, top + 2, HANDLE, bh, 7);
+          g.fill();
+          g.strokeStyle = '#fff';
+          g.beginPath();
+          for (const dx of [-3, 3]) {
+            g.moveTo(x + bw - HANDLE / 2 + dx + 0.5, top + bh / 2 - 6);
+            g.lineTo(x + bw - HANDLE / 2 + dx + 0.5, top + bh / 2 + 10);
+          }
+          g.stroke();
+        }
+      }
+      if (!r.blocks.length) {
+        g.fillStyle = '#6b6385';
+        g.font = '13px ui-rounded, system-ui, sans-serif';
+        g.fillText('Choose a move below, then tap here to put it on the beat.', 10, top + bh / 2 + 2);
+      }
+
+      // Playhead.
+      const px = Math.round(this.xOf(playBeat)) + 0.5;
+      if (px >= 0 && px <= w) {
+        g.strokeStyle = '#ff5fa2';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(px, 0);
+        g.lineTo(px, h);
+        g.stroke();
+        g.lineWidth = 1;
+        g.fillStyle = '#ff5fa2';
+        g.beginPath();
+        g.moveTo(px - 6, 0);
+        g.lineTo(px + 6, 0);
+        g.lineTo(px, 8);
+        g.closePath();
+        g.fill();
+      }
+    }
+  }
+
+  function roundRect(g, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  DM.Timeline = Timeline;
+})();

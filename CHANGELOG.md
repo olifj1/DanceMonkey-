@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.9.0 — 11 December 2026
+The Routines tab: a timeline for laying moves along a song, and 14 test moves to try it with.
+- **Make → Routines:** a timeline strip opens under the scene with ▶ / ❚❚, back to the start, the time and the bar,
+  zoom, and *Bars / Beats* snapping. It shows bar numbers, the song's **waveform**, a **track of move blocks** and a
+  pink playhead that follows the music.
+  - Drag the bar numbers or waveform to **scrub** (the avatar and the music follow). Drag the empty track to scroll,
+    pinch to zoom.
+  - Tap a move in the tray (the avatar shows it), then tap the track to **put it there**. Blocks snap to bars (or
+    beats). Later blocks are pushed along to make room.
+  - Tap a block to choose it, then drag it to move it, or drag its dark handle to change its length. Its page has
+    length (½, 1, 2 or 4 bars), *Mirror*, nudges, *Duplicate*, *Delete*, and tapping another move swaps it in.
+  - A block longer than its move repeats it (dashed lines). Changes between blocks blend over half a beat, and the
+    dancer bounces on the spot in gaps.
+  - Routines: choose, *New*, *New demo* (a random mix that fills the song), *Rename*, *Delete*, and the music it goes with.
+- **14 test moves** (until real moves are cut from takes): Bounce and wave, Gentle sway, Step touch and clap, Disco
+  point, Arm rolls, Star jumps, The twist, Robot, Spin, Clap up high, Knee lifts, March, Arm wave and Star pose.
+- A **Demo routine** for *Seize The Day* is made the first time, so there's something to play with.
+- **Play** lists routines (▦) in the dance picker and dances them to their song.
+- Tests: `node tools/test_moves.js` (poses valid, feet on the floor, every move loops cleanly, nothing jumps, smooth
+  joins in a routine, editing rules); the smoke test opens the Routines tab, scrubs, plays, places, edits, drags and
+  saves a block, and dances a routine in Play.
+
 ## 0.8.0 — 11 December 2026
 Music: songs in Play and while recording, importing songs, and finding the beat.
 - **Play has music.** A song picker in the play bar (*No music* or a song); the chosen song plays with the dance and

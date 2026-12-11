@@ -62,8 +62,8 @@
     return row && row.blob;
   }
 
-  // Decode a song and find its beat. Returns { bpm, offset, confidence, duration }.
-  async function analyse(blob) {
+  // Decode a music file to one channel at about 22 kHz: { samples, rate, duration }.
+  async function decode(blob) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error('This device can’t read music files here.');
     const ctx = new AC();
@@ -73,7 +73,6 @@
         const p = ctx.decodeAudioData(data, resolve, reject);
         if (p && p.then) p.then(resolve, reject);
       });
-      // One channel at about 22 kHz is plenty for finding the beat.
       const step = Math.max(1, Math.round(audio.sampleRate / 22050));
       const n = Math.floor(audio.length / step);
       const mono = new Float32Array(n);
@@ -81,13 +80,51 @@
         const ch = audio.getChannelData(c);
         for (let i = 0; i < n; i++) mono[i] += ch[i * step] / audio.numberOfChannels;
       }
-      // Let the page update before the heavy part.
-      await new Promise((r) => setTimeout(r, 30));
-      const beat = DM.Beat.analyse(mono, audio.sampleRate / step);
-      return Object.assign(beat, { duration: audio.duration });
+      return { samples: mono, rate: audio.sampleRate / step, duration: audio.duration };
     } finally {
       if (ctx.close) ctx.close().catch(() => {});
     }
+  }
+
+  // Decode a song and find its beat. Returns { bpm, offset, confidence, duration }.
+  async function analyse(blob) {
+    const { samples, rate, duration } = await decode(blob);
+    // Let the page update before the heavy part.
+    await new Promise((r) => setTimeout(r, 30));
+    const beat = DM.Beat.analyse(samples, rate);
+    return Object.assign(beat, { duration });
+  }
+
+  // The loudness outline of a song, for drawing its waveform:
+  // { perSecond, data } with data from 0 to 1. Kept while the page is open.
+  const PEAKS_PER_SECOND = 40;
+  const peakCache = new Map();
+  function peaks(song) {
+    const key = song.id;
+    if (!peakCache.has(key)) {
+      const p = (async () => {
+        const { samples, rate } = await decode(await blobOf(song));
+        const per = Math.max(1, Math.floor(rate / PEAKS_PER_SECOND));
+        const n = Math.ceil(samples.length / per);
+        const data = new Float32Array(n);
+        let top = 1e-6;
+        for (let i = 0; i < n; i++) {
+          let m = 0;
+          const end = Math.min(samples.length, (i + 1) * per);
+          for (let j = i * per; j < end; j++) {
+            const v = Math.abs(samples[j]);
+            if (v > m) m = v;
+          }
+          data[i] = m;
+          if (m > top) top = m;
+        }
+        for (let i = 0; i < n; i++) data[i] = Math.sqrt(data[i] / top); // quieter parts still show
+        return { perSecond: rate / per, data };
+      })();
+      p.catch(() => peakCache.delete(key));
+      peakCache.set(key, p);
+    }
+    return peakCache.get(key);
   }
 
   async function importFile(file) {
@@ -140,5 +177,5 @@
     }
   }
 
-  DM.Songs = { list, get, url, blobOf, analyse, importFile, update, resetBuiltIn, remove };
+  DM.Songs = { list, get, url, blobOf, decode, analyse, peaks, importFile, update, resetBuiltIn, remove };
 })();

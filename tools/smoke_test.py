@@ -73,6 +73,9 @@ PAGES = [
     ('music-play', 'play.html?mode=play', 'music', (844, 390)),
     ('songs-tab', 'play.html?mode=make', 'songs', (844, 390)),
     ('songs-portrait', 'play.html?mode=make', 'songs', (390, 844)),
+    ('routines-landscape', 'play.html?mode=make', 'routines', (844, 390)),
+    ('routines-portrait', 'play.html?mode=make', 'routines-look', (390, 844)),
+    ('routine-play', 'play.html?mode=play', 'routine-play', (844, 390)),
 ]
 # Made-up face readings that satisfy a target (for feeding the face game without a camera).
 FACE_FEED = '''(id) => {
@@ -329,6 +332,98 @@ with sync_playwright() as p:
             print(f'{name}: preview (playing, dots lit, label) ->', dots)
             if not (dots[0] and dots[1] == 1 and dots[2].startswith('Bar')):
                 problems.append(f'{name}: preview not counting the beat: {dots}')
+        if action in ('routines', 'routines-look'):
+            page.on('dialog', lambda d: d.accept('Test routine'))
+            page.evaluate("DM.Editors.open('routines')")
+            page.wait_for_timeout(2500)
+            st = page.evaluate('''async () => {
+                const r = DM.RoutineEditor.routine();
+                const song = DM.App.state.song;
+                const peaks = song ? await DM.Songs.peaks(song) : null;
+                const box = document.getElementById('tl-canvas').getBoundingClientRect();
+                return [getComputedStyle(document.getElementById('timeline')).display, box.width > 300 && box.height > 80,
+                        r.name, r.blocks.length > 10, song && song.id, !!peaks && peaks.data.length > 3000,
+                        DM.App.state.dance === 'routine:' + r.id, document.querySelectorAll('.move-chip').length];
+            }''')
+            print(f'{name}: timeline shown, sized, routine, blocks, song, waveform, dancing it, moves ->', st)
+            if st != ['flex', True, 'Demo routine', True, 'builtin.seize-the-day', True, True, 14]:
+                problems.append(f'{name}: Routines tab not set up: {st}')
+            # Scrub on the bar numbers: the beat and the music follow.
+            box = page.locator('#tl-canvas').bounding_box()
+            page.mouse.click(box['x'] + box['width'] * 0.6, box['y'] + 9)
+            page.wait_for_timeout(300)
+            sc = page.evaluate('''() => {
+                const tl = DM.RoutineEditor.timeline, s = DM.App.state;
+                const want = tl.beatAt(tl.width * 0.6);
+                return [Math.abs(s.beat - want) < 0.2, Math.abs(DM.Music.time() - (s.song.offset + s.beat * 60 / s.song.bpm)) < 0.15];
+            }''')
+            print(f'{name}: scrub (beat, music) ->', sc)
+            if sc != [True, True]:
+                problems.append(f'{name}: scrubbing did not move the beat and music: {sc}')
+            # Play: the music runs and the dance follows it.
+            page.click('#tl-play')
+            page.wait_for_timeout(1200)
+            pl = page.evaluate('''() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
+                return [DM.Music.playing(), DM.RoutineEditor.playing(), Math.abs(pos.beat - s.beat) < 0.5]; }''')
+            print(f'{name}: play (music, playing, on the beat) ->', pl)
+            if pl != [True, True, True]:
+                problems.append(f'{name}: timeline play not working: {pl}')
+            if action == 'routines':
+                page.click('#tl-play')
+                # A new routine: choose a move, tap the track, it's saved.
+                page.get_by_role('button', name='New', exact=True).click()
+                page.wait_for_timeout(800)
+                page.locator('.move-chip[data-move="test.robot"]').click()
+                page.wait_for_timeout(300)
+                xy = page.evaluate("(() => { const tl = DM.RoutineEditor.timeline; return [tl.xOf(1), tl.trackTop() + 25]; })()")
+                page.mouse.click(box['x'] + xy[0], box['y'] + xy[1])
+                page.wait_for_timeout(300)
+                # Tap the move again to stop adding; tap the block to open it; make it 4 bars and mirror it.
+                page.locator('.move-chip[data-move="test.robot"]').click()
+                page.mouse.click(box['x'] + xy[0] + 20, box['y'] + xy[1])
+                page.wait_for_timeout(300)
+                title = page.locator('.part-title').all_text_contents()
+                page.get_by_role('button', name='4 bars', exact=True).click()
+                page.wait_for_timeout(200)
+                page.get_by_text('Mirror (swap left and right)').click()
+                page.wait_for_timeout(200)
+                # Drag it two bars along.
+                xy2 = page.evaluate("(() => { const tl = DM.RoutineEditor.timeline; return [tl.xOf(4), tl.xOf(12), tl.trackTop() + 25]; })()")
+                page.mouse.move(box['x'] + xy2[0], box['y'] + xy2[2])
+                page.mouse.down()
+                page.mouse.move(box['x'] + xy2[0] + 20, box['y'] + xy2[2], steps=3)
+                page.mouse.move(box['x'] + xy2[1], box['y'] + xy2[2], steps=6)
+                page.mouse.up()
+                page.wait_for_timeout(300)
+                page.reload()
+                page.wait_for_timeout(1500)
+                saved = page.evaluate("(() => { const r = DM.Routines.current(); return [r.name, r.blocks.map(b => [b.moveId, b.beat, b.beats, b.mirror])]; })()")
+                print(f'{name}: block page {title}; saved after reload ->', saved)
+                if title != ['Robot'] or saved != ['Test routine', [['test.robot', 8, 16, True]]]:
+                    problems.append(f'{name}: placing / editing a block went wrong: {title} {saved}')
+                # Leave it showing the demo for the screenshot.
+                page.evaluate("DM.Editors.open('routines')")
+                page.wait_for_timeout(300)
+                page.locator('.routine-pick').select_option(index=0)
+                page.wait_for_timeout(2000)
+                page.evaluate("DM.RoutineEditor.timeline.show(20)")
+                page.wait_for_timeout(300)
+        if action == 'routine-play':
+            # Play dances a routine chosen in the picker, to its song.
+            opts = page.evaluate("[...document.querySelectorAll('#dance-pick option')].map(o => o.value)")
+            rid = next((o for o in opts if o.startswith('routine:')), None)
+            if not rid:
+                problems.append(f'{name}: no routine in the Play picker: {opts}')
+            else:
+                page.select_option('#dance-pick', rid)
+                page.wait_for_timeout(1500)
+                page.evaluate("DM.Music.seek(20)")
+                page.wait_for_timeout(800)
+                st = page.evaluate('''() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
+                    return [s.dance.startsWith('routine:'), DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5, s.beat > 35]; }''')
+                print(f'{name}: dancing a routine (picked, music, on the beat, seeked) ->', st)
+                if st != [True, True, True, True]:
+                    problems.append(f'{name}: routine not dancing in Play: {st}')
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).
             page.evaluate("DM.Editors.open('capture')")

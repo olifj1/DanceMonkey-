@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.6.0** (see `CHANGELOG.md`).
+Current version: **0.7.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -63,7 +63,8 @@ Current version: **0.6.0** (see `CHANGELOG.md`).
 | `game/games.js` | `DM.Games`: the Games tabs; `register({ id, activate, deactivate })`, `setBusy` |
 | `game/catch-game.js` | Catch the stars (game tab): stars, hand hits, score, HUD, rounds |
 | `game/face-game.js` | Copy the face (game tab): face tracking, targets, hold bar, readings bars, rounds |
-| `game/takes.js` | `DM.Takes`: takes in IndexedDB (`list`, `get`, `save`, `rename`, `remove`), `Recorder`, `sample(take, t)` |
+| `game/video-process.js` | `DM.VideoProcess`: `track` a video frame by frame (Heavy model), `clean` (fill gaps, smooth both ways), `toTake` |
+| `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
 | `game/main.js` | `DM.App`: scene state, modes, play bar, frame loop; events via `App.on(fn)` |
 | `editors/ui-kit.js` | `DM.UI`: shared panel pieces (`el`, `button`, `slider`, `toggle`, `colourField`, `chips`, `show` formats) |
 | `editors/editor-shell.js` | `DM.Editors`: the Make dock and its tabs; `register({id, label, render, enter?, leave?})` |
@@ -74,6 +75,7 @@ Current version: **0.6.0** (see `CHANGELOG.md`).
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/smoke_test.py` | Headless check of every page |
 | `tools/test_retarget.js` | Round-trip test of the retargeting (no camera needed) |
+| `tools/test_video_process.js` | After-filming processing against live, on made-up noisy readings with losses |
 | `tools/test_face.js` | Face maths test: head turns, expressions, mirroring, target matching |
 | `tools/test_travel.js` | Travel test with a pretend pinhole camera at several heights |
 | `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
@@ -137,6 +139,14 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   over the scene via the bar's *Settings*), and shows the floating `.capture-pip` and `.capture-bar`.
 - The camera runs only while the Capture tab is open in Make; leaving the tab, switching to Play or hiding the
   app stops it (`leave`, the `mode` event, `visibilitychange`).
+- **Video takes** (`game/video-process.js`): `track` seeks a hidden in-page `<video>` (iPhone only decodes videos in the
+  page) to every 1/30 s and runs the Heavy pose landmarker (`DM.Tracker.landmarker('pose', 'heavy')`, timestamps
+  rising); a `detector` can be passed instead (tests). `clean` fills per-point gaps up to 0.6 s with straight lines
+  (visibility 0.6) and runs the One Euro smoother forwards then backwards at half strength (`HALF`). `toTake` then
+  retargets and adds `DM.Travel` like live. Recording uses `MediaRecorder` on `DM.Tracker.stream()` (mp4 preferred,
+  2.5 Mb/s); the camera is stopped before processing. The video is saved first (`saveVideo`), then linked to its take
+  (`attachVideo`, which replaces an older take of the same video); a video with `takeId: null` is listed as not
+  processed. Processing is one at a time (`busy`).
 - **BVH import** (`game/bvh.js`): joint names matched loosely (`NAMES`, `SIDES`); file units scaled so its hip
   height matches our rig; joint positions become tracker-style body points (ears and nose placed from the head
   joint's turn) and go through `Retargeter`, then root x/z travel is added, centred on the clip's average.
@@ -169,9 +179,10 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   saved, that starting the camera offline gives a friendly message (tracker hosts are blocked in the test),
   that a saved take is listed and dances in Play, that the Lighting tab opens a lamp and saves a mirrored move,
   that an avatar saved before a redesign is kept and can be swapped back, the capturing layout, and that the
-  CMU sample imports and dances, a game round (a star at the hand scores, no mirroring), and switching to Copy the face and scoring three faces. It saves screenshots (default `.screenshots/`,
+  CMU sample imports and dances, a game round (a star at the hand scores, no mirroring), switching to Copy the face and scoring three faces, and video processing (walks `tools/fixtures/test-clip.webm`
+  frame by frame; offline import keeps the video; deleting a video keeps its dance). It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js` and `node tools/test_face.js` after any change to tracking, faces, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js` and `node tools/test_video_process.js` after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

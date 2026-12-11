@@ -30,6 +30,7 @@ const CORE_SHELL = [
   './game/tracker.js',
   './game/takes.js',
   './game/bvh.js',
+  './game/video-process.js',
   './game/travel.js',
   './game/live.js',
   './game/face.js',

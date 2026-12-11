@@ -16,13 +16,13 @@
     "dancemonkey.capture.settings.v1": {
       "store": "localStorage",
       "scope": "local",
-      "what": "Camera choices on this device (Capture tab and games): camera side, tracker model, smoothing, count-in, mirror, how far moving around takes you.",
+      "what": "Camera choices on this device (Capture tab and games): camera side, tracker model, smoothing, count-in, mirror, how far moving around takes you, record as live or video.",
       "writtenBy": "editors/capture-editor.js"
     },
     "indexeddb:dancemonkey/takes": {
       "store": "IndexedDB (database dancemonkey, store takes)",
       "scope": "content",
-      "what": "Recorded takes: rig poses and raw tracker landmarks per frame (see game/takes.js).",
+      "what": "Recorded takes: rig poses and raw tracker landmarks per frame; takes made from a video also have videoId (see game/takes.js).",
       "writtenBy": "game/takes.js"
     },
     "indexeddb:dancemonkey/takeInfo": {
@@ -54,6 +54,12 @@
       "scope": "local",
       "what": "Game choices on this device: { faceEase } (1 normal, 0.75 easier).",
       "writtenBy": "game/face-game.js"
+    },
+    "indexeddb:dancemonkey/videos": {
+      "store": "IndexedDB (database dancemonkey, store videos, added in database version 2)",
+      "scope": "content",
+      "what": "Filmed or imported videos kept so they can be processed (again): { id, name, created, type, size, blob, takeId }. About 20 MB a minute.",
+      "writtenBy": "game/takes.js"
     }
   },
   "renamed": {}

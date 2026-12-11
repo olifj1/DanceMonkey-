@@ -75,12 +75,25 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   5. Tabs hide during a round and come back after. Switch back to Catch the stars: it still works as before.
   6. Make → Avatar: the new Mouth and Eyebrow parts can be coloured, sized and moved like any other part.
 
+- **0.7.0 video, then process:**
+  1. Make → Capture → Start camera. Under Record choose **Video, then process**. Record a short dance (10–20 s) and stop.
+  2. The camera turns off and a bar shows *Processing… %*. Note how long it takes for how many seconds of dance.
+     (First time needs internet: the Heavy model downloads once.)
+  3. Watch the take (marked *video*) with ▶ and compare it with a *Live* take of the same moves: smoother? more
+     accurate? feet and arms? This is the big question — is it good enough to work with?
+  4. *Stop processing* part-way: the video stays in the list as *not processed*; *Process* finishes it later.
+  5. **Import a video (Photos or Files)…**: pick a dance video from Photos; it processes the same way. Try one filmed
+     sideways (landscape) too.
+  6. *Process again* re-runs a video take; *Delete video, keep the dance* frees space and the take still plays.
+  7. Close and reopen the app: videos and takes are all still there.
+
 ## Next
+- **Multiple camera angles:** two or three phones (or a phone + an older phone/iPad) film at once; import their videos
+  into one take; line them up by the music's sound; work out where each camera stood from the dancer's own body;
+  combine each joint from the view that sees it best. Fixes depth, turns and hidden limbs.
 - **More body-controller games:** walls with a cut-out shape to match (hole in the wall), things to dodge (step
   or duck), lanes to step between, objects to punch or kick, feet hits.
 - **Camera follows the dancer** (optional in Play) for takes that travel, so they stay in frame.
-- **Tracking part 2 — video import:** pick a video from Photos, process every frame with the Accurate / heavy model
-  (not in real time), save it as a take. Progress bar; can be cancelled.
 - **Clean-up tools for takes:** re-smooth from the raw landmarks, foot locking (feet planted while on the floor),
   trim start and end, sideways travel from the image position, hand twist from the palm.
 - **Vendor the tracker files** into the repo (`vendor/mediapipe/…`) so nothing comes from outside hosts

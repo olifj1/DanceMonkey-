@@ -8,7 +8,7 @@
 
   const SETTINGS_KEY = 'dancemonkey.capture.settings.v1';
   const settings = Object.assign(
-    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true, travel: 1, recordAs: 'live' },
+    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true, travel: 1, recordAs: 'live', musicId: null },
     DM.Storage.read(SETTINGS_KEY) || {}
   );
   const saveSettings = () => DM.Storage.write(SETTINGS_KEY, settings);
@@ -26,6 +26,8 @@
   let videoRec = null; // a video recording: { mr, chunks, started, timer }
   let busy = false; // processing a video
   const isRecording = () => !!(recorder || videoRec);
+  let recSong = null; // { id, start } for the take being recorded to music
+
   let countdownTimer = 0;
   let shownSeconds = -1;
   let lastStatus = '';
@@ -77,6 +79,37 @@
   const startBtn = button('Start camera', 'primary wide', () => (running || starting ? stopCamera() : startCamera()));
   const recordBtn = button('● Record', 'record wide', () => (isRecording() || countdownTimer ? stopRecording() : beginCountdown()));
   const recInfo = el('p', 'hint', '');
+
+  // Music to dance to while recording.
+  const musicRow = el('div', 'field');
+  async function buildMusicRow() {
+    const songs = await DM.Songs.list().catch(() => []);
+    if (settings.musicId && !songs.some((s) => s.id === settings.musicId)) settings.musicId = null;
+    const row = chips('Music while recording', [['', 'None'], ...songs.map((s) => [s.id, s.name])], settings.musicId || '', (v) => {
+      settings.musicId = v || null;
+      saveSettings();
+    });
+    musicRow.replaceChildren(...row.childNodes);
+  }
+  // Start the chosen music from the top; resolves when it is playing (or there is none).
+  async function startMusic() {
+    recSong = null;
+    if (!settings.musicId) return;
+    const song = await DM.Songs.get(settings.musicId);
+    if (!song) return;
+    await DM.Music.load(song);
+    DM.Music.setRate(1);
+    DM.Music.setLoop(false);
+    try {
+      await DM.Music.play(0);
+      recSong = { id: song.id, start: null };
+    } catch (err) {
+      recInfo.textContent = 'The music couldn’t start; recording without it.';
+    }
+  }
+  function stopMusic() {
+    if (recSong || settings.musicId) DM.Music.pause();
+  }
 
   const mirrorToggle = el('label', 'toggle');
   const mirrorBox = el('input');
@@ -174,6 +207,7 @@
       saveSettings();
     }),
     el('p', 'hint', 'Video is more accurate: every frame is tracked carefully after you stop, which takes a minute or two.'),
+    musicRow,
     chips('Count in', [[0, 'Off'], [3, '3 s'], [5, '5 s']], settings.countdown, (v) => {
       settings.countdown = Number(v);
       saveSettings();
@@ -249,6 +283,7 @@
     starting = false;
     running = false;
     DM.Live.stop();
+    stopMusic();
     setCapturing(false);
     if (App.state.pose === 'live') App.setPose('stand');
     setStatus('Camera off.');
@@ -276,6 +311,8 @@
     setStatus(isRecording() ? 'Recording' : f.move && f.move.y > 0 ? 'Jump!' : 'Tracking');
     App.setLivePose(f.pose);
     if (recorder) {
+      // The song's time at the first frame keeps playback in step with the music.
+      if (recSong && recSong.start === null) recSong.start = DM.Music.time();
       recorder.add(f.t, f.pose, f.world);
       const sec = Math.floor(recorder.duration());
       if (sec !== shownSeconds) {
@@ -350,7 +387,12 @@
     syncButtons();
   }
 
-  function startRecording() {
+  async function startRecording() {
+    await startMusic();
+    if (!running) {
+      stopMusic();
+      return;
+    }
     if (settings.recordAs === 'video') {
       startVideoRecording();
       return;
@@ -376,6 +418,7 @@
     }
     const rec = recorder;
     recorder = null;
+    stopMusic();
     syncButtons();
     if (!rec) return;
     if (rec.frames() < 10) {
@@ -385,6 +428,7 @@
     try {
       const count = (await DM.Takes.list()).length;
       const take = rec.toTake(`Take ${count + 1}`);
+      if (recSong && recSong.start !== null) take.song = recSong;
       await DM.Takes.save(take);
       recInfo.textContent = `Saved “${take.name}” (${time(take.duration)}).`;
       App.emit('takes');
@@ -414,9 +458,11 @@
       recInfo.textContent = `Video recording couldn’t start: ${err.message || err}`;
       return;
     }
-    const rec = { mr, chunks: [], started: performance.now(), timer: 0 };
+    const rec = { mr, chunks: [], started: performance.now(), timer: 0, song: null };
     mr.addEventListener('dataavailable', (e) => e.data && e.data.size && rec.chunks.push(e.data));
     mr.start(1000);
+    // The video starts now: note where the music is.
+    if (recSong) rec.song = { id: recSong.id, start: DM.Music.time() };
     rec.timer = setInterval(() => {
       recInfo.textContent = `Recording video ${time((performance.now() - rec.started) / 1000)}`;
     }, 500);
@@ -429,6 +475,7 @@
     const rec = videoRec;
     videoRec = null;
     clearInterval(rec.timer);
+    stopMusic();
     syncButtons();
     const stopped = new Promise((r) => rec.mr.addEventListener('stop', r, { once: true }));
     try {
@@ -446,12 +493,12 @@
     // Free the phone for processing.
     stopCamera();
     const count = (await DM.Takes.list()).length;
-    processVideo(blob, `Take ${count + 1}`);
+    processVideo(blob, `Take ${count + 1}`, { song: rec.song });
   }
 
   // Save the video first (so nothing filmed is lost), then process it into a take.
   // videoId: an already saved video to process again.
-  async function processVideo(blob, name, { videoId = null } = {}) {
+  async function processVideo(blob, name, { videoId = null, song = null } = {}) {
     if (busy) return;
     busy = true;
     cancelProcessing = false;
@@ -469,7 +516,8 @@
     syncButtons();
     let id = videoId;
     try {
-      if (!id) id = await DM.Takes.saveVideo(blob, name);
+      if (!id) id = await DM.Takes.saveVideo(blob, name, { song });
+      else if (!song) song = ((await DM.Takes.getVideo(id)) || {}).song || null;
       const { frames, aspect } = await DM.VideoProcess.track(blob, {
         model: 'heavy',
         onProgress: progress,
@@ -480,6 +528,7 @@
         travel: settings.travel,
         aspect,
       });
+      if (song) take.song = song;
       await DM.Takes.attachVideo(take, id);
       recInfo.textContent = `Processed “${name}” (${time(take.duration)}). Press ▶ to watch it.`;
     } catch (err) {
@@ -498,12 +547,15 @@
   const mb = (bytes) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
   // ---- Takes list ------------------------------------------------------
+  let refreshes = 0; // two refreshes can overlap: only the newest may draw
   async function refreshTakes() {
+    const my = ++refreshes;
     let rows;
     let videos = [];
     try {
       rows = await DM.Takes.list();
       videos = await DM.Takes.listVideos();
+      if (my !== refreshes) return;
     } catch (err) {
       takesList.replaceChildren(el('p', 'hint', 'Takes can’t be saved on this device.'));
       return;
@@ -541,7 +593,7 @@
             App.emit('takes');
           }
         });
-        const badge = t.source === 'bvh' ? 'mocap · ' : t.source === 'video' ? 'video · ' : '';
+        const badge = (t.songId ? '♪ ' : '') + (t.source === 'bvh' ? 'mocap · ' : t.source === 'video' ? 'video · ' : '');
         name.append(el('span', 'part-name', t.name), el('span', 'take-length', badge + time(t.duration)));
         const play = button('▶', 'eye', () => {
           stopCamera();
@@ -584,6 +636,7 @@
     label: 'Capture',
     render(panel) {
       panel.append(root);
+      buildMusicRow();
       syncButtons();
       refreshTakes();
     },
@@ -593,6 +646,7 @@
   App.on((what) => {
     if (what === 'mode' && App.state.mode !== 'make') stopCamera();
     if (what === 'takes' && root.isConnected) refreshTakes();
+    if (what === 'songs' && root.isConnected) buildMusicRow();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopCamera();

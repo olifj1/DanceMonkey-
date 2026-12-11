@@ -75,7 +75,6 @@
   // Editors still to be built, so the plan is visible in the app.
   window.addEventListener('DOMContentLoaded', () => {
     register({ id: 'moves', label: 'Moves', soon: 'Turn takes into dance moves: trim them to the beat, clean them up, fix poses by hand and preview them slowed down or mirrored.' });
-    register({ id: 'songs', label: 'Songs', soon: 'Add music, tap along to set the beat, and mark the verses and choruses.' });
     register({ id: 'routines', label: 'Routines', soon: 'Lay moves along a song on a beat timeline. The same timeline becomes the player\'s Create mode.' });
     register({ id: 'stage', label: 'Stage', soon: 'Choose and shape the stage, add props, and set up camera angles for Play.' });
     DM.Editors.restore();

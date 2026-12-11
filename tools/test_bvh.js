@@ -9,7 +9,7 @@ const vm = require('vm');
 const root = path.join(__dirname, '..');
 const ctx = { window: {}, console, Math, Number, Infinity, Float32Array, Array, Object, Set, Map, JSON, String, Date };
 vm.createContext(ctx);
-for (const f of ['engine/math.js', 'engine/rig.js', 'game/test-poses.js', 'game/retarget.js', 'game/takes.js', 'game/bvh.js']) {
+for (const f of ['engine/math.js', 'engine/rig.js', 'game/test-poses.js', 'game/retarget.js', 'game/db.js', 'game/takes.js', 'game/bvh.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 }
 const DM = ctx.window.DM;

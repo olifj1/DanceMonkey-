@@ -1,5 +1,7 @@
-// Recorded takes: what the camera captured, saved on the device in IndexedDB
-// (database 'dancemonkey', stores 'takes' and 'takeInfo').
+// Recorded takes: what the camera captured, saved on the device in IndexedDB.
+// A take recorded to music has song: { id, start } — start is the song's time
+// (seconds) at the take's first frame, so playback stays in step.
+// (database 'dancemonkey' in game/db.js, stores 'takes' and 'takeInfo').
 //
 // A take keeps both the rig pose for every frame and the raw tracker
 // landmarks, so a take can be re-worked later with better clean-up tools.
@@ -19,46 +21,8 @@
 // is lost unless it is deleted.
 (function () {
   const DM = (window.DM = window.DM || {});
-  const DB_NAME = 'dancemonkey';
-  const DB_VERSION = 2; // 2: added 'videos'
   const POSE_ROOT = 3;
-
-  let dbPromise = null;
-  function db() {
-    if (!dbPromise) {
-      dbPromise = new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = () => {
-          const d = req.result;
-          if (!d.objectStoreNames.contains('takes')) d.createObjectStore('takes', { keyPath: 'id' });
-          if (!d.objectStoreNames.contains('takeInfo')) d.createObjectStore('takeInfo', { keyPath: 'id' });
-          if (!d.objectStoreNames.contains('videos')) d.createObjectStore('videos', { keyPath: 'id' });
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      dbPromise.catch(() => (dbPromise = null));
-    }
-    return dbPromise;
-  }
-
-  function tx(stores, mode, work) {
-    return db().then(
-      (d) =>
-        new Promise((resolve, reject) => {
-          const t = d.transaction(stores, mode);
-          let result;
-          Promise.resolve(work(t)).then((r) => (result = r));
-          t.oncomplete = () => resolve(result);
-          t.onerror = () => reject(t.error);
-          t.onabort = () => reject(t.error);
-        })
-    );
-  }
-  const req = (r) => new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  });
+  const { tx, req } = DM.DB; // game/db.js
 
   const info = (take) => ({
     id: take.id,
@@ -68,6 +32,7 @@
     frames: take.times.length,
     source: take.source,
     videoId: take.videoId || null,
+    songId: (take.song && take.song.id) || null,
   });
 
   const Takes = {
@@ -103,8 +68,10 @@
 
     // ---- Filmed videos ----
     // Store a video; returns its id. takeId is set once it has been processed.
-    saveVideo(blob, name) {
+    // extra: { song: { id, start } } when music played while filming.
+    saveVideo(blob, name, extra = {}) {
       const v = {
+        song: extra.song || null,
         id: `video-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         name,
         created: new Date().toISOString(),

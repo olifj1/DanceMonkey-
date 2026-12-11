@@ -87,7 +87,21 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   6. *Process again* re-runs a video take; *Delete video, keep the dance* frees space and the take still plays.
   7. Close and reopen the app: videos and takes are all still there.
 
+- **0.8.0 music:**
+  1. Open **Play**: the music starts (or *Tap ▶ to start the music* — tap ▶). The test dance should be on the beat.
+     Pause / play, ½× and ¾× (music slower, same pitch), *No music* in the song picker stops it.
+  2. Close and reopen: your song choice is kept. Airplane mode: the built-in song still plays.
+  3. **Make → Songs:** *Seize The Day* shows 120 BPM. Open it, ▶ Play: does the first dot light on the strong beat?
+     Try *Click on every beat*: are the clicks on the beat all the way through? If not, try the nudges or *Tap here on a '1'*.
+  4. **Tap along** on a song and *Use it*. **Add a song from Files…**: pick an mp3 / m4a you own (from Files; Music
+     app songs can't be picked). Is the BPM it finds right? Rename and delete it.
+  5. **Capture:** choose a song under *Music while recording*, record live: the music starts with the recording and
+     stops with it. ▶ the take: the dance and the music line up as you danced them. Do the same with *Video, then process*.
+  6. Does the music play through the phone speaker with the silent switch on? (iPhone may mute web audio then.)
+
 ## Next
+- **Routine timeline** (see `docs/PLAN.md` → Routine timeline): first a *Moves* tab to cut moves from takes on the
+  beat, then routines playing in Play, then the timeline strip editor, sections and practice looping.
 - **Multiple camera angles:** two or three phones (or a phone + an older phone/iPad) film at once; import their videos
   into one take; line them up by the music's sound; work out where each camera stood from the dancer's own body;
   combine each joint from the view that sees it best. Fixes depth, turns and hidden limbs.
@@ -106,8 +120,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **Lighting extras:** more than two lights, coloured backdrop washes, a "Shadow softness" setting, saved lighting looks.
 
 ## Later
-- Music clock with Web Audio; Song editor (tap BPM, offset, sections); record takes to music.
-- Moves from takes (trim to beats); Routine timeline (shared by the Routine editor and Create mode); Learn mode.
+- Song sections (Intro / Verse / Chorus) and a waveform view; Learn mode.
 - Puppet mode and gesture buttons for players in Play.
 - Project Backup (all `dancemonkey.` keys and the IndexedDB takes) and built-in content publishing.
 - Soft skin blending at joints; spring physics for ponytails and skirts.

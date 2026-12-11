@@ -1,0 +1,16 @@
+{
+  "about": "Songs built into the app. bpm and offset (seconds to the first beat) were found with game/beat.js and can be fine-tuned in Make → Songs (changes are saved on the device). Only add music we are allowed to ship in an app.",
+  "songs": [
+    {
+      "id": "builtin.seize-the-day",
+      "name": "Seize The Day",
+      "artist": "Andrey Rossi",
+      "file": "music/seize-the-day.mp3",
+      "duration": 100.5,
+      "bpm": 120,
+      "offset": 0.491,
+      "credit": "“Seize The Day” by Andrey Rossi, from Pixabay",
+      "licence": "Pixabay Content License: free for commercial use, no credit required"
+    }
+  ]
+}

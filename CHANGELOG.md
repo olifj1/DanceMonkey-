@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+## 0.8.0 — 11 December 2026
+Music: songs in Play and while recording, importing songs, and finding the beat.
+- **Play has music.** A song picker in the play bar (*No music* or a song); the chosen song plays with the dance and
+  is remembered. The test dance follows the song's beat; a take recorded to a song stays in step with it. ½× and ¾×
+  slow the music down without changing its pitch. If the phone wants a tap first, *Tap ▶ to start the music* shows.
+- **Built-in song:** *Seize The Day* by Andrey Rossi (Pixabay licence: free to use, including commercially, no credit
+  needed; credited anyway in the Songs tab).
+- **Make → Songs tab:** every song with its BPM and length, a ▶ preview, and **Add a song from Files…** (the beat is
+  found when it's added). A song's page plays it with the test dance and four beat dots, a *Click on every beat*
+  check, tempo nudges (±1, ±0.1, ½×, 2×), *Tap along* to set the tempo by tapping, first-beat nudges and *Tap here on
+  a '1'*, *Find the beat again*, and rename / delete (imported songs) or reset (built-in).
+- **Beat finding** (`game/beat.js`): bass-weighted onset strength, tempo from autocorrelation (60–200 BPM, preferring
+  around 120), refined over the whole song, then the first beat. Finds 120 BPM for the built-in song.
+- **Capture:** *Music while recording* (None or a song) plays the song from the start when recording starts, for
+  live and video takes; the take remembers the song and where in it the take began, and is marked ♪ in the list.
+- Takes, videos and songs now share one database file (`game/db.js`, version 3, adds a `songs` store; nothing
+  existing changes).
+- The service worker answers range requests from its cache, which iPhone needs to play and seek music offline.
+- Tests: `node tools/test_beat.js`; the smoke test plays music in Play, seeks it and checks the dance follows, keeps a
+  take in step with its song, edits and resets a tempo, and imports a 100 BPM test file.
+
 ## 0.7.0 — 11 December 2026
 Record a video and process it afterwards, for more accurate takes; import videos.
 - **Capture → Record as → Video, then process:** records the camera as a video while the avatar still copies you

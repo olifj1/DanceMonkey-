@@ -70,11 +70,45 @@ is gathered (short moves from CMU / Mixamo / one session with a dancer, assemble
    Tracking comes before the editors below because it decides how both players and the built-in routines are
    made: the same tools for both.
 3. **Rig editor and pose editor.** Move joints in 3D; pose bones with a rotate pad; keyframes on beats.
-4. **Moves and Songs.** Move clips as data, music clock (Web Audio) driving the dance, Song editor.
+4. **Moves and Songs.** *(0.8.0, songs done)* Music in Play and while recording, a built-in song, imported songs,
+   beat finding (BPM and first beat), Songs tab with beat check, tap along and nudges; takes remember their song.
+   **Next:** the Routine timeline (below), whose first step is cutting moves from takes.
 5. **Routines and Learn mode.** The shared beat timeline, section looping, countdown, blends between moves.
 6. **Create mode, Wardrobe and puppet mode** for the player, plus gesture buttons.
 7. **Polish:** stages, rewards, Project Backup, publishing built-in content, soft skin blending at elbows and
    knees, swinging hair.
+
+## Routine timeline (proposed 11 Dec 2026)
+One timeline, used by the Routine editor in Make and by the player's Create mode (simpler skin, same data).
+
+**Data.** A *move* is a piece of a take: `{ id, name, takeId, in, out, beats, mirrorable, tags }`, where `in` /
+`out` are take times snapped to that take's song beats (or set by hand for takes without music), and `beats` is its
+length in beats (usually 4 or 8). A *routine* is `{ id, name, songId, blocks: [{ moveId, beat, beats?, mirror?,
+speed? }], sections: [{ name, fromBeat, toBeat }] }`. Positions are in **beats, not seconds**, so a routine follows
+when a song's BPM is corrected, and a move recorded at 100 BPM plays at 120 BPM by being stretched to its beats.
+
+**Screen (phone).** The scene stays on top; under it a horizontal strip: bar numbers and the song's waveform,
+then a lane of blocks (one colour per move, the move's name and a little stick figure), then a sections lane
+(Intro / Verse / Chorus…). Pinch to zoom from a whole song to a few bars, drag to scroll, a playhead in the middle.
+A *Moves* tray (chips, from the moves list) sits under it: tap a move then tap the timeline to drop it, or drag.
+
+**Editing.** Blocks snap to beats (to bars by default, beats when zoomed in). Drag to move, drag an end to change
+its length (stretches the move), tap for its page: mirror, speed (½× / 1× / 2× to fit), duplicate, delete. Empty
+gaps hold the last pose then ease back to the standing groove. *Fill to the end* repeats the selection.
+
+**Joins.** Between blocks the poses are blended over a short window (default half a beat, per block), using
+`blendPoses`, with the root travel carried on so the dancer doesn't jump back to the centre; feet planted at the
+join if both are down (foot locking, from the clean-up tools).
+
+**Lanes later.** Body first. Then optional lanes that override only some bones: arms, face (expressions and
+head), and a travel lane (where on the stage). Same block model, each block lists the bones it drives.
+
+**Practice (Learn mode).** Sections and any selected range loop; ½× / ¾× keep the music's pitch; a count-in
+of beats; mirror. The same clock already drives Play (music time → beat → pose).
+
+**Build steps.** (1) Moves: trim a take to beats in a *Moves* tab (in / out on the beat grid, preview looping).
+(2) Timeline data and playback in Play (no editor yet: a test routine). (3) The timeline strip editor in Make.
+(4) Sections and practice looping. (5) Create mode for the player, with big blocks and a curated move set.
 
 ## Lessons from SideScroll, applied from the start
 - Split code by system (`engine/`, `game/`, `editors/`); no giant main file.

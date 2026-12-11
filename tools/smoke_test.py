@@ -12,7 +12,40 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, '.screenshots')
 os.makedirs(OUT, exist_ok=True)
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    """Serves files, answering Range requests like GitHub Pages does (media needs them to seek)."""
     def log_message(self, *a): pass
+
+    def send_head(self):
+        rng = self.headers.get('Range')
+        path = self.translate_path(self.path)
+        if not rng or not os.path.isfile(path):
+            return super().send_head()
+        size = os.path.getsize(path)
+        a, _, b = rng.replace('bytes=', '').partition('-')
+        start = int(a) if a else max(0, size - int(b))
+        end = min(int(b), size - 1) if (a and b) else size - 1
+        f = open(path, 'rb')
+        f.seek(start)
+        self.send_response(206)
+        self.send_header('Content-Type', self.guess_type(path))
+        self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+        self.send_header('Content-Length', str(end - start + 1))
+        self.send_header('Accept-Ranges', 'bytes')
+        self.end_headers()
+        self._left = end - start + 1
+        return f
+
+    def copyfile(self, source, outputfile):
+        left = getattr(self, '_left', None)
+        if left is None:
+            return super().copyfile(source, outputfile)
+        while left > 0:
+            chunk = source.read(min(65536, left))
+            if not chunk:
+                break
+            outputfile.write(chunk)
+            left -= len(chunk)
+        self._left = None
 
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -37,6 +70,9 @@ PAGES = [
     ('face-round', 'play.html?mode=game', 'face', (844, 390)),
     ('face-portrait', 'play.html?mode=game&game=face', 'face', (390, 844)),
     ('video-import', 'play.html?mode=make', 'video', (844, 390)),
+    ('music-play', 'play.html?mode=play', 'music', (844, 390)),
+    ('songs-tab', 'play.html?mode=make', 'songs', (844, 390)),
+    ('songs-portrait', 'play.html?mode=make', 'songs', (390, 844)),
 ]
 # Made-up face readings that satisfy a target (for feeding the face game without a camera).
 FACE_FEED = '''(id) => {
@@ -58,7 +94,7 @@ def expected(msg):
     return any(h in msg for h in TRACKER_HOSTS)
 problems = []
 with sync_playwright() as p:
-    browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader',
+    browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
                                       '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
     for name, path, action, size in PAGES:
         ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block', device_scale_factor=2)
@@ -215,7 +251,8 @@ with sync_playwright() as p:
                 const take = rec.toTake('Filmed');
                 await DM.Takes.attachVideo(take, vids[0].id);
                 DM.App.emit('takes');
-                await new Promise((r) => setTimeout(r, 400));
+                // Wait for the list to redraw (slow in the test browser).
+                for (let i = 0; i < 30 && !document.querySelector('.take-extra'); i++) await new Promise((r) => setTimeout(r, 100));
                 const extra = document.querySelectorAll('.take-extra').length;
                 await DM.Takes.removeVideo(vids[0].id);
                 const after = await DM.Takes.get(take.id);
@@ -226,6 +263,72 @@ with sync_playwright() as p:
                 problems.append(f'{name}: video take handling wrong: {ok}')
             page.evaluate("DM.App.emit('takes')")
             page.wait_for_timeout(400)
+        if action == 'music':
+            # Play starts with the built-in song, and the test dance follows its beat.
+            page.wait_for_timeout(1500)
+            # Jump the music to 30 s: the dance's beat must jump with it (about beat 59).
+            page.evaluate("DM.Music.seek(30)")
+            page.wait_for_timeout(800)
+            st = page.evaluate('''() => {
+                const s = DM.App.state;
+                const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
+                return [s.songId, DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5 && s.beat > 55, document.getElementById('song-pick').value];
+            }''')
+            print(f'{name}: song, playing, dance on the beat, picker ->', st)
+            if st != ['builtin.seize-the-day', True, True, 'builtin.seize-the-day']:
+                problems.append(f'{name}: music not driving the dance: {st}')
+            # A take recorded to the song plays in step with it.
+            sync = page.evaluate('''async () => {
+                const rec = new DM.Takes.Recorder(DM.App.skel);
+                for (let i = 0; i <= 120; i++) rec.add(i / 30, DM.TestPoses.testDance(i / 15), []);
+                const take = rec.toTake('To the music');
+                take.song = { id: 'builtin.seize-the-day', start: 20 };
+                await DM.Takes.save(take);
+                await DM.App.chooseDance(take.id);
+                await new Promise((r) => setTimeout(r, 1200));
+                return [DM.Music.playing(), Math.abs(DM.Music.time() - 20 - DM.App.state.time) < 0.3, DM.Music.time() > 20];
+            }''')
+            print(f'{name}: take in step with its song ->', sync)
+            if sync != [True, True, True]:
+                problems.append(f'{name}: take not in step with its song: {sync}')
+            page.select_option('#song-pick', '')
+            page.wait_for_timeout(300)
+            if page.evaluate("DM.Music.playing()"):
+                problems.append(f'{name}: choosing No music should stop the music')
+            page.select_option('#song-pick', 'builtin.seize-the-day')
+            page.evaluate("DM.App.chooseDance('test')")
+            page.wait_for_timeout(600)
+        if action == 'songs':
+            page.evaluate("DM.Editors.open('songs')")
+            page.wait_for_timeout(600)
+            page.locator('.dock-panel .part-pick').first.click()
+            page.wait_for_timeout(500)
+            title = page.locator('.part-title').all_text_contents()
+            page.get_by_role('button', name='+1', exact=True).click()
+            page.wait_for_timeout(500)
+            page.reload()
+            page.wait_for_timeout(1200)
+            bpm = page.evaluate("DM.Songs.get('builtin.seize-the-day').then(s => s.bpm)")
+            print(f'{name}: song page {title}, tempo after +1 and reload ->', bpm)
+            if title != ['Seize The Day'] or bpm != 121:
+                problems.append(f'{name}: tempo nudge not saved: {title} {bpm}')
+            page.evaluate("DM.Songs.resetBuiltIn('builtin.seize-the-day')")
+            # Import a 100 BPM test song: its beat is found.
+            page.evaluate("DM.Editors.open('songs')")
+            page.wait_for_timeout(600)
+            page.locator('.dock-panel input[type=file][accept="audio/*"]').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-100bpm.mp3'))
+            page.wait_for_timeout(3000)
+            found = page.evaluate("DM.Songs.list().then(l => l.filter(s => !s.builtIn).map(s => [s.name, s.bpm]))")
+            print(f'{name}: imported ->', found)
+            if not found or abs(found[0][1] - 100) > 0.5:
+                problems.append(f'{name}: imported song beat wrong: {found}')
+            # Preview: the avatar dances to it and the dots count.
+            page.locator('.song-play').click()
+            page.wait_for_timeout(1500)
+            dots = page.evaluate("[DM.Music.playing(), document.querySelectorAll('.beat-dot.on').length, document.querySelector('.beat-label').textContent]")
+            print(f'{name}: preview (playing, dots lit, label) ->', dots)
+            if not (dots[0] and dots[1] == 1 and dots[2].startswith('Bar')):
+                problems.append(f'{name}: preview not counting the beat: {dots}')
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).
             page.evaluate("DM.Editors.open('capture')")

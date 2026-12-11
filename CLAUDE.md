@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.7.0** (see `CHANGELOG.md`).
+Current version: **0.8.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -64,6 +64,10 @@ Current version: **0.7.0** (see `CHANGELOG.md`).
 | `game/catch-game.js` | Catch the stars (game tab): stars, hand hits, score, HUD, rounds |
 | `game/face-game.js` | Copy the face (game tab): face tracking, targets, hold bar, readings bars, rounds |
 | `game/video-process.js` | `DM.VideoProcess`: `track` a video frame by frame (Heavy model), `clean` (fill gaps, smooth both ways), `toTake` |
+| `game/db.js` | `DM.DB`: the shared IndexedDB `dancemonkey` (version 3: `takes`, `takeInfo`, `videos`, `songs`); `open`, `tx`, `req` |
+| `game/beat.js` | `DM.Beat`: `analyse(samples, rate)` → `{ bpm, offset, confidence }`, `TapTempo`, `position(bpm, offset, time)` |
+| `game/songs.js` | `DM.Songs`: built-in songs (`music/library.json`) plus imported ones; `list`, `get`, `url`, `importFile`, `update`, `resetBuiltIn`, `remove` |
+| `game/music.js` | `DM.Music`: one `<audio>` player (`load`, `play`, `pause`, `seek`, `time`, `setRate`, `setLoop`); event `blocked` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
 | `game/main.js` | `DM.App`: scene state, modes, play bar, frame loop; events via `App.on(fn)` |
 | `editors/ui-kit.js` | `DM.UI`: shared panel pieces (`el`, `button`, `slider`, `toggle`, `colourField`, `chips`, `show` formats) |
@@ -71,6 +75,8 @@ Current version: **0.7.0** (see `CHANGELOG.md`).
 | `editors/avatar-editor.js` | Avatar editor |
 | `editors/capture-editor.js` | Capture tab: camera, live copying, recording and the takes list; floating camera view and bar |
 | `editors/lighting-editor.js` | Lighting tab |
+| `editors/songs-editor.js` | Songs tab: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
+| `music/` | Built-in songs (`library.json` lists them with BPM and first beat) |
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/smoke_test.py` | Headless check of every page |
@@ -78,6 +84,7 @@ Current version: **0.7.0** (see `CHANGELOG.md`).
 | `tools/test_video_process.js` | After-filming processing against live, on made-up noisy readings with losses |
 | `tools/test_face.js` | Face maths test: head turns, expressions, mirroring, target matching |
 | `tools/test_travel.js` | Travel test with a pretend pinhole camera at several heights |
+| `tools/test_beat.js` | Beat finding on made-up drum tracks (and optionally a real file), tap tempo, beat positions |
 | `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
 
 Scripts are plain globals under `window.DM`, loaded in order by `play.html` (engine → game → editors).
@@ -171,7 +178,24 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   1.5 m; it isn't run together with body tracking.
 - **Camera follow:** each frame the camera's target eases towards the hips (x and z), except in the Lighting tab
   or while a framing glide runs.
-- `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `light-select`. `App.chooseDance(id | 'test')` loads a take for Play.
+- `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `songs`, `light-select`. `App.chooseSong(id | null)`. `App.chooseDance(id | 'test')` loads a take for Play.
+
+## Music
+- **Songs** (`game/songs.js`): built-in songs are files in `music/` listed in `music/library.json` (with `bpm`, `offset`
+  = time of the first downbeat in seconds, credit and licence); beat edits to them are stored in the `songs` store as
+  `{ id, builtIn: true, bpm, offset }` and laid over the library entry. Imported songs keep their file (blob) there.
+  Only ship songs whose licence allows it (the built-in one is Pixabay: free commercial use).
+- **Clock:** in Play, when a song is chosen the music's time drives everything: `state.beat` comes from
+  `DM.Beat.position`, and a take recorded to that song plays at `music time − take.song.start` (looping seeks the music).
+  Otherwise the test dance advances at the song's BPM. Speed changes `playbackRate` with `preservesPitch`.
+- **Recording to music:** the first recorded frame stores `take.song = { id, start }` (song time then); video takes
+  store the song time when the recorder started. Takes keep raw times, so a later BPM fix doesn't move them.
+- **Beat finding:** bass-weighted onset flux, autocorrelation 60–200 BPM with a preference around 120, then a comb fit
+  over the whole song (snapped to a whole BPM when as good) and the phase. Analysis runs on an `AudioContext` decode,
+  mixed down to ~22 kHz mono. Halving / doubling is left to the ½× / 2× buttons.
+- **Range requests:** iPhone asks for media in byte ranges; `sw.js` (`rangeResponse`) answers them from the cached
+  file with a 206. The smoke test server supports ranges too.
+- iPhone may block autoplay: `DM.Music.play` rejects and emits `blocked`; Play shows *Tap ▶ to start the music*.
 
 ## Testing
 - `python3 tools/smoke_test.py [folder]` serves the repo, blocks service workers, opens every page (landscape
@@ -180,9 +204,11 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   that a saved take is listed and dances in Play, that the Lighting tab opens a lamp and saves a mirrored move,
   that an avatar saved before a redesign is kept and can be swapped back, the capturing layout, and that the
   CMU sample imports and dances, a game round (a star at the hand scores, no mirroring), switching to Copy the face and scoring three faces, and video processing (walks `tools/fixtures/test-clip.webm`
-  frame by frame; offline import keeps the video; deleting a video keeps its dance). It saves screenshots (default `.screenshots/`,
+  frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
+  beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
+  100 BPM test file imported). It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js` and `node tools/test_video_process.js` after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js` and `node tools/test_beat.js` after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

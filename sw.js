@@ -28,9 +28,13 @@ const CORE_SHELL = [
   './game/test-poses.js',
   './game/retarget.js',
   './game/tracker.js',
+  './game/db.js',
   './game/takes.js',
   './game/bvh.js',
   './game/video-process.js',
+  './game/beat.js',
+  './game/songs.js',
+  './game/music.js',
   './game/travel.js',
   './game/live.js',
   './game/face.js',
@@ -43,6 +47,9 @@ const CORE_SHELL = [
   './editors/avatar-editor.js',
   './editors/capture-editor.js',
   './editors/lighting-editor.js',
+  './editors/songs-editor.js',
+  './music/library.json',
+  './music/seize-the-day.mp3',
   './icon2-192.png',
   './icon2-512.png',
 ];
@@ -87,6 +94,43 @@ function cacheFirst(req) {
   );
 }
 
+// Music and video ask for parts of a file ("Range" requests) so they can seek.
+// iPhone won't play media answered with the whole file, so answer with just
+// the part asked for, from the cached copy (fetching the whole file once).
+async function rangeResponse(req) {
+  const url = req.url;
+  let full = await caches.match(url, { ignoreSearch: false });
+  if (!full) {
+    const res = await fetch(url);
+    if (!res.ok) return res;
+    const c = await caches.open(CACHE);
+    await c.put(url, res.clone());
+    full = res;
+  }
+  const buf = await full.arrayBuffer();
+  const size = buf.byteLength;
+  const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get('range') || '');
+  let start = m && m[1] ? Number(m[1]) : 0;
+  let end = m && m[2] ? Number(m[2]) : size - 1;
+  if (m && !m[1] && m[2]) {
+    start = Math.max(0, size - Number(m[2]));
+    end = size - 1;
+  }
+  end = Math.min(end, size - 1);
+  if (!(start <= end) || start >= size) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  }
+  return new Response(buf.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': full.headers.get('Content-Type') || 'application/octet-stream',
+      'Content-Range': `bytes ${start}-${end}/${size}`,
+      'Content-Length': String(end - start + 1),
+      'Accept-Ranges': 'bytes',
+    },
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -97,8 +141,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (isMedia(url)) {
-    // Cache-first for art and audio.
-    event.respondWith(cacheFirst(req));
+    // Cache-first for art and audio; parts of files for seeking.
+    event.respondWith(req.headers.has('range') ? rangeResponse(req) : cacheFirst(req));
     return;
   }
 

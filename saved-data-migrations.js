@@ -26,6 +26,10 @@
         return data;
       },
     ],
+    // dancemonkey.play.v1 — { songId } (null = no music)
+    'dancemonkey.play.v1': [
+      (data) => (data && typeof data === 'object' ? data : null),
+    ],
   };
 
   function upgrade(key, value) {

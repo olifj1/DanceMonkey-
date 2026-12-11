@@ -49,6 +49,8 @@
     livePose: null, // latest pose from the camera
     face: null, // latest face from the camera: { expression, head } (pose 'face')
     game: 'catch', // which game is open in game mode
+    songId: null, // the music playing with the dance (null: none)
+    song: null, // that song's details (bpm, offset …)
     liveMirror: true, // show the camera pose like a mirror
     selectedLight: null, // light id, in the Lighting tab
     bothLights: true, // edit the left and right spotlights together
@@ -62,8 +64,40 @@
     return parts.find((p) => p.id === id) || null;
   }
 
+  const PLAY_KEY = 'dancemonkey.play.v1'; // { songId } chosen in Play
+
+  // Does the music set the clock right now?
+  const musicDrives = () => !!(state.song && DM.Music && DM.Music.playing() && DM.Music.song() && DM.Music.song().id === state.song.id);
+  // Is the dance a take recorded to this song?
+  const clipOnSong = () => !!(state.clip && state.clip.song && state.song && state.clip.song.id === state.song.id);
+
+  // Start or stop the music to match Play (only in Play: editors run the music themselves).
+  async function syncMusic() {
+    if (!DM.Music) return;
+    if (state.mode !== 'play') return;
+    const want = state.playing && state.pose === 'dance' && state.song;
+    if (!want) {
+      DM.Music.pause();
+      return;
+    }
+    // An editor may have loaded other music meanwhile.
+    await DM.Music.load(state.song).catch(() => {});
+    DM.Music.setRate(state.speed);
+    DM.Music.setLoop(!clipOnSong());
+    if (DM.Music.playing()) return;
+    try {
+      await DM.Music.play(clipOnSong() ? state.clip.song.start + state.time : undefined);
+    } catch (err) {
+      // The phone wants a tap before playing sound: wait for ▶.
+      state.playing = false;
+      syncPlayBar();
+      setHint('Tap ▶ to start the music');
+    }
+  }
+
   const App = {
     state,
+    syncMusic,
     parts,
     skel,
     lighting,
@@ -172,7 +206,26 @@
       state.time = 0;
       state.beat = 0;
       state.playing = true;
+      // A take recorded to music brings its song.
+      if (state.clip && state.clip.song && state.clip.song.id) {
+        await App.chooseSong(state.clip.song.id);
+        if (DM.Music) DM.Music.pause();
+      }
       emit('dance');
+      syncMusic();
+    },
+    // Choose the music (null for none). Loads it; Play starts it.
+    async chooseSong(id) {
+      const song = id && DM.Songs ? await DM.Songs.get(id) : null;
+      state.songId = song ? song.id : null;
+      state.song = song;
+      if (DM.Music) await DM.Music.load(song).catch((err) => console.warn('Music', err));
+      emit('song');
+    },
+    // Re-read the chosen song's details after its beat was changed.
+    async refreshSong() {
+      if (state.songId && DM.Songs) state.song = await DM.Songs.get(state.songId);
+      emit('song');
     },
     setPose(pose) {
       state.pose = pose;
@@ -192,7 +245,9 @@
         App.setPose('stand');
       }
       if (state.mode !== 'game') App.frame('dancer');
+      if (DM.Music) DM.Music.pause();
       emit('mode');
+      syncMusic();
     },
     // Call after changing a part's shape fields (rebuild) or only its colour.
     partChanged(part, { shape = true } = {}) {
@@ -227,11 +282,21 @@
   const playBtn = $('play-toggle');
   playBtn.addEventListener('click', () => {
     state.playing = !state.playing;
+    setHint('');
     syncPlayBar();
+    syncMusic();
   });
+  const hintEl = $('play-hint');
+  function setHint(text) {
+    if (hintEl && hintEl.textContent !== text) {
+      hintEl.textContent = text;
+      hintEl.hidden = !text;
+    }
+  }
   document.querySelectorAll('[data-speed]').forEach((b) =>
     b.addEventListener('click', () => {
       state.speed = Number(b.dataset.speed);
+      if (DM.Music) DM.Music.setRate(state.speed);
       syncPlayBar();
     })
   );
@@ -268,6 +333,40 @@
     picker.value = state.dance;
   }
   picker.addEventListener('change', () => App.chooseDance(picker.value));
+
+  // ---- Music picker -------------------------------------------------------
+  const songPicker = $('song-pick');
+  async function refreshSongPicker() {
+    if (!songPicker || !DM.Songs) return;
+    const songs = await DM.Songs.list().catch(() => []);
+    const options = [['', 'No music'], ...songs.map((s) => [s.id, `♪ ${s.name}`])];
+    const sig = JSON.stringify(options) + state.songId;
+    if (songPicker.dataset.sig === sig) return;
+    songPicker.dataset.sig = sig;
+    songPicker.replaceChildren(
+      ...options.map(([value, label]) => {
+        const o = document.createElement('option');
+        o.value = value;
+        o.textContent = label;
+        return o;
+      })
+    );
+    songPicker.value = state.songId || '';
+  }
+  if (songPicker) {
+    songPicker.addEventListener('change', async () => {
+      if (DM.Music) DM.Music.pause();
+      await App.chooseSong(songPicker.value || null);
+      DM.Storage.write(PLAY_KEY, { songId: state.songId });
+      state.playing = true;
+      setHint('');
+      syncPlayBar();
+      syncMusic();
+    });
+  }
+  App.on((what) => {
+    if (what === 'song' || what === 'songs' || what === 'mode') refreshSongPicker();
+  });
   App.on((what) => {
     if (what === 'takes' || what === 'dance' || what === 'mode') refreshPicker();
   });
@@ -322,11 +421,28 @@
     last = now;
     camera.update(dt);
     if (state.playing && state.pose === 'dance') {
-      state.beat += (dt * state.bpm * state.speed) / 60;
-      if (state.clip) {
-        state.time += dt * state.speed;
-        // Loop with a short pause at the end so the start is easy to see.
-        if (state.time > state.clip.duration + 0.6) state.time = 0;
+      if (musicDrives()) {
+        // The music is the clock: the test dance follows its beat, a take recorded
+        // to it stays in step with it.
+        const mt = DM.Music.time();
+        state.beat = DM.Beat.position(state.song.bpm, state.song.offset, mt).beat;
+        if (clipOnSong()) {
+          state.time = mt - state.clip.song.start;
+          if (state.time > state.clip.duration + 0.6 || mt >= DM.Music.duration() - 0.05) {
+            DM.Music.seek(state.clip.song.start);
+            state.time = 0;
+          }
+        } else if (state.clip) {
+          state.time += dt * state.speed;
+          if (state.time > state.clip.duration + 0.6) state.time = 0;
+        }
+      } else {
+        state.beat += (dt * (state.song ? state.song.bpm : state.bpm) * state.speed) / 60;
+        if (state.clip) {
+          state.time += dt * state.speed;
+          // Loop with a short pause at the end so the start is easy to see.
+          if (state.time > state.clip.duration + 0.6) state.time = 0;
+        }
       }
     }
 
@@ -371,6 +487,15 @@
   if (startGame) state.game = startGame;
   // Editors register in their own scripts, which load after this one.
   window.addEventListener('DOMContentLoaded', () => {
+    // Play starts with the music last chosen there (the first song if never chosen).
+    (async () => {
+      const saved = DM.Storage.read(PLAY_KEY);
+      let id = saved ? saved.songId : undefined;
+      if (id === undefined && DM.Songs) id = ((await DM.Songs.list().catch(() => []))[0] || {}).id || null;
+      if (id && !state.songId) await App.chooseSong(id);
+      refreshSongPicker();
+      syncMusic();
+    })();
     App.setMode(startMode);
     syncPlayBar();
     requestAnimationFrame(frame);

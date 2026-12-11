@@ -612,3 +612,57 @@ button.wide:disabled { opacity: 0.45; }
 }
 .tap-pad:active { transform: scale(0.96); }
 .tap-row .chip[hidden] { display: none; }
+
+/* ---------- Routines tab: the timeline under the scene ---------- */
+:root { --tl-h: 168px; }
+@media (orientation: landscape) and (max-height: 430px) { :root { --tl-h: 150px; } }
+.timeline {
+  position: fixed;
+  display: none;
+  flex-direction: column;
+  background: var(--paper);
+  z-index: 3;
+  box-shadow: 0 -3px 14px rgba(0, 0, 0, 0.18);
+}
+body.make.timeline-open .timeline { display: flex; }
+@media (orientation: landscape) {
+  .timeline {
+    left: calc(var(--dock-w) + var(--safe-l));
+    right: 0;
+    bottom: 0;
+    height: calc(var(--tl-h) + var(--safe-b));
+    padding: 0 var(--safe-r) var(--safe-b) 0;
+  }
+  body.make.timeline-open #stage { height: calc(100% - var(--tl-h) - var(--safe-b)); }
+}
+@media (orientation: portrait) {
+  .timeline {
+    left: 0;
+    right: 0;
+    bottom: calc(var(--dock-h) + var(--safe-b));
+    height: var(--tl-h);
+    padding: 0 var(--safe-r) 0 var(--safe-l);
+  }
+  body.make.timeline-open #stage { height: calc(100% - var(--dock-h) - var(--safe-b) - var(--tl-h)); }
+}
+body.make.capturing .timeline { display: none; }
+.tl-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.tl-bar .round { width: 38px; height: 38px; font-size: 15px; }
+.tl-bar .pill { background: var(--line); padding: 7px 11px; white-space: nowrap; flex: none; }
+.tl-bar .round { flex: none; }
+.tl-time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 52px; }
+.tl-pos { color: var(--ink-soft); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.tl-space { min-width: 0; }
+.tl-space { flex: 1; }
+.tl-canvas { flex: 1; width: 100%; min-height: 0; display: block; touch-action: none; }
+.routine-settings { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
+.routine-settings .dance-pick { width: 100%; max-width: none; }
+.move-tray .move-chip { display: inline-flex; align-items: center; gap: 6px; }
+.move-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }

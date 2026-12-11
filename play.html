@@ -10,7 +10,7 @@
   <title>Dance Monkey</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon2-192.png">
-  <link rel="stylesheet" href="style.css?v=0.8.0">
+  <link rel="stylesheet" href="style.css?v=0.9.0">
 </head>
 <body class="play">
   <canvas id="stage" aria-label="Dance floor"></canvas>
@@ -106,13 +106,28 @@
     </div>
   </section>
 
+  <!-- Make mode: the Routines tab's timeline, under the scene -->
+  <section id="timeline" class="timeline" aria-label="Timeline">
+    <div class="tl-bar">
+      <button type="button" class="round tl-play" id="tl-play" aria-label="Play">▶</button>
+      <button type="button" class="pill" id="tl-start" aria-label="Back to the start">⏮</button>
+      <span id="tl-time" class="tl-time">0:00.0</span>
+      <span id="tl-pos" class="tl-pos">Bar 1 · 1</span>
+      <span class="tl-space"></span>
+      <button type="button" class="pill" id="tl-snap" aria-label="Snap to bars or beats">▦ Bars</button>
+      <button type="button" class="pill" id="tl-out" aria-label="Zoom out">−</button>
+      <button type="button" class="pill" id="tl-in" aria-label="Zoom in">+</button>
+    </div>
+    <canvas id="tl-canvas" class="tl-canvas" aria-label="Timeline: bars, the music and the moves"></canvas>
+  </section>
+
   <!-- Make mode -->
   <aside class="dock" aria-label="Editors">
     <div class="dock-tabs" id="dock-tabs"></div>
     <div class="dock-panel" id="dock-panel"></div>
   </aside>
 
-  <script src="saved-data-migrations.js?v=0.8.0"></script>
+  <script src="saved-data-migrations.js?v=0.9.0"></script>
   <script src="engine/math.js?v=0.1.0"></script>
   <script src="engine/shapes.js?v=0.1.0"></script>
   <script src="engine/renderer.js?v=0.3.0"></script>
@@ -125,24 +140,28 @@
   <script src="game/stage.js?v=0.3.0"></script>
   <script src="game/test-poses.js?v=0.1.0"></script>
   <script src="game/retarget.js?v=0.6.0"></script>
+  <script src="game/moves.js?v=0.9.0"></script>
+  <script src="game/routines.js?v=0.9.0"></script>
   <script src="game/tracker.js?v=0.7.0"></script>
   <script src="game/db.js?v=0.8.0"></script>
   <script src="game/takes.js?v=0.8.0"></script>
   <script src="game/bvh.js?v=0.4.0"></script>
   <script src="game/video-process.js?v=0.7.0"></script>
   <script src="game/beat.js?v=0.8.0"></script>
-  <script src="game/songs.js?v=0.8.0"></script>
+  <script src="game/songs.js?v=0.9.0"></script>
   <script src="game/music.js?v=0.8.0"></script>
   <script src="game/travel.js?v=0.5.0"></script>
   <script src="game/live.js?v=0.5.0"></script>
   <script src="game/face.js?v=0.6.0"></script>
-  <script src="game/main.js?v=0.8.0"></script>
+  <script src="game/main.js?v=0.9.0"></script>
   <script src="editors/ui-kit.js?v=0.3.0"></script>
-  <script src="editors/editor-shell.js?v=0.8.0"></script>
+  <script src="editors/editor-shell.js?v=0.9.0"></script>
   <script src="editors/avatar-editor.js?v=0.3.0"></script>
   <script src="editors/capture-editor.js?v=0.8.0"></script>
   <script src="editors/lighting-editor.js?v=0.3.0"></script>
   <script src="editors/songs-editor.js?v=0.8.0"></script>
+  <script src="editors/timeline.js?v=0.9.0"></script>
+  <script src="editors/routine-editor.js?v=0.9.0"></script>
   <script src="game/games.js?v=0.6.0"></script>
   <script src="game/catch-game.js?v=0.6.0"></script>
   <script src="game/face-game.js?v=0.6.0"></script>

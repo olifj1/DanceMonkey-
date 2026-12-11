@@ -26,6 +26,16 @@
         return data;
       },
     ],
+    // dancemonkey.routines.v1 — { version, seeded, current, routines: [{ id, name, songId, blocks }] }
+    'dancemonkey.routines.v1': [
+      (data) => {
+        if (!data || typeof data !== 'object') return null;
+        if (!Array.isArray(data.routines)) data.routines = [];
+        for (const r of data.routines) if (!Array.isArray(r.blocks)) r.blocks = [];
+        if (!data.version) data.version = 1;
+        return data;
+      },
+    ],
     // dancemonkey.play.v1 — { songId } (null = no music)
     'dancemonkey.play.v1': [
       (data) => (data && typeof data === 'object' ? data : null),

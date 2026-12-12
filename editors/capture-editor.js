@@ -103,7 +103,7 @@
     try {
       const take = DM.BVH.toTake(DM.BVH.parse(await file.text()), App.skel, name);
       await DM.Takes.save(take);
-      recInfo.textContent = `Imported “${name}” (${time(take.duration)}). Play it from Play → Dance.`;
+      recInfo.textContent = `Imported “${name}” (${time(take.duration)}). Tap it below to watch it.`;
       App.emit('takes');
     } catch (err) {
       console.warn(err);
@@ -534,7 +534,7 @@
       });
       if (song) take.song = song;
       await DM.Takes.attachVideo(take, id);
-      recInfo.textContent = `Processed “${name}” (${time(take.duration)}). Press ▶ to watch it.`;
+      recInfo.textContent = `Processed “${name}” (${time(take.duration)}). Tap it below to watch it.`;
     } catch (err) {
       console.warn(err);
       const kept = id ? ' The video is kept: process it from the list when you’re ready.' : '';
@@ -581,9 +581,7 @@
         const kind = t.source === 'bvh' ? 'Mocap' : t.source === 'video' ? 'Video' : 'Live';
         const play = iconButton('play', `Dance ${t.name}`, (e) => {
           e.stopPropagation();
-          stopCamera();
-          App.setMode('play');
-          App.chooseDance(t.id);
+          takeSheet(t, true);
         });
         const r = row({
           icon: t.source === 'bvh' ? 'file' : t.source === 'video' ? 'film' : 'camera',
@@ -599,23 +597,111 @@
     );
   }
 
-  // A take's sheet: rename, dance it, process its video again, delete.
-  function takeSheet(t) {
+  // ---- A take's sheet: watch it (play, scrub, speed, mirror), rename, process again, delete.
+  let watching = null; // { take, raf } while a take's sheet is open
+  async function takeSheet(t, autoplay) {
+    stopCamera();
+    if (watching) cancelAnimationFrame(watching.raf);
     const v = t.videoId && videoById.get(t.videoId);
+    await App.chooseDance(t.id);
+    App.state.playing = false;
+    App.state.time = 0;
+    App.setPose('dance');
+    App.state.playing = false;
+    const clip = App.state.clip;
+    const song = clip && clip.song && App.state.song && App.state.song.id === clip.song.id ? App.state.song : null;
+    watching = { take: t, raf: 0 };
+
+    const playBtn = iconButton('play', 'Play', () => (App.state.playing ? pauseTake() : playTake()), 'btn round primary');
+    playBtn.id = 'take-play';
+    const scrub = el('input');
+    scrub.type = 'range';
+    scrub.min = 0;
+    scrub.max = (clip ? clip.duration : t.duration).toFixed(2);
+    scrub.step = 0.01;
+    scrub.value = 0;
+    scrub.id = 'take-scrub';
+    scrub.setAttribute('aria-label', 'Where in the take');
+    const clock = el('span', 'tl-time', '0:00');
+    const fillScrub = () => scrub.style.setProperty('--p', `${(Number(scrub.value) / Number(scrub.max)) * 100}%`);
+    scrub.addEventListener('input', () => {
+      App.state.time = Number(scrub.value);
+      if (song) DM.Music.seek(clip.song.start + App.state.time);
+      fillScrub();
+    });
+
+    async function playTake() {
+      if (App.state.time >= clip.duration - 0.05) App.state.time = 0;
+      App.setPose('dance');
+      if (song) {
+        DM.Music.setRate(App.state.speed);
+        DM.Music.setLoop(false);
+        try {
+          await DM.Music.play(clip.song.start + App.state.time);
+        } catch (err) {
+          /* plays without the music */
+        }
+      }
+      App.state.playing = true;
+    }
+    function pauseTake() {
+      App.state.playing = false;
+      if (DM.Music) DM.Music.pause();
+    }
+    // Keep the button, the slider and the clock in step (written only when they change).
+    let shownIcon = '';
+    let shownTime = '';
+    function tick() {
+      if (!watching) return;
+      watching.raf = requestAnimationFrame(tick);
+      const icon = App.state.playing ? 'pause' : 'play';
+      if (icon !== shownIcon) {
+        shownIcon = icon;
+        playBtn.replaceChildren(DM.Icons.el(icon, 20));
+        playBtn.setAttribute('aria-label', App.state.playing ? 'Pause' : 'Play');
+      }
+      const now = Math.max(0, Math.min(clip.duration, App.state.time));
+      const text = `${time(now)} / ${time(clip.duration)}`;
+      if (text !== shownTime) {
+        shownTime = text;
+        clock.textContent = text;
+      }
+      if (App.state.playing && Math.abs(Number(scrub.value) - now) > 0.04) {
+        scrub.value = now.toFixed(2);
+        fillScrub();
+      }
+    }
+
     DM.Sheet.open({
       id: 'take',
       title: t.name,
-      sub: `${t.source === 'bvh' ? 'Mocap' : t.source === 'video' ? 'Video' : 'Live'} take · ${time(t.duration)}`,
+      sub: `${t.source === 'bvh' ? 'Mocap' : t.source === 'video' ? 'Video' : 'Live'} take · ${time(t.duration)}${song ? ' · with its music' : ''}`,
       icon: t.source === 'bvh' ? 'file' : t.source === 'video' ? 'film' : 'camera',
+      onClose: () => {
+        cancelAnimationFrame(watching ? watching.raf : 0);
+        watching = null;
+        pauseTake();
+        App.state.clip = null;
+        App.state.dance = 'test';
+        App.setPose('stand');
+      },
       render(b) {
+        const player = el('div', 'take-player');
+        const line = el('div', 'take-line');
+        line.append(playBtn, scrub);
+        player.append(line, clock);
+        b.append(player);
+        b.append(
+          DM.UI.seg([[0.5, '½ speed'], [0.75, '¾ speed'], [1, 'Full speed']], App.state.speed, (val) => {
+            App.setSpeed(Number(val));
+            if (DM.Music) DM.Music.setRate(App.state.speed);
+          }, 'Speed'),
+          toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
+        );
+        b.append(section('This take'));
         const r = el('div', 'btn-row');
         r.style.marginTop = '0';
         r.append(
-          button('Dance it', 'btn primary', () => {
-            stopCamera();
-            App.setMode('play');
-            App.chooseDance(t.id);
-          }, 'play'),
           button('Rename', 'btn', async () => {
             const next = prompt('Name this take', t.name);
             if (next && next.trim()) {
@@ -624,7 +710,13 @@
               DM.Sheet.setTitle(t.name);
               App.emit('takes');
             }
-          }, 'pencil')
+          }, 'pencil'),
+          button('Delete', 'btn danger', async () => {
+            if (!confirm(`Delete “${t.name}”? This can’t be undone.`)) return;
+            DM.Sheet.close();
+            await DM.Takes.remove(t.id);
+            App.emit('takes');
+          }, 'trash')
         );
         b.append(r);
         if (v) {
@@ -645,17 +737,11 @@
           );
           b.append(extra);
         }
-        b.append(
-          button('Delete this take', 'btn danger wide', async () => {
-            if (!confirm(`Delete “${t.name}”? This can’t be undone.`)) return;
-            await DM.Takes.remove(t.id);
-            if (App.state.dance === t.id) App.chooseDance('test');
-            DM.Sheet.close();
-            App.emit('takes');
-          }, 'trash')
-        );
+        fillScrub();
       },
     });
+    tick();
+    if (autoplay) playTake();
   }
 
   function videoSheet(v) {
@@ -686,6 +772,7 @@
   // ---- Wiring -----------------------------------------------------------
   DM.Editors.register({
     id: 'capture',
+    order: 30,
     label: 'Capture',
     icon: 'camera',
     accent: '#f97362',

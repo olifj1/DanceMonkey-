@@ -115,10 +115,12 @@ loop their move when longer (stretching is a later option), and placing is tap-a
 (2) Timeline data and playback in Play (no editor yet: a test routine). (3) The timeline strip editor in Make.
 (4) Sections and practice looping. (5) Create mode for the player, with big blocks and a curated move set.
 
-## Interface (agreed 12 Dec 2026, built in 0.10.0)
+## Interface (agreed 12 Dec 2026, built in 0.10.0, reworked in 0.11.0)
 One layout for every screen: the dancer keeps the same share of the screen (top in portrait, left in landscape), and the
-deck takes the rest at the same size everywhere — a bar of the screen's main controls, its content, tabs. Details open in
-a sheet over the deck (never over the dancer), the same size every time, closed with ✕. Dark theme, system fonts,
+deck takes the rest at the same size everywhere — a bar of the screen's main controls, its content, and the navigation:
+a carousel of every screen (unbuilt ones marked *Soon*) and one long button for the Routine, the show. Details slide in
+from the right over the deck, leaving a strip of the screen they came from (never over the dancer). A full-screen button
+shows just the dancer. One studio (no Play / Make split, 12 Dec 2026); Games stay separate. Dark theme, system fonts,
 Lucide line icons, one accent colour per screen that also tints a ring on the stage floor. Future screens (Moves, Staging,
 Create mode) follow the same pattern: a bar, a content area (often a timeline), and sheets for details.
 

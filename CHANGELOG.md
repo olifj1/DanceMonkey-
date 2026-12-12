@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.11.0 — 12 December 2026
+More dancer, clearer navigation, one studio.
+- **One studio, no Play / Make split.** Home has *Dance studio* and *Games*. The studio opens on the **Routine**, the
+  show, as a long button along the bottom. Above it is a sideways-scrolling **carousel of every screen**: Avatar,
+  Capture, Moves, Songs, Lighting, Staging, Scenery, Dancers. Screens not built yet are there too, marked *Soon*, with
+  a card saying what they'll do. Each tab has its own colour.
+- **More room for the dancer:** a smaller deck, and a **full-screen** button over the scene (top right) that hides
+  everything but the dancer; the same button brings the controls back.
+- **Details slide in from the right** over the deck, and the screen they came from slides left, leaving a strip to tap
+  to go back. ✕ or a swipe to the right also goes back. The dancer is never covered.
+- **Timeline:**
+  - Dragging anywhere on the track, over blocks too, slides along the routine; pinch still zooms. Dragging the bar
+    numbers or waveform moves the playhead.
+  - A first tap **chooses** a block (outline, a ⋯ button and a length handle) without opening anything. Then drag it to
+    move it, drag the handle to make it longer, or tap it again (or *Edit* under the timeline) to open its details.
+    *Done* lets go.
+  - Practice speed and Mirror are in the routine's options.
+- **Takes play where they are:** ▶ on a take (or tapping it) opens its details with play / pause, a scrubber, speed and
+  mirror, with its music if it was recorded to some. You stay in Capture.
+- **Lighter, clearer colours:** lighter greys, stronger borders between things, brighter secondary text, a darker band
+  for the navigation.
+
 ## 0.10.0 — 12 December 2026
 A new look for the whole app: dark, simpler and the same on every screen.
 - **One layout everywhere.** The dancer always has the same space (the top in portrait, the left in landscape). The

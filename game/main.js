@@ -1,7 +1,8 @@
 // The play page: one scene, two modes.
-//   Play (?mode=play)  the avatar dances (the test dance, a routine or a recorded take).
-//   Make (?mode=make)  the editors.
+//   The studio (?mode=make; ?mode=play opens it on the Routine): the routine,
+//                      the avatar, capture, songs, lighting … as screens of the deck.
 //   Games (?mode=game) the games.
+// (Inside, the studio is still called mode 'make'.)
 // The deck (editors/deck.js) holds each mode's screens; they talk to the scene
 // through DM.App.
 (function () {
@@ -35,7 +36,7 @@
   applyLighting();
 
   const state = {
-    mode: 'play',
+    mode: 'make', // 'make' (the studio) or 'game'
     playing: true,
     speed: 1,
     mirror: false,
@@ -73,7 +74,8 @@
   // Is the dance a take recorded to this song?
   const clipOnSong = () => !!(state.clip && state.clip.song && state.song && state.clip.song.id === state.song.id);
 
-  // Start or stop the music to match Play (only in Play: editors run the music themselves).
+  // The screens run the music themselves (the Routine, a take's pop-up, a song's
+  // pop-up); this old Play-mode path is kept for a whole-screen Play view later.
   async function syncMusic() {
     if (!DM.Music) return;
     if (state.mode !== 'play') return;
@@ -248,17 +250,13 @@
       emit('pose');
     },
     setMode(mode) {
-      state.mode = ['make', 'game'].includes(mode) ? mode : 'play';
-      for (const m of ['make', 'play', 'game']) document.body.classList.toggle(m, state.mode === m);
+      state.mode = mode === 'game' ? 'game' : 'make';
+      document.body.classList.toggle('studio', state.mode === 'make');
+      document.body.classList.toggle('game', state.mode === 'game');
       const url = new URL(location.href);
       url.searchParams.set('mode', state.mode);
       history.replaceState(null, '', url);
-      if (state.mode === 'play') {
-        state.selected = null;
-        App.setPose('dance');
-      } else {
-        App.setPose('stand');
-      }
+      App.setPose('stand');
       if (state.mode !== 'game') App.frame('dancer');
       if (DM.Music) DM.Music.pause();
       emit('mode');
@@ -335,12 +333,6 @@
   });
   App.on((what) => what === 'pose' && emit('playing'));
 
-  // ---- Play / Make switch ------------------------------------------------------
-  document.querySelectorAll('.mode-btn').forEach((b) => b.addEventListener('click', () => App.setMode(b.dataset.mode)));
-  App.on((what) => {
-    if (what === 'mode') document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
-  });
-
   // ---- Tap to select a part (Make mode) --------------------------------
   let lastMats = null;
   camera.onTap = (x, y, w, h) => {
@@ -404,8 +396,6 @@
         }
       } else {
         state.beat += (dt * (state.song ? state.song.bpm : state.bpm) * state.speed) / 60;
-        // A routine without music starts again after its end.
-        if (state.routine && state.mode === 'play' && state.beat > DM.Routines.length(state.routine) + 2) state.beat = -1;
         if (state.clip) {
           state.time += dt * state.speed;
           // Loop with a short pause at the end so the start is easy to see.
@@ -451,6 +441,7 @@
   }
 
   const startMode = new URLSearchParams(location.search).get('mode');
+  App.startedAs = startMode; // 'play' opens the studio on the Routine
   const startGame = new URLSearchParams(location.search).get('game');
   if (startGame) state.game = startGame;
   // Editors register in their own scripts, which load after this one.

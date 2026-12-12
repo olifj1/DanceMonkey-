@@ -10,9 +10,9 @@
   <title>Dance Monkey</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon2-192.png">
-  <link rel="stylesheet" href="style.css?v=0.10.0">
+  <link rel="stylesheet" href="style.css?v=0.11.0">
 </head>
-<body class="play">
+<body class="studio">
   <canvas id="stage" aria-label="Dance floor"></canvas>
   <div id="error" class="error" hidden></div>
 
@@ -20,9 +20,8 @@
   <div class="scene-ui" id="scene-ui">
     <div class="scene-top">
       <a class="glass-btn" href="index.html" aria-label="Home"><i data-icon="home"></i></a>
-      <div class="mode-switch" role="group" aria-label="Mode">
-        <button type="button" class="mode-btn" data-mode="play" id="mode-play"><i data-icon="play" data-size="16"></i>Play</button>
-        <button type="button" class="mode-btn" data-mode="make" id="mode-make"><i data-icon="wand" data-size="16"></i>Make</button>
+      <div class="scene-right">
+        <button type="button" class="glass-btn" id="theatre-toggle" aria-label="Full screen"><i data-icon="full"></i></button>
       </div>
     </div>
     <p id="play-hint" class="toast" hidden></p>
@@ -42,19 +41,28 @@
     <p id="game-status" class="game-status"></p>
   </div>
 
-  <!-- The deck: the same size on every screen -->
+  <!-- The deck: the same size on every screen. Details slide in from the right
+       over it, leaving a strip of the screen they came from to slide back to. -->
   <section class="deck" id="deck" aria-label="Controls">
-    <div class="deck-bar" id="deck-bar"></div>
-    <div class="deck-body" id="deck-body"></div>
-    <div class="sheet" id="sheet" aria-hidden="true">
-      <header class="sheet-head">
-        <span class="sheet-icon" id="sheet-icon"></span>
-        <div class="sheet-titles"><h2 class="sheet-title" id="sheet-title"></h2><p class="sheet-sub" id="sheet-sub"></p></div>
-        <button type="button" class="btn icon-only" id="sheet-close" aria-label="Close"><i data-icon="close"></i></button>
-      </header>
-      <div class="sheet-body" id="sheet-body"></div>
+    <div class="deck-stack">
+      <div class="deck-pane" id="deck-pane">
+        <div class="deck-bar" id="deck-bar"></div>
+        <div class="deck-body" id="deck-body"></div>
+      </div>
+      <button type="button" class="peek-back" id="peek-back" aria-label="Back"><i data-icon="prev" data-size="22"></i></button>
+      <div class="sheet" id="sheet" role="region" aria-hidden="true">
+        <header class="sheet-head">
+          <span class="sheet-icon" id="sheet-icon"></span>
+          <div class="sheet-titles"><h2 class="sheet-title" id="sheet-title"></h2><p class="sheet-sub" id="sheet-sub"></p></div>
+          <button type="button" class="btn icon-only" id="sheet-close" aria-label="Close"><i data-icon="close"></i></button>
+        </header>
+        <div class="sheet-body" id="sheet-body"></div>
+      </div>
     </div>
-    <nav class="deck-tabs" id="deck-tabs" aria-label="Screens"></nav>
+    <nav class="deck-nav" aria-label="Screens">
+      <div class="deck-tabs" id="deck-tabs"></div>
+      <button type="button" class="deck-main" id="deck-main" hidden></button>
+    </nav>
   </section>
 
   <!-- Games' parts, moved into the deck when their game is open -->
@@ -134,19 +142,18 @@
   <script src="game/travel.js?v=0.5.0"></script>
   <script src="game/live.js?v=0.5.0"></script>
   <script src="game/face.js?v=0.6.0"></script>
-  <script src="game/main.js?v=0.10.0"></script>
-  <script src="editors/icons.js?v=0.10.0"></script>
+  <script src="game/main.js?v=0.11.0"></script>
+  <script src="editors/icons.js?v=0.11.0"></script>
   <script src="editors/ui-kit.js?v=0.10.0"></script>
-  <script src="editors/deck.js?v=0.10.0"></script>
-  <script src="game/play-screens.js?v=0.10.0"></script>
-  <script src="editors/editor-shell.js?v=0.10.0"></script>
-  <script src="editors/avatar-editor.js?v=0.10.0"></script>
-  <script src="editors/capture-editor.js?v=0.10.0"></script>
-  <script src="editors/songs-editor.js?v=0.10.0"></script>
-  <script src="editors/timeline.js?v=0.10.0"></script>
-  <script src="editors/routine-editor.js?v=0.10.0"></script>
-  <script src="editors/lighting-editor.js?v=0.10.0"></script>
-  <script src="game/games.js?v=0.10.0"></script>
+  <script src="editors/deck.js?v=0.11.0"></script>
+  <script src="editors/editor-shell.js?v=0.11.0"></script>
+  <script src="editors/avatar-editor.js?v=0.11.0"></script>
+  <script src="editors/capture-editor.js?v=0.11.0"></script>
+  <script src="editors/songs-editor.js?v=0.11.0"></script>
+  <script src="editors/timeline.js?v=0.11.0"></script>
+  <script src="editors/routine-editor.js?v=0.11.0"></script>
+  <script src="editors/lighting-editor.js?v=0.11.0"></script>
+  <script src="game/games.js?v=0.11.0"></script>
   <script src="game/catch-game.js?v=0.10.0"></script>
   <script src="game/face-game.js?v=0.10.0"></script>
   <script src="register-sw.js?v=0.1.0"></script>

@@ -301,6 +301,7 @@
 
   DM.Editors.register({
     id: 'songs',
+    order: 40,
     label: 'Songs',
     icon: 'notes',
     accent: '#34d399',

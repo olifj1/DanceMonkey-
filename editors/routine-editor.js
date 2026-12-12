@@ -1,9 +1,12 @@
-// Routines: lay moves along a song on a beat timeline.
-// The deck's bar holds play / pause, the time and the bar, snapping and zoom;
-// its body is the timeline (editors/timeline.js) with the routine's name and
-// "Add move" under it. Tapping a block opens its sheet; "Add move" opens the
-// moves sheet (tap a move to see it danced, then add it at the playhead);
-// the routine's name opens the routine sheet (choose, new, music, rename…).
+// The Routine: the show. Moves laid along a song on a beat timeline.
+// It's the studio's main screen (the long button under the tabs). The deck's
+// bar holds play / pause, the time and the bar, snapping and zoom; its body is
+// the timeline (editors/timeline.js) with, under it, the routine's name and
+// "Add move" — or, when a block is chosen, "Edit" and "Done".
+// Tap a block to choose it (then drag it or its handle), tap it again to open
+// its sheet. "Add move" opens the moves sheet (tap a move to see it danced,
+// then add it at the playhead); the routine's name opens the routine sheet
+// (choose, new, music, practice speed and mirror, rename…).
 (function () {
   const DM = window.DM;
   const App = DM.App;
@@ -42,17 +45,19 @@
     song: () => song,
     beat: playBeat,
     playing: () => playing,
-    armed: () => null,
     snap: () => snap,
     selected: () => selected,
     totalBeats,
     onSelect(block) {
       stopPreview();
-      if (block) openBlock(block);
-      else DM.Sheet.close();
+      selected = block;
+      renderFoot();
       tl.redraw();
     },
-    onPlace() {},
+    onOpen(block) {
+      stopPreview();
+      openBlock(block);
+    },
     onScrub(beat) {
       stopPreview();
       seek(beat);
@@ -82,7 +87,7 @@
     App.setPose('dance');
     if (song) {
       await DM.Music.load(song).catch(() => {});
-      DM.Music.setRate(1);
+      DM.Music.setRate(App.state.speed);
       DM.Music.setLoop(false);
       try {
         await DM.Music.play(Math.max(0, timeOf(App.state.beat)));
@@ -175,16 +180,35 @@
     tl.frame();
   }
 
-  // ---- The body: the timeline, the routine's name, Add move ------------------------
-  function render(body) {
-    if (!routine) ensureRoutine();
-    const foot = el('div', 'tl-foot');
+  // ---- The body: the timeline, and under it the routine's name and Add move ------
+  const foot = el('div', 'tl-foot');
+  function renderFoot() {
+    foot.replaceChildren();
+    if (!routine) return;
+    if (selected && routine.blocks.includes(selected)) {
+      const move = DM.Moves.get(selected.moveId);
+      const edit = button(`Edit ${move ? move.name : 'block'}`, 'btn routine-name', () => openBlock(selected), 'more');
+      edit.id = 'edit-block';
+      const done = button('Done', 'btn primary', () => {
+        selected = null;
+        renderFoot();
+        tl.redraw();
+      }, 'check');
+      done.id = 'block-done';
+      foot.append(edit, done);
+      return;
+    }
+    selected = null;
     const name = button(routine.name, 'btn routine-name', openRoutineSheet, 'blocks');
     name.id = 'routine-name';
     name.append(DM.Icons.el('down', 16));
     const add = button('Add move', 'btn primary', openMoves, 'plus');
     add.id = 'add-move';
     foot.append(name, add);
+  }
+  function render(body) {
+    if (!routine) ensureRoutine();
+    renderFoot();
     body.append(canvas, foot);
     tl.redraw();
   }
@@ -211,6 +235,7 @@
         .catch((err) => console.warn('Waveform', err));
     }
     if (active) DM.Editors.render();
+    DM.Deck.renderMain();
   }
 
   function ensureRoutine() {
@@ -231,6 +256,7 @@
     stopPreview();
     selected = null;
     cancelAnimationFrame(raf);
+    App.setPose('stand');
   }
 
   // ---- A block's sheet ------------------------------------------------------------
@@ -269,7 +295,8 @@
       sub: blockSub(block),
       swatch: move ? move.colour : '#888',
       onClose: () => {
-        selected = null;
+        // Still chosen, so it can be dragged or stretched straight away.
+        renderFoot();
         tl.redraw();
       },
       render(b) {
@@ -297,11 +324,13 @@
           }, 'copy'),
           button('Delete', 'btn danger', () => {
             routine.blocks.splice(routine.blocks.indexOf(block), 1);
+            selected = null;
             changed();
             DM.Sheet.close();
           }, 'trash')
         );
         b.append(r2);
+        b.append(el('p', 'hint', 'Close this, then drag the block to move it, or drag its white handle to make it longer.'));
         b.append(section('Swap in another move'));
         b.append(
           moveTiles(block.moveId, (m) => {
@@ -423,6 +452,14 @@
             openRoutine(routine);
           })
         );
+        b.append(section('Practice'));
+        b.append(
+          DM.UI.seg([[0.5, '½ speed'], [0.75, '¾ speed'], [1, 'Full speed']], App.state.speed, (v) => {
+            App.setSpeed(Number(v));
+            if (DM.Music) DM.Music.setRate(App.state.speed);
+          }, 'Speed'),
+          toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
+        );
         const r2 = el('div', 'btn-row');
         r2.append(
           button('Rename', 'btn', () => {
@@ -432,6 +469,7 @@
               changed();
               DM.Sheet.setTitle(routine.name, '');
               DM.Editors.render();
+              DM.Deck.renderMain();
             }
           }, 'pencil'),
           button('Delete', 'btn danger', () => {
@@ -449,8 +487,11 @@
 
   DM.Editors.register({
     id: 'routines',
-    label: 'Routines',
-    icon: 'blocks',
+    label: 'Routine',
+    order: 10,
+    main: true,
+    mainSub: () => ((routine || DM.Routines.current() || {}).name || ''),
+    icon: 'play',
     accent: '#60a5fa',
     flush: true,
     bar,

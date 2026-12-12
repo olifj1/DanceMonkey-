@@ -47,7 +47,6 @@ const CORE_SHELL = [
   './editors/icons.js',
   './editors/ui-kit.js',
   './editors/deck.js',
-  './game/play-screens.js',
   './editors/editor-shell.js',
   './editors/avatar-editor.js',
   './editors/capture-editor.js',

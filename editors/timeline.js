@@ -2,15 +2,17 @@
 // blocks, drawn on one canvas. Used by the Routines tab (and later Create mode).
 //
 //   const tl = new DM.Timeline(canvas, {
-//     routine(), song(), beat(), playing(), armed(), snap() -> 1 | 4,
-//     selected() -> block | null, onSelect(block | null), onPlace(beat),
+//     routine(), song(), beat(), playing(), snap() -> 1 | 4,
+//     selected() -> block | null, onSelect(block | null), onOpen(block),
 //     onScrub(beat, done), onChange(block), totalBeats() })
 //   tl.setPeaks(peaks)   the waveform ({ perSecond, data }) or null
 //   tl.frame()           call every animation frame: redraws only when something changed
 //
-// Touch: drag the bar numbers or waveform to scrub; drag the empty track to
-// scroll; pinch to zoom; tap a block to choose it, drag it to move it, drag the
-// handle on its right edge to change its length.
+// Touch: drag the bar numbers or the waveform to move the playhead; drag the
+// track (blocks or not) to slide along the routine; pinch to zoom. Tap a block
+// to choose it (outline, a length handle and a ⋯ button); then drag it to move
+// it, drag its handle to change its length, or tap it again (or ⋯) to open its
+// pop-up. Tap an empty bit of track to let go of it.
 (function () {
   const DM = (window.DM = window.DM || {});
 
@@ -125,12 +127,11 @@
         this.scrub(p.x, false);
       } else {
         const block = this.blockAt(p.x);
-        if (block) {
-          const sel = this.o.selected();
+        g.block = block;
+        // Only the chosen block can be moved or stretched; any other touch slides the view.
+        if (block && block === this.o.selected()) {
           const right = this.xOf(block.beat + block.beats);
-          if (sel === block && p.x > right - HANDLE - 4) g.type = 'resize';
-          else g.type = 'block';
-          g.block = block;
+          g.type = p.x > right - HANDLE - 8 ? 'resize' : 'block';
           g.beat0 = block.beat;
           g.beats0 = block.beats;
         }
@@ -164,7 +165,6 @@
         this.clampView();
         this.dirty = true;
       } else if (g.type === 'block') {
-        if (this.o.selected() !== g.block) this.o.onSelect(g.block);
         const { prev, next } = this.neighbours(g.block);
         let beat = Math.round((g.beat0 + dx / this.ppb) / grid) * grid;
         const lo = prev ? prev.beat + prev.beats : 0;
@@ -203,12 +203,9 @@
       }
       if (g.changed) this.o.onChange(g.block);
       if (g.moved) return;
-      // A tap.
-      if (g.block) this.o.onSelect(g.block);
-      else if (this.o.armed()) {
-        const grid = this.o.snap();
-        this.o.onPlace(Math.max(0, Math.floor(this.beatAt(g.x0) / grid) * grid));
-      } else this.o.onSelect(null);
+      // A tap: choose a block; a tap on the chosen one (or its ⋯) opens it; empty track lets go.
+      if (g.block && g.block === this.o.selected()) this.o.onOpen(g.block);
+      else this.o.onSelect(g.block || null);
     }
     scrub(x, done) {
       const beat = Math.max(this.minBeat(), Math.min(this.o.totalBeats(), this.beatAt(x)));
@@ -229,7 +226,7 @@
       }
       const r = this.o.routine();
       const sel = this.o.selected();
-      const sig = [w, h, this.ppb, this.start, beat.toFixed(3), r.blocks.length, sel ? r.blocks.indexOf(sel) : -1, this.o.armed() || ''].join('|');
+      const sig = [w, h, this.ppb, this.start, beat.toFixed(3), r.blocks.length, sel ? r.blocks.indexOf(sel) : -1].join('|');
       if (!this.dirty && sig === this.sig) return;
       this.sig = sig;
       this.dirty = false;
@@ -362,6 +359,19 @@
           g.fillStyle = '#ffffff';
           roundRect(g, x + bw - HANDLE, top + 2, HANDLE, bh, 8);
           g.fill();
+          // The ⋯ button (tap the chosen block again to open its pop-up).
+          if (bw > HANDLE + 44) {
+            const px0 = x + bw - HANDLE - 34;
+            g.fillStyle = 'rgba(10,11,15,0.75)';
+            roundRect(g, px0, top + 7, 28, 18, 9);
+            g.fill();
+            g.fillStyle = '#ffffff';
+            for (const k of [-6, 0, 6]) {
+              g.beginPath();
+              g.arc(px0 + 14 + k, top + 16, 1.8, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
           g.strokeStyle = '#0a0b0f';
           g.beginPath();
           for (const dx of [-3, 3]) {

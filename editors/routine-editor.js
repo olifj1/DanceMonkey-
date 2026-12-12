@@ -1,6 +1,6 @@
 // The Routine: the show. Moves laid along a song on a beat timeline.
 // It's the studio's main screen (the long button under the tabs). The deck's
-// bar holds play / pause, the time and the bar, snapping and zoom; its body is
+// bar holds play / pause, previous / next move, the time and the bar, loop and snapping; its body is
 // the timeline (editors/timeline.js) with, under it, the routine's name and
 // "Add move" — or, when a block is chosen, "Edit" and "Done".
 // Tap a block to choose it (then drag it or its handle), tap it again to open
@@ -48,6 +48,11 @@
     playing: () => playing,
     snap: () => snap,
     selected: () => selected,
+    loop: () => loop,
+    onLoop(range) {
+      loop.from = range.from;
+      loop.to = range.to;
+    },
     totalBeats,
     onSelect(block) {
       stopPreview();
@@ -85,6 +90,7 @@
   async function play() {
     stopPreview();
     if (App.state.beat >= totalBeats() - 0.5) seek(minBeat());
+    if (loop.on && (App.state.beat < loop.from || App.state.beat >= loop.to)) seek(loop.from);
     App.setPose('dance');
     if (song) {
       await DM.Music.load(song).catch(() => {});
@@ -134,12 +140,10 @@
   function bar(barEl) {
     playBtn = iconButton(playing ? 'pause' : 'play', playing ? 'Pause' : 'Play', () => (playing ? pause() : play()), 'btn round primary');
     playBtn.id = 'tl-play';
-    const back = iconButton('back', 'Back to the start', () => {
-      stopPreview();
-      seek(0);
-      tl.show(0);
-    });
-    back.id = 'tl-start';
+    const prev = iconButton('back', 'Previous move', () => jump(-1));
+    prev.id = 'tl-prev';
+    const next = iconButton('forward', 'Next move', () => jump(1));
+    next.id = 'tl-next';
     const clock = el('div', 'tl-clock');
     timeEl = el('span', 'tl-time', '0:00.0');
     timeEl.id = 'tl-time';
@@ -153,44 +157,51 @@
     }, 'magnet');
     snapBtn.id = 'tl-snap';
     snapBtn.setAttribute('aria-label', snap === 4 ? 'Snapping to bars' : 'Snapping to beats');
-    const out = iconButton('zoom-out', 'Zoom out', () => tl.zoom(1 / 1.5, playBeat()));
-    out.id = 'tl-out';
-    const zin = iconButton('zoom-in', 'Zoom in', () => tl.zoom(1.5, playBeat()));
-    zin.id = 'tl-in';
-    barEl.append(playBtn, back, clock, el('span', 'bar-spacer'), snapBtn, out, zin);
+    const loopBtn = iconButton('loop', loop.on ? 'Looping: tap to stop' : 'Loop a part', toggleLoop, 'btn icon-only loop-btn' + (loop.on ? ' on' : ''));
+    loopBtn.id = 'tl-loop';
+    barEl.append(playBtn, prev, next, clock, el('span', 'bar-spacer'), loopBtn, snapBtn);
   }
 
-  // The mini player (the view with just play, a scrubber and the time).
-  const mini = { play: $('mini-play'), scrub: $('mini-scrub'), time: $('mini-time'), icon: '', text: '' };
-  if (mini.play) {
-    mini.play.addEventListener('click', () => (playing ? pause() : play()));
-    mini.scrub.addEventListener('input', () => {
-      stopPreview();
-      seek(beatOf(Number(mini.scrub.value)));
-    });
+  // ---- Jumping from move to move ------------------------------------------------------
+  // Back: to the start of the move playing (or the one before, if just past its start).
+  // Forward: to the start of the next move.
+  function jump(dir) {
+    stopPreview();
+    const beat = App.state.beat;
+    const starts = routine.blocks.map((b) => b.beat);
+    let target;
+    if (dir < 0) {
+      const before = starts.filter((b) => b < beat - 0.25);
+      target = before.length ? before[before.length - 1] : 0;
+    } else {
+      target = starts.find((b) => b > beat + 0.01);
+      if (target === undefined) return;
+    }
+    seek(target);
+    tl.reveal(target);
   }
-  const endTime = () => (song && song.duration ? song.duration : timeOf(totalBeats()));
-  const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-  function tickMini() {
-    if (!mini.play || !document.body.classList.contains('mini')) return;
-    const icon = playing ? 'pause' : 'play';
-    if (mini.icon !== icon) {
-      mini.icon = icon;
-      mini.play.replaceChildren(DM.Icons.el(icon, 20));
-      mini.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+
+  // ---- Looping a part ----------------------------------------------------------------
+  // The range shows over the bar numbers and waveform; drag its ends to change it.
+  const loop = { on: false, from: 0, to: 8 };
+  function toggleLoop() {
+    loop.on = !loop.on;
+    if (loop.on) {
+      // Start with the move under the playhead, or the two bars from here.
+      const beat = Math.max(0, App.state.beat);
+      const b = routine.blocks.find((x) => beat >= x.beat && beat < x.beat + x.beats);
+      if (b) {
+        loop.from = b.beat;
+        loop.to = b.beat + b.beats;
+      } else {
+        loop.from = Math.floor(beat / 4) * 4;
+        loop.to = loop.from + 8;
+      }
+      if (beat < loop.from || beat >= loop.to) seek(loop.from);
+      tl.reveal(loop.from);
     }
-    const end = endTime();
-    const t = Math.max(0, Math.min(end, timeOf(playBeat())));
-    const text = `${clock(t)} / ${clock(end)}`;
-    if (mini.text !== text) {
-      mini.text = text;
-      mini.time.textContent = text;
-    }
-    if (String(mini.scrub.max) !== end.toFixed(2)) mini.scrub.max = end.toFixed(2);
-    if (Math.abs(Number(mini.scrub.value) - t) > 0.05) {
-      mini.scrub.value = t.toFixed(2);
-      mini.scrub.style.setProperty('--p', `${(t / end) * 100}%`);
-    }
+    DM.Editors.renderBar();
+    tl.redraw();
   }
 
   // Every frame while open: labels written only when they change; the strip
@@ -198,7 +209,8 @@
   function tick() {
     raf = requestAnimationFrame(tick);
     if (!routine || !timeEl) return;
-    tickMini();
+    // Looping: back to the start of the range at its end.
+    if (loop.on && playing && App.state.beat >= loop.to) seek(loop.from);
     if (playing && !song && App.state.beat > totalBeats()) pause();
     const beat = playBeat();
     const t = Math.max(0, timeOf(beat));
@@ -537,5 +549,5 @@
   if (DM.Music) DM.Music.on((what) => what === 'ended' && active && pause());
 
   // For the headless test.
-  DM.RoutineEditor = { timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message };
+  DM.RoutineEditor = { timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
 })();

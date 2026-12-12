@@ -10,7 +10,7 @@
   <title>Dance Monkey</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon2-192.png">
-  <link rel="stylesheet" href="style.css?v=0.12.0">
+  <link rel="stylesheet" href="style.css?v=0.13.0">
 </head>
 <body class="studio">
   <canvas id="stage" aria-label="Dance floor"></canvas>
@@ -64,13 +64,6 @@
       <button type="button" class="deck-main" id="deck-main" hidden></button>
     </nav>
   </section>
-
-  <!-- The mini player: just play, the scrubber and the time, under the dancer -->
-  <nav class="mini-bar" id="mini-bar" aria-label="Routine player">
-    <button type="button" class="btn round primary" id="mini-play" aria-label="Play"><i data-icon="play"></i></button>
-    <input type="range" id="mini-scrub" min="0" max="100" step="0.05" value="0" aria-label="Where in the routine">
-    <span class="mini-time" id="mini-time">0:00 / 0:00</span>
-  </nav>
 
   <!-- Games' parts, moved into the deck when their game is open -->
   <div id="game-ui" hidden>
@@ -150,15 +143,15 @@
   <script src="game/live.js?v=0.5.0"></script>
   <script src="game/face.js?v=0.6.0"></script>
   <script src="game/main.js?v=0.11.0"></script>
-  <script src="editors/icons.js?v=0.11.0"></script>
+  <script src="editors/icons.js?v=0.13.0"></script>
   <script src="editors/ui-kit.js?v=0.10.0"></script>
-  <script src="editors/deck.js?v=0.12.0"></script>
+  <script src="editors/deck.js?v=0.13.0"></script>
   <script src="editors/editor-shell.js?v=0.11.0"></script>
   <script src="editors/avatar-editor.js?v=0.11.0"></script>
   <script src="editors/capture-editor.js?v=0.11.0"></script>
   <script src="editors/songs-editor.js?v=0.11.0"></script>
-  <script src="editors/timeline.js?v=0.11.0"></script>
-  <script src="editors/routine-editor.js?v=0.12.0"></script>
+  <script src="editors/timeline.js?v=0.13.0"></script>
+  <script src="editors/routine-editor.js?v=0.13.0"></script>
   <script src="editors/lighting-editor.js?v=0.11.0"></script>
   <script src="game/games.js?v=0.11.0"></script>
   <script src="game/catch-game.js?v=0.10.0"></script>

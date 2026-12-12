@@ -4,7 +4,8 @@
 //   const tl = new DM.Timeline(canvas, {
 //     routine(), song(), beat(), playing(), snap() -> 1 | 4,
 //     selected() -> block | null, onSelect(block | null), onOpen(block),
-//     onScrub(beat, done), onChange(block), totalBeats() })
+//     onScrub(beat, done), onChange(block), totalBeats(),
+//     loop() -> { on, from, to } (beats), onLoop(range) })
 //   tl.setPeaks(peaks)   the waveform ({ perSecond, data }) or null
 //   tl.frame()           call every animation frame: redraws only when something changed
 //
@@ -13,12 +14,13 @@
 // to choose it (outline, a length handle and a ⋯ button); then drag it to move
 // it, drag its handle to change its length, or tap it again (or ⋯) to open its
 // pop-up. Tap an empty bit of track to let go of it.
+// With the loop on, its range shows over the bar numbers and the waveform: drag
+// its ends (or its middle) along the bar numbers; they snap to bars or beats.
 (function () {
   const DM = (window.DM = window.DM || {});
 
-  const RULER = 18;
+  const RULER = 22;
   const GAP = 4;
-  const TRACK = 44; // the blocks get at least this much; the waveform gets the rest (up to 64 px)
   const HANDLE = 18;
   const MIN_PPB = 3;
   const MAX_PPB = 90;
@@ -84,8 +86,17 @@
       this.clampView();
       this.dirty = true;
     }
+    // The blocks are 30–40 px tall; the waveform gets the rest (up to 56 px).
+    trackH() {
+      return Math.max(30, Math.min(40, Math.round((this.height - RULER - GAP) * 0.45)));
+    }
     waveH() {
-      return Math.max(18, Math.min(64, Math.round((this.height - RULER - GAP) * 0.42)));
+      return Math.max(14, Math.min(56, this.height - RULER - GAP - this.trackH() - 4));
+    }
+    // Scroll just enough to show a beat that's out of view.
+    reveal(beat) {
+      const x = this.xOf(beat);
+      if (x < 0 || x > this.width - 20) this.show(beat);
     }
     trackTop() {
       return RULER + this.waveH() + GAP;
@@ -122,6 +133,20 @@
       }
       if (this.pointers.size > 2) return;
       const g = { type: 'pan', x0: p.x, y0: p.y, moved: false, start0: this.start };
+      const loop = this.o.loop && this.o.loop();
+      if (loop && loop.on && p.y < RULER + 6) {
+        const xf = this.xOf(loop.from);
+        const xt = this.xOf(loop.to);
+        if (Math.abs(p.x - xf) < 16) g.type = 'loop-from';
+        else if (Math.abs(p.x - xt) < 16) g.type = 'loop-to';
+        else if (p.x > xf && p.x < xt) g.type = 'loop-move';
+        if (g.type !== 'pan') {
+          g.from0 = loop.from;
+          g.to0 = loop.to;
+          this.g = g;
+          return;
+        }
+      }
       if (p.y < this.trackTop()) {
         g.type = 'scrub';
         this.scrub(p.x, false);
@@ -159,6 +184,21 @@
       if (!g.moved && Math.abs(dx) < 6 && Math.abs(p.y - g.y0) < 6) return;
       g.moved = true;
       const grid = this.o.snap();
+      if (g.type.startsWith('loop-')) {
+        const total = this.o.totalBeats();
+        const d = Math.round(dx / this.ppb / grid) * grid;
+        let { from0: from, to0: to } = g;
+        if (g.type === 'loop-from') from = Math.max(0, Math.min(to - grid, from + d));
+        else if (g.type === 'loop-to') to = Math.min(total, Math.max(from + grid, to + d));
+        else {
+          const len = to - from;
+          from = Math.max(0, Math.min(total - len, from + d));
+          to = from + len;
+        }
+        this.o.onLoop({ from, to });
+        this.dirty = true;
+        return;
+      }
       if (g.type === 'scrub') this.scrub(p.x, false);
       else if (g.type === 'pan') {
         this.start = g.start0 - dx / this.ppb;
@@ -201,6 +241,7 @@
         this.scrub(this.local(e).x, true);
         return;
       }
+      if (g.type.startsWith('loop-')) return;
       if (g.changed) this.o.onChange(g.block);
       if (g.moved) return;
       // A tap: choose a block; a tap on the chosen one (or its ⋯) opens it; empty track lets go.
@@ -226,7 +267,8 @@
       }
       const r = this.o.routine();
       const sel = this.o.selected();
-      const sig = [w, h, this.ppb, this.start, beat.toFixed(3), r.blocks.length, sel ? r.blocks.indexOf(sel) : -1].join('|');
+      const lp = this.o.loop ? this.o.loop() : null;
+      const sig = [w, h, this.ppb, this.start, beat.toFixed(3), r.blocks.length, sel ? r.blocks.indexOf(sel) : -1, lp && lp.on ? `${lp.from}-${lp.to}` : ''].join('|');
       if (!this.dirty && sig === this.sig) return;
       this.sig = sig;
       this.dirty = false;
@@ -314,7 +356,7 @@
       // Blocks.
       const r = this.o.routine();
       const sel = this.o.selected();
-      const bh = h - top - 6;
+      const bh = Math.min(this.trackH(), h - top - 4);
       for (const b of r.blocks) {
         const bx0 = this.xOf(b.beat);
         const bx1 = this.xOf(b.beat + b.beats);
@@ -385,6 +427,23 @@
         g.fillStyle = '#8a90a0';
         g.font = '13px -apple-system, system-ui, sans-serif';
         g.fillText('Empty: press “Add move” to put a move here.', 12, top + bh / 2 + 2);
+      }
+
+      // The loop range, over the bar numbers and the waveform.
+      const lp = this.o.loop ? this.o.loop() : null;
+      if (lp && lp.on) {
+        const lx0 = this.xOf(lp.from);
+        const lx1 = this.xOf(lp.to);
+        g.fillStyle = accent;
+        g.globalAlpha = 0.16;
+        g.fillRect(lx0, 0, lx1 - lx0, top - GAP);
+        g.globalAlpha = 1;
+        g.fillRect(lx0, 0, lx1 - lx0, 4);
+        for (const x of [lx0, lx1]) {
+          g.fillRect(Math.round(x) - 1, 0, 2, top - GAP);
+          roundRect(g, x - 5, 2, 10, RULER - 4, 4);
+          g.fill();
+        }
       }
 
       // Playhead.

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.13.0 — 12 December 2026
+- **The middle view keeps the timeline:** the Routine's bar and timeline (with the move blocks) in a low strip along
+  the bottom, without the tabs, so you can see which move is playing. It replaces the bar with just a scrubber.
+- **Shorter blocks and a lower deck** everywhere, so the dancer gets more room.
+- **The Routine's bar:** ▶ / ❚❚, **previous move** and **next move** (jump to the start of the move playing, the one
+  before, or the next), the time and bar, **loop** and snapping. The zoom buttons are gone (pinch to zoom).
+- **Loop a part:** the loop button starts with the move under the playhead (or two bars from there). Its range shows
+  over the bar numbers and waveform. Drag its ends, or its middle, along the bar numbers. They snap to whole bars, or to
+  beats with *Beats* snapping. Playback goes round the range until the loop is turned off.
+
 ## 0.12.0 — 12 December 2026
 - **Three views**, cycled by the button at the top right of the scene: the deck (normal) → the **mini player**
   (just play / pause, a scrubber and the time along the bottom, so the dancer gets nearly the whole screen) →

@@ -362,7 +362,7 @@ with sync_playwright() as p:
                 const song = DM.App.state.song;
                 const peaks = song ? await DM.Songs.peaks(song) : null;
                 const box = document.getElementById('tl-canvas').getBoundingClientRect();
-                return [document.getElementById('tl-canvas').isConnected, box.width > 300 && box.height > 120,
+                return [document.getElementById('tl-canvas').isConnected, box.width > 300 && box.height > 90,
                         r.name, r.blocks.length > 10, song && song.id, !!peaks && peaks.data.length > 3000,
                         DM.App.state.dance === 'routine:' + r.id, DM.Moves.list().length];
             }''')
@@ -441,28 +441,69 @@ with sync_playwright() as p:
                 page.evaluate("DM.RoutineEditor.timeline.show(20)")
                 page.wait_for_timeout(300)
         if action == 'routine-play':
-            # The view button cycles: deck → mini player → full screen → deck.
+            # The view button cycles: deck → mini (the bar and timeline in a low strip) → full screen → deck.
             page.wait_for_timeout(800)
+            normal = page.evaluate("document.getElementById('stage').clientHeight * document.getElementById('stage').clientWidth")
             page.click('#theatre-toggle')
-            page.wait_for_timeout(400)
-            page.click('#mini-play')
             page.wait_for_timeout(500)
-            page.locator('#mini-scrub').evaluate("el => { el.value = 20; el.dispatchEvent(new Event('input')); }")
+            page.click('#tl-play')
+            page.wait_for_timeout(500)
+            page.evaluate("DM.Music.seek(20)")
             page.wait_for_timeout(800)
-            mini = page.evaluate('''() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
+            mini = page.evaluate('''(normal) => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
+                const vis = (id) => { const n = document.querySelector(id); return !!n && n.getClientRects().length > 0; };
                 const stage = document.getElementById('stage');
-                return [getComputedStyle(document.getElementById('deck')).display, getComputedStyle(document.getElementById('mini-bar')).display,
-                        stage.clientHeight < innerHeight && stage.clientHeight > innerHeight * 0.7, DM.Music.playing(),
-                        Math.abs(pos.beat - s.beat) < 0.5, DM.Music.time() > 20, document.getElementById('mini-time').textContent.startsWith('0:2')]; }''')
-            print(f'{name}: mini player (deck, bar, stage, music, on the beat, scrubbed, time) ->', mini)
-            if mini != ['none', 'flex', True, True, True, True, True]:
-                problems.append(f'{name}: mini player wrong: {mini}')
+                return [vis('#tl-canvas'), vis('.deck-nav'), vis('.tl-foot'), stage.clientHeight * stage.clientWidth > normal, stage.clientWidth === innerWidth,
+                        DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5]; }''', normal)
+            print(f'{name}: mini view (timeline, tabs, foot, bigger, full width, music, on the beat) ->', mini)
+            if mini != [True, False, False, True, True, True, True]:
+                problems.append(f'{name}: mini view wrong: {mini}')
+            # Next / previous move (paused, so the playhead stays where it lands).
+            page.click('#tl-play')
+            page.wait_for_timeout(200)
+            page.click('#tl-next')
+            page.wait_for_timeout(300)
+            nx = page.evaluate('''() => { const b = DM.App.state.beat; return DM.RoutineEditor.routine().blocks.some((x) => Math.abs(x.beat - b) < 0.3); }''')
+            page.click('#tl-prev')
+            page.wait_for_timeout(300)
+            pv = page.evaluate('''() => { const b = DM.App.state.beat; return DM.RoutineEditor.routine().blocks.some((x) => Math.abs(x.beat - b) < 0.3); }''')
+            # Loop: the move under the playhead; playing past its end goes back to its start.
+            page.click('#tl-play')
+            page.wait_for_timeout(300)
+            page.click('#tl-loop')
+            page.wait_for_timeout(300)
+            lp = page.evaluate('''async () => {
+                const l = DM.RoutineEditor.loop();
+                const s = DM.App.state;
+                const t = s.song.offset + (l.to - 0.3) * 60 / s.song.bpm;
+                DM.Music.seek(t);
+                await new Promise((r) => setTimeout(r, 1200));
+                return [l.on, l.to > l.from, s.beat >= l.from && s.beat < l.to, DM.Music.playing()];
+            }''')
+            print(f'{name}: next lands on a move, previous lands on a move, loop (on, range, looped back, playing) ->', nx, pv, lp)
+            if not (nx and pv) or lp != [True, True, True, True]:
+                problems.append(f'{name}: next / previous / loop wrong: {nx} {pv} {lp}')
+            # Drag the loop's end one bar further along the bar numbers.
+            box = page.locator('#tl-canvas').bounding_box()
+            xs = page.evaluate("(() => { const tl = DM.RoutineEditor.timeline, l = DM.RoutineEditor.loop(); return [tl.xOf(l.to), tl.xOf(l.to + 4), l.to]; })()")
+            if 0 < xs[0] < box['width'] - 10 and xs[1] < box['width']:
+                page.mouse.move(box['x'] + xs[0], box['y'] + 10)
+                page.mouse.down()
+                page.mouse.move(box['x'] + (xs[0] + xs[1]) / 2, box['y'] + 10, steps=3)
+                page.mouse.move(box['x'] + xs[1], box['y'] + 10, steps=3)
+                page.mouse.up()
+                page.wait_for_timeout(200)
+                to = page.evaluate("DM.RoutineEditor.loop().to")
+                print(f'{name}: loop end dragged a bar ->', xs[2], '->', to)
+                if to != xs[2] + 4:
+                    problems.append(f'{name}: dragging the loop end should move it a bar: {xs[2]} -> {to}')
+            page.click('#tl-loop')
             page.click('#theatre-toggle')
             page.wait_for_timeout(400)
-            st = page.evaluate('''() => [getComputedStyle(document.getElementById('deck')).display, getComputedStyle(document.getElementById('mini-bar')).display,
+            st = page.evaluate('''() => [getComputedStyle(document.getElementById('deck')).display,
                 document.getElementById('stage').clientWidth === innerWidth && document.getElementById('stage').clientHeight === innerHeight, DM.Music.playing()]''')
-            print(f'{name}: full screen (deck, bar, stage fills, music) ->', st)
-            if st != ['none', 'none', True, True]:
+            print(f'{name}: full screen (deck, stage fills, music) ->', st)
+            if st != ['none', True, True]:
                 problems.append(f'{name}: full screen wrong: {st}')
             # Back to the deck; dragging across the blocks slides along the routine (nothing moves).
             page.click('#theatre-toggle')

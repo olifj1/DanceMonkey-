@@ -183,6 +183,8 @@
 
   const Sheet = {
     open(s) {
+      // Details need the whole deck: leave the mini view first.
+      if (view === 'mini') setView('deck');
       clearTimeout(clearTimer);
       spec = s;
       Sheet.setTitle(s.title, s.sub);
@@ -268,7 +270,7 @@
   })();
 
   // Views, cycled by the button over the scene: 'deck' (normal) → 'mini' (the
-  // Routine's mini player: play, scrubber, time) → 'full' (just the dancer) → 'deck'.
+  // Routine's bar and timeline in a low strip, no tabs) → 'full' (just the dancer) → 'deck'.
   const viewBtn = $('theatre-toggle');
   const VIEWS = ['deck', 'mini', 'full'];
   let view = 'deck';
@@ -281,7 +283,7 @@
       viewBtn.replaceChildren(DM.Icons.el(view === 'full' ? 'unfull' : 'full', 20));
       viewBtn.setAttribute('aria-label', view === 'full' ? 'Back to the controls' : 'More room for the dancer');
     }
-    // The mini player plays the Routine.
+    // The mini view is the Routine's.
     if (view === 'mini' && App.state.mode === 'make' && !DM.Deck.isOpen('routines')) DM.Deck.open('routines');
     App.emit('view');
   }

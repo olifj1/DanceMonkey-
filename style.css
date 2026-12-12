@@ -39,9 +39,9 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
   --bar-h: 52px;
-  --nav-h: 108px; /* the tabs carousel and the Routine button */
+  --nav-h: 100px; /* the tabs carousel and the Routine button */
   /* The deck's size: the same on every screen. */
-  --deck-h: clamp(320px, 41vh, 480px);
+  --deck-h: clamp(290px, 37vh, 440px);
   --deck-w: clamp(320px, 39vw, 420px);
 }
 
@@ -116,31 +116,26 @@ body.studio, body.game { position: fixed; inset: 0; overflow: hidden; }
   .deck-stack, .deck-nav { margin-right: var(--safe-r); }
 }
 
-/* Three views, cycled by the button over the scene: the deck (normal), the mini player
-   (just play, the scrubber and the time under the dancer), and full screen. */
-:root { --mini-h: 64px; }
-.mini-bar { display: none; }
-body.mini .deck, body.theatre .deck { display: none; }
+/* Three views, cycled by the button over the scene: the deck (normal); the mini view
+   (the Routine's bar and timeline in a low strip along the bottom, no tabs); full screen. */
+:root { --mini-deck-h: 168px; }
+@media (orientation: landscape) and (max-height: 500px) { :root { --mini-deck-h: 138px; } }
+body.theatre .deck { display: none; }
 body.theatre #stage, body.theatre .scene-ui { width: 100%; height: 100%; }
-body.mini #stage, body.mini .scene-ui { width: 100%; height: calc(100% - var(--mini-h) - var(--safe-b)); }
-body.mini .mini-bar {
-  position: fixed;
+body.mini #stage, body.mini .scene-ui { width: 100%; height: calc(100% - var(--mini-deck-h) - var(--safe-b)); }
+body.mini .deck {
+  top: auto;
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: calc(var(--mini-h) + var(--safe-b));
-  padding: 0 calc(var(--safe-r) + 16px) var(--safe-b) calc(var(--safe-l) + 12px);
-  background: var(--nav);
+  width: auto;
+  height: calc(var(--mini-deck-h) + var(--safe-b));
+  padding: 0 var(--safe-r) var(--safe-b) var(--safe-l);
+  border-left: 0;
   border-top: 1px solid var(--line-2);
-  box-shadow: inset 0 3px 0 var(--show);
-  --accent: var(--show);
 }
-.mini-bar input { flex: 1; min-width: 0; }
-.mini-time { font-variant-numeric: tabular-nums; font-weight: 650; font-size: 14px; color: var(--text-2); white-space: nowrap; }
+body.mini .deck-stack { margin: 0; }
+body.mini .deck-nav, body.mini .tl-foot { display: none; }
 
 .deck-bar {
   flex: none;
@@ -194,7 +189,7 @@ body.mini .mini-bar {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 40px;
+  height: 38px;
   padding: 0 14px 0 11px;
   border: 1px solid var(--line-2);
   border-radius: 12px;
@@ -215,7 +210,7 @@ body.mini .mini-bar {
 .deck-main {
   flex: none;
   margin: 0 10px;
-  height: 46px;
+  height: 42px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -673,7 +668,9 @@ button.row:active { background: var(--surface-3); }
 .tl-pos { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-clock { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; flex: 0 1 auto; }
 .tl-canvas { flex: 1; width: 100%; min-height: 0; display: block; touch-action: none; }
-.tl-foot { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 12px 10px; border-top: 1px solid var(--line); }
+.tl-foot { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 12px 8px; border-top: 1px solid var(--line); }
+.tl-foot .btn { min-height: 36px; }
+.loop-btn.on { background: var(--accent); color: var(--accent-ink); }
 .tl-foot .btn { flex: none; }
 .tl-foot .routine-name { flex: 1; min-width: 0; justify-content: flex-start; background: var(--surface-2); border: 1px solid var(--line); }
 .tl-foot .routine-name span { overflow: hidden; text-overflow: ellipsis; }

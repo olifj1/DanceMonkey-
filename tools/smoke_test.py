@@ -172,9 +172,9 @@ with sync_playwright() as p:
                 problems.append(f'{name}: BVH import did not finish')
             page.locator('.take-row .row-trail .btn').first.click()
             page.wait_for_timeout(1500)
-            state = page.evaluate("[DM.App.state.mode, DM.App.state.clip && DM.App.state.clip.source]")
-            print(f'{name}: dancing ->', state)
-            if state != ['play', 'bvh']:
+            state = page.evaluate("[DM.App.state.mode, DM.App.state.clip && DM.App.state.clip.source, DM.App.state.playing, DM.Sheet.isOpen('take')]")
+            print(f'{name}: dancing in its sheet (mode, source, playing, sheet) ->', state)
+            if state != ['make', 'bvh', True, True]:
                 problems.append(f'{name}: imported take did not dance: {state}')
         if action == 'game':
             # A round without the camera: poses are pushed by hand. A star at a hand is caught.
@@ -273,43 +273,55 @@ with sync_playwright() as p:
             page.evaluate("DM.App.emit('takes')")
             page.wait_for_timeout(400)
         if action == 'music':
-            # Play starts with the built-in song, and the test dance follows its beat.
+            # The studio opens on the Routine; ▶ plays its song and the dance follows the beat.
             page.wait_for_timeout(1500)
+            page.click('#tl-play')
+            page.wait_for_timeout(800)
             # Jump the music to 30 s: the dance's beat must jump with it (about beat 59).
             page.evaluate("DM.Music.seek(30)")
             page.wait_for_timeout(800)
             st = page.evaluate('''() => {
                 const s = DM.App.state;
                 const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
-                return [s.songId, DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5 && s.beat > 55, document.querySelector('#deck-bar .pos-label').textContent.includes('Seize')];
+                return [s.songId, DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5 && s.beat > 55, DM.Deck.isOpen('routines')];
             }''')
-            print(f'{name}: song, playing, dance on the beat, picker ->', st)
+            print(f'{name}: song, playing, dance on the beat, on the Routine ->', st)
             if st != ['builtin.seize-the-day', True, True, True]:
                 problems.append(f'{name}: music not driving the dance: {st}')
-            # A take recorded to the song plays in step with it.
-            sync = page.evaluate('''async () => {
+            # A take recorded to the song plays in step with it, in its sheet in Capture.
+            page.evaluate('''async () => {
                 const rec = new DM.Takes.Recorder(DM.App.skel);
                 for (let i = 0; i <= 120; i++) rec.add(i / 30, DM.TestPoses.testDance(i / 15), []);
                 const take = rec.toTake('To the music');
                 take.song = { id: 'builtin.seize-the-day', start: 20 };
                 await DM.Takes.save(take);
-                await DM.App.chooseDance(take.id);
-                await new Promise((r) => setTimeout(r, 1200));
-                return [DM.Music.playing(), Math.abs(DM.Music.time() - 20 - DM.App.state.time) < 0.3, DM.Music.time() > 20];
+                DM.Editors.open('capture');
             }''')
+            page.wait_for_timeout(800)
+            page.locator('.take-row .row-trail .btn').first.click()
+            page.wait_for_timeout(1500)
+            sync = page.evaluate("[DM.Music.playing(), Math.abs(DM.Music.time() - 20 - DM.App.state.time) < 0.3, DM.Music.time() > 20, DM.App.state.mode]")
             print(f'{name}: take in step with its song ->', sync)
-            if sync != [True, True, True]:
+            if sync != [True, True, True, 'make']:
                 problems.append(f'{name}: take not in step with its song: {sync}')
-            page.locator('.deck-tab[data-screen="play.music"]').click()
-            page.wait_for_timeout(300)
-            page.get_by_text('No music', exact=True).click()
-            page.wait_for_timeout(300)
+            # Closing its sheet stops it.
+            page.click('#sheet-close')
+            page.wait_for_timeout(400)
             if page.evaluate("DM.Music.playing()"):
-                problems.append(f'{name}: choosing No music should stop the music')
-            page.get_by_text('Seize The Day', exact=True).click()
-            page.wait_for_timeout(300)
-            page.evaluate("DM.App.chooseDance('test')")
+                problems.append(f'{name}: closing the take should stop the music')
+            # A routine set to No music plays without it.
+            page.locator('.deck-main').click()
+            page.wait_for_timeout(1200)
+            page.click('#routine-name')
+            page.wait_for_timeout(400)
+            page.get_by_role('button', name='No music', exact=True).click()
+            page.wait_for_timeout(1200)
+            page.click('#tl-play')
             page.wait_for_timeout(600)
+            quiet = page.evaluate("[DM.Music.playing(), DM.RoutineEditor.playing(), DM.App.state.songId]")
+            print(f'{name}: no music (music playing, routine playing, song) ->', quiet)
+            if quiet != [False, True, None]:
+                problems.append(f'{name}: No music should play the routine without music: {quiet}')
         if action == 'songs':
             page.evaluate("DM.Editors.open('songs')")
             page.wait_for_timeout(600)
@@ -390,11 +402,16 @@ with sync_playwright() as p:
                 page.wait_for_timeout(300)
                 page.click('#add-at-playhead')
                 page.wait_for_timeout(500)
-                # Tap the block: its sheet opens. Make it 4 bars and mirror it, then close the sheet.
+                # Tap the block: it's chosen (no sheet yet). Tap it again: its sheet opens.
                 box = page.locator('#tl-canvas').bounding_box()
                 xy = page.evaluate("(() => { const tl = DM.RoutineEditor.timeline; return [tl.xOf(1), tl.trackTop() + 25]; })()")
                 page.mouse.click(box['x'] + xy[0], box['y'] + xy[1])
                 page.wait_for_timeout(400)
+                chosen = page.evaluate("[!!DM.RoutineEditor.selected(), DM.Sheet.isOpen()]")
+                if chosen != [True, False]:
+                    problems.append(f'{name}: a first tap should only choose the block: {chosen}')
+                page.mouse.click(box['x'] + xy[0], box['y'] + xy[1])
+                page.wait_for_timeout(500)
                 title = page.locator('#sheet-title').all_text_contents()
                 page.get_by_role('button', name='4 bars', exact=True).click()
                 page.wait_for_timeout(200)
@@ -424,21 +441,38 @@ with sync_playwright() as p:
                 page.evaluate("DM.RoutineEditor.timeline.show(20)")
                 page.wait_for_timeout(300)
         if action == 'routine-play':
-            # Play dances a routine chosen in the picker, to its song.
-            page.wait_for_timeout(500)
-            rows = page.locator('.row[data-dance^="routine:"]')
-            if not rows.count():
-                problems.append(f'{name}: no routine in the Play list')
-            else:
-                rows.first.click()
-                page.wait_for_timeout(1500)
-                page.evaluate("DM.Music.seek(20)")
-                page.wait_for_timeout(800)
-                st = page.evaluate('''() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
-                    return [s.dance.startsWith('routine:'), DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5, s.beat > 35]; }''')
-                print(f'{name}: dancing a routine (picked, music, on the beat, seeked) ->', st)
-                if st != [True, True, True, True]:
-                    problems.append(f'{name}: routine not dancing in Play: {st}')
+            # Full screen: just the dancer, still dancing to the music; the button brings the deck back.
+            page.wait_for_timeout(800)
+            page.click('#tl-play')
+            page.wait_for_timeout(400)
+            page.click('#theatre-toggle')
+            page.wait_for_timeout(400)
+            page.evaluate("DM.Music.seek(20)")
+            page.wait_for_timeout(800)
+            st = page.evaluate('''() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
+                return [getComputedStyle(document.getElementById('deck')).display, document.getElementById('stage').clientWidth === innerWidth,
+                        DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5, s.beat > 35]; }''')
+            print(f'{name}: full screen (deck, stage width, music, on the beat, seeked) ->', st)
+            if st != ['none', True, True, True, True]:
+                problems.append(f'{name}: full screen show wrong: {st}')
+            # Back from full screen; dragging across the blocks slides along the routine (nothing moves).
+            page.click('#theatre-toggle')
+            page.wait_for_timeout(400)
+            page.click('#tl-play')
+            box = page.locator('#tl-canvas').bounding_box()
+            before = page.evaluate("[DM.RoutineEditor.timeline.start, JSON.stringify(DM.RoutineEditor.routine().blocks)]")
+            y = box['y'] + page.evaluate("DM.RoutineEditor.timeline.trackTop() + 25")
+            page.mouse.move(box['x'] + box['width'] * 0.7, y)
+            page.mouse.down()
+            page.mouse.move(box['x'] + box['width'] * 0.5, y, steps=4)
+            page.mouse.move(box['x'] + box['width'] * 0.2, y, steps=4)
+            page.mouse.up()
+            page.wait_for_timeout(300)
+            after = page.evaluate("[DM.RoutineEditor.timeline.start, JSON.stringify(DM.RoutineEditor.routine().blocks), !!DM.RoutineEditor.selected(), DM.Sheet.isOpen()]")
+            slid = [after[0] > before[0] + 2, after[1] == before[1], after[2], after[3]]
+            print(f'{name}: drag on blocks (slid along, blocks unchanged, chosen, sheet) ->', slid)
+            if slid != [True, True, False, False]:
+                problems.append(f'{name}: dragging across blocks should slide the view: {slid}')
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).
             page.evaluate("DM.Editors.open('capture')")
@@ -478,9 +512,9 @@ with sync_playwright() as p:
                 problems.append(f'{name}: expected 1 take in the list, saw {rows}')
             page.locator('.take-row .row-trail .btn').first.click()
             page.wait_for_timeout(900)
-            state = page.evaluate("[DM.App.state.mode, DM.App.state.dance, document.querySelector('.row.on[data-dance]') && document.querySelector('.row.on[data-dance]').dataset.dance, DM.App.state.time > 0]")
-            print(f'{name}: after ▶ ->', state)
-            if state != ['play', take_id, take_id, True]:
+            state = page.evaluate("[DM.App.state.mode, DM.App.state.dance, document.getElementById('sheet-title').textContent, DM.App.state.time > 0]")
+            print(f'{name}: after ▶ (stays in the studio, plays in its sheet) ->', state)
+            if state != ['make', take_id, 'Test take', True]:
                 problems.append(f'{name}: take did not start dancing: {state}')
         if action == 'tap':
             # Tap the avatar's head in the scene, which should open that part.

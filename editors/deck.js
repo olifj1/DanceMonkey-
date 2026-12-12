@@ -1,8 +1,13 @@
 // The deck: the panel that shares the screen with the scene, the same size on
 // every screen (along the bottom in portrait, down the right in landscape).
+// Under it, the navigation: a sideways-scrolling carousel of the mode's screens
+// (screens not built yet show too, marked "Soon") and, in the studio, one long
+// button for the main screen (the Routine).
 //
-//   DM.Deck.register({ id, mode: 'play' | 'make' | 'game', label, icon, accent,
-//                      bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
+//   DM.Deck.register({ id, mode: 'make' | 'game', label, icon, accent, order?,
+//                      main?, soon?, bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
+//     main     shown as the long button instead of in the carousel
+//     soon     a screen still to be built: { about, items[] } shown as a card
 //     bar      fills the deck's top bar (the screen's main controls); without it
 //              the bar shows the label
 //     render   fills the deck's body (call DM.Deck.render() to redraw)
@@ -11,8 +16,9 @@
 //   DM.Deck.open(id), DM.Deck.isOpen(id), DM.Deck.render(), DM.Deck.renderBar()
 //   DM.Deck.pick(mode, fn)  choose which screen a mode opens with (fn → id)
 //
-// Details open in the sheet, which covers the deck (not the scene) and is
-// always the same size:
+// Details open in the sheet, which slides in from the right over the deck,
+// always the same size, while the screen slides left leaving a strip showing;
+// ✕, tapping the strip or swiping right slides back:
 //   DM.Sheet.open({ id, title, sub?, icon? | swatch?, render(bodyEl), onClose? })
 //   DM.Sheet.close(), DM.Sheet.render(), DM.Sheet.isOpen(id?), DM.Sheet.setTitle(title, sub)
 // Opening another sheet replaces the one showing; onClose runs when it is
@@ -27,6 +33,7 @@
   const barEl = $('deck-bar');
   const bodyEl = $('deck-body');
   const tabsEl = $('deck-tabs');
+  const mainEl = $('deck-main');
 
   const screens = [];
   const pickers = {};
@@ -46,21 +53,40 @@
     }
   };
 
-  const ofMode = (mode) => screens.filter((s) => s.mode === mode);
+  const ofMode = (mode) => screens.filter((s) => s.mode === mode).sort((a, b) => (a.order || 50) - (b.order || 50));
 
   function buildTabs() {
     const list = ofMode(App.state.mode);
     tabsEl.replaceChildren(
-      ...list.map((s) => {
-        const b = el('button', 'deck-tab' + (s === current ? ' on' : ''));
-        b.type = 'button';
-        b.dataset.screen = s.id;
-        b.append(DM.Icons.el(s.icon || 'sparkles', 22), el('span', null, s.label));
-        b.addEventListener('click', () => open(s.id));
-        return b;
-      })
+      ...list
+        .filter((s) => !s.main)
+        .map((s) => {
+          const b = el('button', 'deck-tab' + (s === current ? ' on' : '') + (s.soon ? ' soon' : ''));
+          b.type = 'button';
+          b.dataset.screen = s.id;
+          b.style.setProperty('--tab', s.accent || 'var(--accent)');
+          b.append(DM.Icons.el(s.icon || 'sparkles', 19), el('span', null, s.label));
+          if (s.soon) b.append(el('span', 'badge', 'Soon'));
+          b.addEventListener('click', () => open(s.id));
+          return b;
+        })
     );
+    const main = list.find((s) => s.main);
+    mainEl.hidden = !main;
+    if (main) renderMain();
   }
+
+  // The long button: the main screen, with a line about what it holds.
+  function renderMain() {
+    const main = ofMode(App.state.mode).find((s) => s.main);
+    if (!main) return;
+    mainEl.dataset.screen = main.id;
+    mainEl.classList.toggle('on', main === current);
+    const sub = main.mainSub ? main.mainSub() : '';
+    mainEl.replaceChildren(DM.Icons.el(main.icon || 'play', 22), el('span', null, main.label));
+    if (sub) mainEl.append(el('small', null, sub));
+  }
+  mainEl.addEventListener('click', () => mainEl.dataset.screen && open(mainEl.dataset.screen));
 
   function setAccent(colour) {
     document.documentElement.style.setProperty('--accent', colour);
@@ -80,7 +106,11 @@
       setAccent(s.accent || '#ff5c8a');
       if (s.enter) s.enter();
     }
-    tabsEl.querySelectorAll('.deck-tab').forEach((b) => b.classList.toggle('on', b.dataset.screen === id));
+    tabsEl.querySelectorAll('.deck-tab').forEach((b) => {
+      b.classList.toggle('on', b.dataset.screen === id);
+      if (b.dataset.screen === id) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    renderMain();
     render();
   }
 
@@ -97,7 +127,19 @@
     bodyEl.replaceChildren();
     bodyEl.className = 'deck-body' + (current.flush ? ' flush' : '');
     bodyEl.scrollTop = 0;
-    current.render(bodyEl);
+    if (current.soon) soonCard(bodyEl, current);
+    else current.render(bodyEl);
+  }
+
+  function soonCard(body, s) {
+    const card = el('div', 'soon-card');
+    card.append(el('h3', null, `${s.label}: coming soon`), el('p', null, s.soon.about));
+    if (s.soon.items) {
+      const ul = el('ul');
+      for (const i of s.soon.items) ul.append(el('li', null, i));
+      card.append(ul);
+    }
+    body.append(card);
   }
 
   // A title (and a smaller line under it) for a bar.
@@ -134,6 +176,8 @@
   const sheetTitle = $('sheet-title');
   const sheetSub = $('sheet-sub');
   const sheetIcon = $('sheet-icon');
+  const deckEl = $('deck');
+  const peek = $('peek-back');
   let spec = null;
   let clearTimer = 0;
 
@@ -150,6 +194,7 @@
       } else sheetIcon.append(DM.Icons.el(s.icon || 'sliders', 18));
       Sheet.render();
       sheetEl.classList.add('open');
+      deckEl.classList.add('detail');
       sheetEl.setAttribute('aria-hidden', 'false');
     },
     render() {
@@ -168,6 +213,7 @@
       const was = spec;
       spec = null;
       sheetEl.classList.remove('open');
+      deckEl.classList.remove('detail');
       sheetEl.setAttribute('aria-hidden', 'true');
       // Empty it once it has faded, so nothing hidden can be tapped.
       clearTimer = setTimeout(() => sheetBody.replaceChildren(), 220);
@@ -177,6 +223,60 @@
     id: () => (spec ? spec.id : null),
   };
   $('sheet-close').addEventListener('click', () => Sheet.close());
+  peek.addEventListener('click', () => Sheet.close());
+  // Swipe right on the sheet's header (or the strip) to slide back.
+  (function swipeBack() {
+    let x0 = null;
+    let y0 = 0;
+    let dx = 0;
+    const startOn = (node) =>
+      node.addEventListener('pointerdown', (e) => {
+        if (!spec) return;
+        x0 = e.clientX;
+        y0 = e.clientY;
+        dx = 0;
+      });
+    startOn(sheetEl.querySelector('.sheet-head'));
+    startOn(peek);
+    sheetBody.addEventListener('touchstart', (e) => {
+      if (!spec || e.touches.length !== 1) return;
+      if (e.target.closest('input, canvas, .tap-pad, .chips, .seg')) return; // these slide sideways themselves
+      x0 = e.touches[0].clientX;
+      y0 = e.touches[0].clientY;
+      dx = 0;
+    }, { passive: true });
+    const moveTo = (x, y) => {
+      if (x0 === null) return;
+      dx = x - x0;
+      // Only a clearly sideways swipe (sliders and scrolling stay as they are).
+      if (Math.abs(y - y0) > Math.abs(dx) || dx < 12) return;
+      sheetEl.classList.add('dragging');
+      sheetEl.style.transform = `translateX(${dx}px)`;
+    };
+    const end = () => {
+      if (x0 === null) return;
+      x0 = null;
+      sheetEl.classList.remove('dragging');
+      sheetEl.style.transform = '';
+      if (dx > 80) Sheet.close();
+    };
+    window.addEventListener('pointermove', (e) => e.pointerType !== 'touch' && moveTo(e.clientX, e.clientY));
+    window.addEventListener('pointerup', (e) => e.pointerType !== 'touch' && end());
+    window.addEventListener('touchmove', (e) => e.touches.length === 1 && moveTo(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+    window.addEventListener('touchend', end);
+    window.addEventListener('touchcancel', end);
+  })();
+
+  // Full screen: just the dancer; the same button brings the deck back.
+  const theatreBtn = $('theatre-toggle');
+  if (theatreBtn) {
+    theatreBtn.addEventListener('click', () => {
+      Sheet.close();
+      const on = document.body.classList.toggle('theatre');
+      theatreBtn.replaceChildren(DM.Icons.el(on ? 'unfull' : 'full', 20));
+      theatreBtn.setAttribute('aria-label', on ? 'Show the controls' : 'Full screen');
+    });
+  }
 
   DM.Sheet = Sheet;
   DM.Deck = {
@@ -186,6 +286,7 @@
     open,
     render,
     renderBar,
+    renderMain,
     titleBlock,
     pick(mode, fn) {
       pickers[mode] = fn;

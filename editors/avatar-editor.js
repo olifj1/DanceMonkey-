@@ -155,6 +155,7 @@
 
   DM.Editors.register({
     id: 'avatar',
+    order: 20,
     label: 'Avatar',
     icon: 'user',
     accent: '#a78bfa',

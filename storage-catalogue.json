@@ -10,7 +10,7 @@
     "dancemonkey.deck.v1": {
       "store": "sessionStorage",
       "scope": "transient",
-      "what": "The screen last open in each mode: { play, make, game } (replaces dancemonkey.editor.tab).",
+      "what": "The screen last open in each mode: { make, game } (replaces dancemonkey.editor.tab).",
       "writtenBy": "editors/editor-shell.js"
     },
     "dancemonkey.capture.settings.v1": {

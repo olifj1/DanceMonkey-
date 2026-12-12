@@ -142,6 +142,7 @@
 
   DM.Editors.register({
     id: 'lighting',
+    order: 50,
     label: 'Lighting',
     icon: 'spotlight',
     accent: '#fbbf24',

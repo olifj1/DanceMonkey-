@@ -101,28 +101,23 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 - Steps for versions before 0.10.0 describe the old light layout: the same things now live in the deck under the
   dancer (and its pop-up sheets), as below.
-- **0.10.0 new look, and the routines timeline (0.9.0):**
-  1. **Everywhere:** dark theme, the dancer always in the same space at the top (portrait) or left (landscape), and the
-     same-sized deck under / beside it with tabs along its bottom. Each tab has its own colour: the tab icon, the line at
-     the top of the deck and the ring on the stage floor all change. Does the dancer get enough room? Is the deck big enough?
-  2. **Home:** three cards (Play, Games, Make) with icons. Home and the Play / Make switch float over the scene.
-  3. **Play → Dance:** ▶ / ❚❚, the name and bar, ½× ¾× 1×, mirror. The list: routines, takes, the test dance; tap to
-     dance one. **Play → Music:** tap a song or *No music*.
-  4. **Make → Avatar:** tap a part (on her or in the list): its sheet slides up over the deck (never over her) with ✕
-     to close. Tap another part: same sheet, new part. *Stand / T-pose / Dance* in the bar; ⋯ has reset and swap.
-  5. **Make → Capture:** the takes list; tap a take for its sheet (dance it, rename, process again, delete). ⚙ opens the
-     camera settings sheet. *Start camera*: the deck shows the camera view; Record / Stop and save in the bar.
-  6. **Make → Songs:** + Add; tap a song for its beat sheet (play, dots, click, tempo, tap along, first beat).
-  7. **Make → Routines:** ▶ plays the music, the playhead moves, the strip scrolls along, the avatar dances each block.
-     Drag along the bar numbers / waveform to scrub; drag the empty track to scroll; pinch or − / + to zoom.
-     *Add move* → tap moves to see them danced → *Add … at bar N*. Tap a block: its sheet (length, mirror, earlier /
-     later, duplicate, delete, swap move). With the sheet closed, drag a block along, or drag its white handle to make it
-     longer. The routine's name (bottom left) → choose, *New*, *New demo*, music, rename, delete.
-  8. **Make → Lighting:** the spotlights list with on / off switches; tap one (or tap a lamp in the scene) for its
-     sheet; *Fill light* and *Backdrop* have their own.
-  9. **Games:** the start card is in the deck, the score and time float over the scene, the camera view shows in the
-     deck during a round; tabs lock while playing.
-  10. Sliders, switches and chips are easy to use with a finger? Anything too small, cramped or hard to read?
+- **0.11.0 one studio, the timeline and the new look (0.9.0, 0.10.0):**
+  1. **Home:** *Dance studio* and *Games*. The studio opens on the Routine.
+  2. **Navigation:** the long **Routine** button along the bottom, and above it a carousel you can slide sideways:
+     Avatar, Capture, Moves, Songs, Lighting, Staging, Scenery, Dancers. *Soon* ones open a card saying what they'll do.
+     Clear enough? Easy to hit?
+  3. **Room for the dancer:** enough now, portrait and landscape? The full-screen button (top right over the scene)
+     hides everything but her; tap it again for the controls.
+  4. **Details slide in from the right** (tap a body part, a lamp, a song, a take, a block): the screen slides left
+     leaving a strip. Tap the strip, ✕, or swipe right to go back. Is it always clear where you are?
+  5. **Routine:** ▶ plays; drag the bar numbers or waveform to move the playhead; drag anywhere on the blocks to slide
+     along; pinch to zoom. Tap a block: it gets an outline, a ⋯ and a white handle, nothing opens. Drag it to move it;
+     drag the handle to make it longer; tap it again (or *Edit*) for its details; *Done* lets go. *Add move* → tap moves
+     to see them danced → *Add … at bar N*. The routine's name → routines, *New*, *New demo*, music, speed, mirror.
+  6. **Capture:** ▶ on a take plays it in its details (play / pause, scrubber, speed, mirror, its music) and you stay in
+     Capture. *Start camera*: the camera view shows in the deck; Record in the bar.
+  7. **Avatar, Songs, Lighting, Games** work as before, with details sliding in.
+  8. Colours: easy to read? Enough difference between things?
 
 ## Next
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview

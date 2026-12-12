@@ -1,14 +1,13 @@
 // Songs: the music to dance to. Add songs from Files; the beat is found for
-// you, and can be checked by ear (a click on every beat, the avatar dancing in
-// time, four dots counting the bar) and corrected: nudge the tempo, tap along,
-// move the first beat, or tap on a "1".
+// you. Each song's sheet lets it be checked by ear and eye (a click on every
+// beat, the avatar dancing in time, four dots counting the bar) and corrected:
+// nudge the tempo, tap along, move the first beat, or tap on a "1".
 (function () {
   const DM = window.DM;
   const App = DM.App;
   if (!App || !DM.Songs) return;
-  const { el, button, toggle } = DM.UI;
+  const { el, button, iconButton, row, section, toggle, time } = DM.UI;
 
-  let selected = null; // song id open on its own page
   let previewing = null; // song id playing
   let clickOn = false;
   let raf = 0;
@@ -17,7 +16,6 @@
   let message = '';
   let renders = 0; // pages are drawn after a database read: only the newest may draw
 
-  const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const fmtBpm = (b) => `${Math.round(b * 100) / 100} BPM`;
 
   // ---- Preview --------------------------------------------------------------
@@ -60,6 +58,7 @@
     }
     tick();
     DM.Editors.render();
+    if (DM.Sheet.isOpen('song')) DM.Sheet.render();
   }
 
   function stopPreview() {
@@ -95,168 +94,203 @@
     App.emit('songs');
     lastBeat = null;
     DM.Editors.render();
+    if (DM.Sheet.isOpen('song')) openSong(song.id);
   }
 
   const tapper = new DM.Beat.TapTempo();
   let tapped = null;
 
-  // ---- Pages ----------------------------------------------------------------------
-  async function listPage(panel, my) {
-    const songs = await DM.Songs.list();
-    if (my !== renders || !DM.Editors.isOpen('songs') || selected) return;
-    panel.append(el('p', 'hint', 'Music to dance and record to. Tap a song to check and fix its beat.'));
-    for (const s of songs) {
-      const row = el('div', 'part-row');
-      const pick = button('', 'part-pick', () => {
-        selected = s.id;
-        DM.Editors.render();
-      });
-      pick.append(el('span', 'part-name', s.name), el('span', 'take-length', `${fmtBpm(s.bpm)} · ${time(s.duration || 0)}`));
-      const play = button(previewing === s.id ? '■' : '▶', 'eye', () => (previewing === s.id ? (stopPreview(), DM.Editors.render()) : startPreview(s.id)));
-      play.setAttribute('aria-label', previewing === s.id ? `Stop ${s.name}` : `Play ${s.name}`);
-      row.append(pick, play);
-      panel.append(row);
-    }
-    const input = el('input');
-    input.type = 'file';
-    input.accept = 'audio/*';
-    input.hidden = true;
-    const info = el('p', 'hint', message);
-    input.addEventListener('change', async () => {
-      const file = input.files && input.files[0];
-      input.value = '';
-      if (!file) return;
-      info.textContent = `Adding “${file.name}” and finding its beat…`;
-      try {
-        const song = await DM.Songs.importFile(file);
-        message = `Added “${song.name}”: ${fmtBpm(song.bpm)}${song.confidence < 0.4 ? ' (not sure — check it by ear)' : ''}.`;
-        App.emit('songs');
-        selected = song.id;
-      } catch (err) {
-        console.warn(err);
-        message = `That file couldn’t be used: ${err.message || err}`;
-      }
+  // ---- The list ------------------------------------------------------------------
+  const fileInput = el('input');
+  fileInput.type = 'file';
+  fileInput.accept = 'audio/*';
+  fileInput.hidden = true;
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files && fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    message = `Adding “${file.name}” and finding its beat…`;
+    DM.Editors.render();
+    try {
+      const song = await DM.Songs.importFile(file);
+      message = `Added “${song.name}”: ${fmtBpm(song.bpm)}${song.confidence < 0.4 ? ' (not sure — check it by ear)' : ''}.`;
+      App.emit('songs');
       DM.Editors.render();
-    });
-    panel.append(button('Add a song from Files…', 'wide', () => input.click()), input, info);
-    panel.append(el('p', 'hint', 'Only add music you’re allowed to use. Music from Pixabay is free to use in apps.'));
+      openSong(song.id);
+    } catch (err) {
+      console.warn(err);
+      message = `That file couldn’t be used: ${err.message || err}`;
+      DM.Editors.render();
+    }
+  });
+  document.body.append(fileInput);
+
+  function bar(barEl) {
+    const add = button('Add', 'btn primary', () => fileInput.click(), 'plus');
+    add.setAttribute('aria-label', 'Add a song from Files');
+    barEl.append(DM.Deck.titleBlock('Songs', 'Music to dance and record to'), add);
   }
 
-  async function songPage(panel, id, my) {
-    const song = await DM.Songs.get(id);
-    if (my !== renders || !DM.Editors.isOpen('songs') || selected !== id) return;
-    if (!song) {
-      selected = null;
-      DM.Editors.render();
-      return;
+  async function render(body) {
+    const my = ++renders;
+    const songs = await DM.Songs.list();
+    if (my !== renders || !DM.Editors.isOpen('songs')) return;
+    const list = el('div', 'list');
+    for (const s of songs) {
+      const playing = previewing === s.id;
+      const play = iconButton(playing ? 'stop' : 'play', playing ? `Stop ${s.name}` : `Play ${s.name}`, (e) => {
+        e.stopPropagation();
+        if (playing) {
+          stopPreview();
+          DM.Editors.render();
+        } else startPreview(s.id);
+      }, 'btn icon-only' + (playing ? ' on' : ''));
+      const r = row({
+        icon: 'note',
+        title: s.name,
+        meta: `${fmtBpm(s.bpm)} · ${time(s.duration || 0)}${s.builtIn ? ' · built in' : ''}`,
+        on: DM.Sheet.isOpen('song') && openId === s.id,
+        onClick: () => openSong(s.id),
+        trail: [play],
+      });
+      r.dataset.song = s.id;
+      list.append(r);
     }
-    panel.append(
-      button('‹ All songs', 'back', () => {
-        selected = null;
+    body.append(list);
+    if (message) body.append(el('p', 'hint info', message));
+    body.append(el('p', 'hint', 'Tap a song to check and fix its beat. Only add music you’re allowed to use: music from Pixabay is free to use in apps.'));
+  }
+
+  // ---- A song's sheet: check the beat by ear and eye, and fix it -------------------
+  let openId = null;
+  async function openSong(id) {
+    const song = await DM.Songs.get(id);
+    if (!song || !DM.Editors.isOpen('songs')) return;
+    openId = id;
+    DM.Sheet.open({
+      id: 'song',
+      title: song.name,
+      sub: song.credit || song.artist || (song.builtIn ? 'Built in' : 'Added from Files'),
+      icon: 'note',
+      onClose: () => {
+        openId = null;
         tapped = null;
         DM.Editors.render();
-      }),
-      el('h3', 'part-title', song.name)
-    );
-    if (song.artist || song.credit) panel.append(el('p', 'hint', song.credit || song.artist));
+      },
+      render: (b) => songSheet(b, song),
+    });
+    DM.Editors.render();
+  }
 
-    // Listen: play / stop, the beat dots, the click.
-    const listen = el('div', 'song-listen');
+  function songSheet(panel, song) {
+    const id = song.id;
     const playing = previewing === id;
-    listen.append(button(playing ? '■ Stop' : '▶ Play', 'primary wide song-play', () => (playing ? (stopPreview(), DM.Editors.render()) : startPreview(id))));
+    // Listen: play / stop, the beat dots, the click.
+    const listen = el('div', 'beat-check');
+    listen.append(
+      button(playing ? 'Stop' : 'Play', 'btn primary song-play', () => (playing ? (stopPreview(), DM.Sheet.render(), DM.Editors.render()) : startPreview(id)), playing ? 'stop' : 'play')
+    );
     const dots = el('div', 'beat-dots');
     for (let i = 0; i < 4; i++) dots.append(el('span', 'beat-dot' + (i === 0 ? ' one' : '')));
-    listen.append(dots, el('div', 'beat-label', playing ? '' : 'Play to see and hear the beat'));
-    listen.append(toggle('Click on every beat', clickOn, (on) => (clickOn = on)));
-    panel.append(listen);
+    listen.append(dots, el('div', 'beat-label', playing ? '' : 'Play to see the beat'));
+    panel.append(listen, toggle('Click on every beat', clickOn, (on) => (clickOn = on)));
 
     // Tempo.
-    panel.append(el('h4', 'group', `Tempo: ${fmtBpm(song.bpm)}`));
+    panel.append(section('Tempo'));
+    const big = el('div', 'big-number');
+    big.append(document.createTextNode(String(Math.round(song.bpm * 100) / 100)), el('small', null, 'BPM'));
+    panel.append(big);
     const nudge = el('div', 'chips');
+    nudge.style.marginTop = '10px';
     for (const d of [-1, -0.1, 0.1, 1]) {
       nudge.append(button(`${d > 0 ? '+' : '−'}${Math.abs(d)}`, 'chip', () => change(song, { bpm: Math.max(40, Math.round((song.bpm + d) * 100) / 100) })));
     }
     nudge.append(button('½×', 'chip', () => change(song, { bpm: song.bpm / 2 })), button('2×', 'chip', () => change(song, { bpm: song.bpm * 2 })));
     panel.append(nudge);
     const tapRow = el('div', 'tap-row');
+    tapRow.style.marginTop = '10px';
     const tapBtn = el('button', 'tap-pad', 'Tap along');
     tapBtn.type = 'button';
-    const tapInfo = el('span', 'hint', tapped ? `You tapped ${fmtBpm(tapped)}` : 'Tap 4+ times on the beat');
-    const useTap = button('Use it', 'chip', () => tapped && change(song, { bpm: tapped }));
+    const useTap = button(tapped ? `Use ${fmtBpm(tapped)}` : 'Use it', 'btn', () => tapped && change(song, { bpm: tapped }));
     useTap.hidden = !tapped;
     tapBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       const bpm = tapper.tap(performance.now() / 1000);
       if (bpm) {
         tapped = bpm;
-        tapInfo.textContent = `You tapped ${fmtBpm(bpm)}`;
+        tapBtn.textContent = `${fmtBpm(bpm)} — keep tapping`;
+        useTap.textContent = `Use ${fmtBpm(bpm)}`;
         useTap.hidden = false;
       }
     });
-    tapRow.append(tapBtn, tapInfo, useTap);
+    tapRow.append(tapBtn, useTap);
     panel.append(tapRow);
 
     // First beat.
-    panel.append(el('h4', 'group', `First beat: ${song.offset.toFixed(2)} s`));
-    const first = el('div', 'chips');
-    for (const d of [-0.05, -0.01, 0.01, 0.05]) {
-      first.append(button(`${d > 0 ? '+' : '−'}${Math.abs(d)} s`, 'chip', () => change(song, { offset: Math.max(0, Math.round((song.offset + d) * 1000) / 1000) })));
-    }
+    panel.append(section('First beat'));
+    const first = el('div', 'big-number');
+    first.append(document.createTextNode(song.offset.toFixed(2)), el('small', null, 'seconds in'));
     panel.append(first);
+    const firstChips = el('div', 'chips');
+    firstChips.style.marginTop = '10px';
+    for (const d of [-0.05, -0.01, 0.01, 0.05]) {
+      firstChips.append(button(`${d > 0 ? '+' : '−'}${Math.abs(d)} s`, 'chip', () => change(song, { offset: Math.max(0, Math.round((song.offset + d) * 1000) / 1000) })));
+    }
+    panel.append(firstChips);
     const barLen = (4 * 60) / song.bpm;
     panel.append(
-      button('Tap here on a “1” (the start of a bar)', 'wide', () => {
+      button('Tap here on a “1” (the start of a bar)', 'btn wide', () => {
         if (previewing !== id) {
           message = 'Play the song first, then tap on a “1”.';
-          DM.Editors.render();
+          DM.Sheet.render();
           return;
         }
         const t = DM.Music.time();
         change(song, { offset: Math.round((((t % barLen) + barLen) % barLen) * 1000) / 1000 });
-      })
+      }, 'hand')
     );
     if (message) panel.append(el('p', 'hint', message));
     message = '';
 
     // Find again, reset, rename, delete.
+    panel.append(section('More'));
     panel.append(
-      button('Find the beat again', 'wide', async (e) => {
-        e.currentTarget.textContent = 'Finding the beat…';
+      button('Find the beat again', 'btn wide', async (e) => {
+        e.currentTarget.lastChild.textContent = 'Finding the beat…';
         try {
           const found = await DM.Songs.analyse(await DM.Songs.blobOf(song));
           message = `Found ${fmtBpm(found.bpm)}${found.confidence < 0.4 ? ' (not sure — check it by ear)' : ''}.`;
           await change(song, { bpm: found.bpm, offset: found.offset });
         } catch (err) {
           message = `Couldn’t find the beat: ${err.message || err}`;
-          DM.Editors.render();
+          DM.Sheet.render();
         }
-      })
+      }, 'waveform')
     );
     if (song.builtIn && song.edited) {
       panel.append(
-        button('Put the beat back to how it came', 'wide', async () => {
+        button('Put the beat back to how it came', 'btn wide', async () => {
           await DM.Songs.resetBuiltIn(song.id);
           if (App.state.songId === song.id) await App.refreshSong();
           App.emit('songs');
-          DM.Editors.render();
-        })
+          openSong(id);
+        }, 'reset')
       );
     }
     if (!song.builtIn) {
       panel.append(
-        button('Rename', 'wide', async () => {
+        button('Rename', 'btn wide', async () => {
           const name = prompt('Name this song', song.name);
           if (name && name.trim()) await change(song, { name: name.trim() });
-        }),
-        button('Delete this song', 'danger wide', async () => {
+        }, 'pencil'),
+        button('Delete this song', 'btn danger wide', async () => {
           if (!confirm(`Delete “${song.name}”? Takes recorded to it keep their dance but lose the music.`)) return;
           stopPreview();
           await DM.Songs.remove(song.id);
           if (App.state.songId === song.id) await App.chooseSong(null);
-          selected = null;
           App.emit('songs');
-          DM.Editors.render();
-        })
+          DM.Sheet.close();
+        }, 'trash')
       );
     }
     if (playing) {
@@ -268,15 +302,10 @@
   DM.Editors.register({
     id: 'songs',
     label: 'Songs',
-    render(panel) {
-      const my = ++renders;
-      if (selected) songPage(panel, selected, my);
-      else listPage(panel, my);
-    },
+    icon: 'notes',
+    accent: '#34d399',
+    bar,
+    render,
     leave: () => stopPreview(),
-  });
-
-  App.on((what) => {
-    if (what === 'mode') stopPreview();
   });
 })();

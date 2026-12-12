@@ -299,6 +299,11 @@
 
   DM.Games.register({
     id: 'catch',
+    label: 'Catch the stars',
+    icon: 'star',
+    accent: '#facc15',
+    about: 'Reach out and touch the stars',
+    section: 'catch-ui',
     activate() {
       if (mirrorBefore === null) mirrorBefore = App.state.liveMirror;
       App.state.liveMirror = false; // seen from behind: your left is the screen's left

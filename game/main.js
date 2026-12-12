@@ -1,8 +1,9 @@
 // The play page: one scene, two modes.
-//   Play (?mode=play)  the avatar dances (the test dance, a routine or a recorded take);
-//                      speed and mirror controls.
-//   Make (?mode=make)  the editor dock opens beside the scene.
-// Editors talk to the scene through DM.App.
+//   Play (?mode=play)  the avatar dances (the test dance, a routine or a recorded take).
+//   Make (?mode=make)  the editors.
+//   Games (?mode=game) the games.
+// The deck (editors/deck.js) holds each mode's screens; they talk to the scene
+// through DM.App.
 (function () {
   const DM = window.DM;
   const $ = (id) => document.getElementById(id);
@@ -91,7 +92,7 @@
     } catch (err) {
       // The phone wants a tap before playing sound: wait for ▶.
       state.playing = false;
-      syncPlayBar();
+      emit('playing');
       setHint('Tap ▶ to start the music');
     }
   }
@@ -292,14 +293,7 @@
   };
   DM.App = App;
 
-  // ---- Play bar -------------------------------------------------------
-  const playBtn = $('play-toggle');
-  playBtn.addEventListener('click', () => {
-    state.playing = !state.playing;
-    setHint('');
-    syncPlayBar();
-    syncMusic();
-  });
+  // ---- Playing (the Play screens in game/play-screens.js show these) ---------
   const hintEl = $('play-hint');
   function setHint(text) {
     if (hintEl && hintEl.textContent !== text) {
@@ -307,88 +301,44 @@
       hintEl.hidden = !text;
     }
   }
-  document.querySelectorAll('[data-speed]').forEach((b) =>
-    b.addEventListener('click', () => {
-      state.speed = Number(b.dataset.speed);
-      if (DM.Music) DM.Music.setRate(state.speed);
-      syncPlayBar();
-    })
-  );
-  $('mirror-toggle').addEventListener('click', () => {
-    state.mirror = !state.mirror;
-    syncPlayBar();
-  });
-  function syncPlayBar() {
-    playBtn.textContent = state.playing ? '❚❚' : '▶';
-    playBtn.setAttribute('aria-label', state.playing ? 'Pause' : 'Play');
-    document.querySelectorAll('[data-speed]').forEach((b) =>
-      b.classList.toggle('on', Number(b.dataset.speed) === state.speed)
-    );
-    $('mirror-toggle').classList.toggle('on', state.mirror);
-  }
-  App.on((what) => what === 'pose' && syncPlayBar());
-
-  // ---- Dance picker -----------------------------------------------------
-  const picker = $('dance-pick');
-  async function refreshPicker() {
-    const takes = DM.Takes ? await DM.Takes.list().catch(() => []) : [];
-    const routines = DM.Routines ? DM.Routines.list() : [];
-    const options = [['test', 'Test dance'], ...routines.map((r) => ['routine:' + r.id, `▦ ${r.name}`]), ...takes.map((t) => [t.id, t.name])];
-    const sig = JSON.stringify(options) + state.dance;
-    if (picker.dataset.sig === sig) return;
-    picker.dataset.sig = sig;
-    picker.replaceChildren(
-      ...options.map(([value, label]) => {
-        const o = document.createElement('option');
-        o.value = value;
-        o.textContent = label;
-        return o;
-      })
-    );
-    picker.value = state.dance;
-  }
-  picker.addEventListener('change', () => App.chooseDance(picker.value));
-
-  // ---- Music picker -------------------------------------------------------
-  const songPicker = $('song-pick');
-  async function refreshSongPicker() {
-    if (!songPicker || !DM.Songs) return;
-    const songs = await DM.Songs.list().catch(() => []);
-    const options = [['', 'No music'], ...songs.map((s) => [s.id, `♪ ${s.name}`])];
-    const sig = JSON.stringify(options) + state.songId;
-    if (songPicker.dataset.sig === sig) return;
-    songPicker.dataset.sig = sig;
-    songPicker.replaceChildren(
-      ...options.map(([value, label]) => {
-        const o = document.createElement('option');
-        o.value = value;
-        o.textContent = label;
-        return o;
-      })
-    );
-    songPicker.value = state.songId || '';
-  }
-  if (songPicker) {
-    songPicker.addEventListener('change', async () => {
+  Object.assign(App, {
+    setHint,
+    togglePlay() {
+      state.playing = !state.playing;
+      setHint('');
+      emit('playing');
+      syncMusic();
+    },
+    setSpeed(speed) {
+      state.speed = speed;
+      if (DM.Music) DM.Music.setRate(speed);
+      emit('playing');
+    },
+    setMirror(on) {
+      state.mirror = on;
+      emit('playing');
+    },
+    // Play's music: choose it, remember it, start it.
+    async playSong(id) {
       if (DM.Music) DM.Music.pause();
-      await App.chooseSong(songPicker.value || null);
+      await App.chooseSong(id || null);
       DM.Storage.write(PLAY_KEY, { songId: state.songId });
       state.playing = true;
       setHint('');
-      syncPlayBar();
+      emit('playing');
       syncMusic();
-    });
-  }
-  App.on((what) => {
-    if (what === 'song' || what === 'songs' || what === 'mode') refreshSongPicker();
+    },
+    // The scene's accent detail (the ring on the floor) takes the screen's colour.
+    setAccent(hex) {
+      stage.setAccent(hex);
+    },
   });
-  App.on((what) => {
-    if (what === 'takes' || what === 'dance' || what === 'mode' || what === 'routines') refreshPicker();
-  });
+  App.on((what) => what === 'pose' && emit('playing'));
 
-  $('mode-toggle').addEventListener('click', () => App.setMode(state.mode === 'make' ? 'play' : 'make'));
+  // ---- Play / Make switch ------------------------------------------------------
+  document.querySelectorAll('.mode-btn').forEach((b) => b.addEventListener('click', () => App.setMode(b.dataset.mode)));
   App.on((what) => {
-    if (what === 'mode') $('mode-toggle').textContent = state.mode === 'make' ? '▶ Play' : '✎ Make';
+    if (what === 'mode') document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
   });
 
   // ---- Tap to select a part (Make mode) --------------------------------
@@ -511,11 +461,9 @@
       let id = saved ? saved.songId : undefined;
       if (id === undefined && DM.Songs) id = ((await DM.Songs.list().catch(() => []))[0] || {}).id || null;
       if (id && !state.songId) await App.chooseSong(id);
-      refreshSongPicker();
       syncMusic();
     })();
     App.setMode(startMode);
-    syncPlayBar();
     requestAnimationFrame(frame);
   });
 })();

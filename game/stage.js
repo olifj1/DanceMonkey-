@@ -31,7 +31,23 @@
     this.offColour = DM.Renderer.hex('#5a5566');
     this.backdrop = DM.Renderer.hex('#e4dff0');
     this.lamps = [];
+    // The accent detail: a thin glowing ring on the floor in the screen's colour.
+    this.ring = renderer.upload(ringMesh(RING.r, RING.w));
+    this.ringColour = DM.Renderer.hex('#ff5c8a');
   }
+
+  const RING = { r: 1.75, w: 0.035 };
+  function ringMesh(r, w) {
+    const prof = [];
+    for (const rr of [r - w, r + w]) prof.push({ r: rr, y: 0.004, nr: 0, ny: 1 });
+    return S.lathe(prof, 96);
+  }
+
+  Stage.prototype.setAccent = function (hex) {
+    // A little softer than the interface colour, so it glows without shouting.
+    const c = DM.Renderer.hex(hex);
+    this.ringColour = [c[0] * 0.85, c[1] * 0.85, c[2] * 0.85];
+  };
 
   // Work out where each lamp sits; call when the lighting changes.
   Stage.prototype.setLighting = function (lighting) {
@@ -56,6 +72,7 @@
   Stage.prototype.draw = function (selectedId, pulse = 0) {
     const r = this.renderer;
     r.draw(this.cyc, m4.ident(), this.backdrop);
+    r.draw(this.ring, m4.ident(), this.ringColour, { unlit: true, receive: false });
     for (const l of this.lamps) {
       const highlight = l.id === selectedId ? 0.25 + 0.3 * pulse : 0;
       r.draw(this.body, l.bodyModel, this.bodyColour, { highlight, receive: false });

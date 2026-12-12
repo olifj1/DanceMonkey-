@@ -1,10 +1,12 @@
 // Capture: the camera watches a dancer, the avatar copies them live, and
-// Record saves takes that can be danced in Play.
-// The camera only runs while this tab is open in Make mode.
+// Record saves takes that can be danced in Play. The deck lists the takes
+// (each opens its sheet); while the camera runs it shows the camera view, and
+// the bar holds Record, Settings and Camera off.
+// The camera only runs while this screen is open in Make mode.
 (function () {
   const DM = window.DM;
   const App = DM.App;
-  if (!App) return; // the scene failed to start
+  if (!App || !DM.Editors) return; // the scene failed to start
 
   const SETTINGS_KEY = 'dancemonkey.capture.settings.v1';
   const settings = Object.assign(
@@ -19,7 +21,6 @@
     [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32],
   ];
 
-
   let running = false;
   let starting = false;
   let recorder = null; // a live recording
@@ -32,16 +33,11 @@
   let shownSeconds = -1;
   let lastStatus = '';
 
-  const { el, button, chips } = DM.UI;
-  const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const { el, button, iconButton, row, section, chips, toggle, empty, time } = DM.UI;
 
-  // ---- Panel (built once and kept, so the live video isn't torn down) ----
-  const root = el('div', 'capture');
-  const status = el('p', 'capture-status', 'The avatar copies whoever is in front of the camera.');
-
-  // While the camera runs, the scene goes full screen: the camera view floats
-  // in a corner, the panel tucks away, and a bar holds Record, Camera off and
-  // Settings (which brings the panel back over the scene).
+  // ---- Pieces kept between renders (so the live video isn't torn down) ----
+  // While the camera runs, the deck shows the camera view with the tracked
+  // body drawn over it, and the bar holds Record, Settings and Camera off.
   const preview = el('div', 'capture-preview');
   const video = el('video');
   video.muted = true;
@@ -49,47 +45,24 @@
   video.setAttribute('muted', '');
   const overlay = el('canvas');
   preview.append(video, overlay);
-  const pipCaption = el('div', 'capture-pip-caption', '');
-  const pip = el('div', 'capture-pip');
-  pip.append(preview, pipCaption);
-  pip.hidden = true;
-  document.body.append(pip);
-
-  const bar = el('nav', 'capture-bar');
-  bar.setAttribute('aria-label', 'Camera controls');
-  const barRecord = button('● Record', 'record-round', () => (isRecording() || countdownTimer ? stopRecording() : beginCountdown()));
-  const barStop = button('Camera off', 'pill', () => stopCamera());
-  const barPanel = button('Settings', 'pill', () => {
-    const peek = !document.body.classList.contains('peek');
-    document.body.classList.toggle('peek', peek);
-    barPanel.classList.toggle('on', peek);
-  });
-  bar.append(barStop, barRecord, barPanel);
-  document.body.append(bar);
+  const status = el('div', 'status-line', 'The avatar copies whoever is in front of the camera.');
+  const recInfo = el('p', 'hint info', '');
+  let recordBtn = null;
+  let startBtn = null;
 
   function setCapturing(on) {
-    pip.hidden = !on;
     document.body.classList.toggle('capturing', on);
-    if (!on) {
-      document.body.classList.remove('peek');
-      barPanel.classList.remove('on');
-    }
+    if (DM.Editors.isOpen('capture')) DM.Editors.render();
   }
 
-  const startBtn = button('Start camera', 'primary wide', () => (running || starting ? stopCamera() : startCamera()));
-  const recordBtn = button('● Record', 'record wide', () => (isRecording() || countdownTimer ? stopRecording() : beginCountdown()));
-  const recInfo = el('p', 'hint', '');
-
   // Music to dance to while recording.
-  const musicRow = el('div', 'field');
-  async function buildMusicRow() {
+  async function musicChips() {
     const songs = await DM.Songs.list().catch(() => []);
     if (settings.musicId && !songs.some((s) => s.id === settings.musicId)) settings.musicId = null;
-    const row = chips('Music while recording', [['', 'None'], ...songs.map((s) => [s.id, s.name])], settings.musicId || '', (v) => {
+    return chips('Music while recording', [['', 'None'], ...songs.map((s) => [s.id, s.name])], settings.musicId || '', (v) => {
       settings.musicId = v || null;
       saveSettings();
     });
-    musicRow.replaceChildren(...row.childNodes);
   }
   // Start the chosen music from the top; resolves when it is playing (or there is none).
   async function startMusic() {
@@ -111,138 +84,167 @@
     if (recSong || settings.musicId) DM.Music.pause();
   }
 
-  const mirrorToggle = el('label', 'toggle');
-  const mirrorBox = el('input');
-  mirrorBox.type = 'checkbox';
-  mirrorBox.checked = settings.mirror;
-  mirrorBox.addEventListener('change', () => {
-    settings.mirror = App.state.liveMirror = mirrorBox.checked;
-    saveSettings();
-  });
-  mirrorToggle.append(mirrorBox, el('span', null, 'Copy like a mirror'));
-
-  const takesList = el('div', 'takes');
-
   // Import a mocap file (BVH) as a take, made the same way as a camera take.
-  const importInfo = el('p', 'hint', '');
   const fileInput = el('input');
   fileInput.type = 'file';
   fileInput.hidden = true; // no "accept" filter: iPhone greys out .bvh files it doesn't recognise
+  fileInput.className = 'bvh-input';
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files && fileInput.files[0];
     fileInput.value = '';
     if (!file) return;
+    DM.Sheet.close();
     const name = file.name.replace(/\.[^.]+$/, '');
     if (!/\.bvh$/i.test(file.name)) {
-      importInfo.textContent = 'That isn’t a .bvh file. Choose a BVH motion file.';
+      recInfo.textContent = 'That isn’t a .bvh file. Choose a BVH motion file.';
       return;
     }
-    importInfo.textContent = `Importing “${name}”…`;
+    recInfo.textContent = `Importing “${name}”…`;
     try {
       const take = DM.BVH.toTake(DM.BVH.parse(await file.text()), App.skel, name);
       await DM.Takes.save(take);
-      importInfo.textContent = `Imported “${name}” (${time(take.duration)}). Press ▶ to watch it.`;
+      recInfo.textContent = `Imported “${name}” (${time(take.duration)}). Play it from Play → Dance.`;
       App.emit('takes');
     } catch (err) {
       console.warn(err);
-      importInfo.textContent = `Couldn’t import “${name}”: ${err.message || err}`;
+      recInfo.textContent = `Couldn’t import “${name}”: ${err.message || err}`;
     }
   });
-  const importBtn = button('Import a mocap file (BVH)…', 'wide', () => fileInput.click());
 
   // Import a video (from Photos or Files) and process it like a filmed take.
   const videoInput = el('input');
   videoInput.type = 'file';
   videoInput.accept = 'video/*';
   videoInput.hidden = true;
+  videoInput.className = 'video-input';
   videoInput.addEventListener('change', () => {
     const file = videoInput.files && videoInput.files[0];
     videoInput.value = '';
+    DM.Sheet.close();
     if (file) processVideo(file, file.name.replace(/\.[^.]+$/, '') || 'Video');
   });
-  const importVideoBtn = button('Import a video (Photos or Files)…', 'wide', () => {
-    if (!busy) videoInput.click();
-  });
+  document.body.append(fileInput, videoInput);
 
   // Progress while a video is processed.
-  const proc = el('div', 'processing');
+  const proc = el('div', 'processing card');
   proc.hidden = true;
   const procLabel = el('div', 'processing-label', '');
   const procBar = el('div', 'processing-bar');
   const procFill = el('div', 'processing-fill');
   procBar.append(procFill);
   let cancelProcessing = false;
-  const procCancel = button('Stop processing', 'eye', () => (cancelProcessing = true));
+  const procCancel = button('Stop processing', 'btn', () => (cancelProcessing = true), 'stop');
   proc.append(procLabel, procBar, procCancel);
 
-  root.append(
-    status,
-    startBtn,
-    el('p', 'hint', 'Prop the phone up, step back until your whole body is in view, and use good light.'),
-    chips('Camera', [['user', 'Front'], ['environment', 'Back']], settings.facing, (v) => {
-      settings.facing = v;
-      saveSettings();
-      restartIfRunning();
-    }),
-    chips('Tracker', [['lite', 'Fast'], ['full', 'Accurate']], settings.model, (v) => {
-      settings.model = v;
-      saveSettings();
-      restartIfRunning();
-    }),
-    chips('Smoothing', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], settings.smoothing, (v) => {
-      settings.smoothing = v;
-      DM.Live.setSmoothing(v);
-      saveSettings();
-    }),
-    chips('Moving around', [[0, 'Stay on the spot'], [1, 'Real size'], [2, '2×'], [3, '3×']], settings.travel, (v) => {
-      settings.travel = Number(v);
-      DM.Live.setTravel(settings.travel);
-      saveSettings();
-    }),
-    button('Centre me here', 'wide', () => DM.Live.recentre()),
-    mirrorToggle,
-    el('h4', 'group', 'Record'),
-    chips('Record as', [['live', 'Live'], ['video', 'Video, then process']], settings.recordAs, (v) => {
-      settings.recordAs = v;
-      saveSettings();
-    }),
-    el('p', 'hint', 'Video is more accurate: every frame is tracked carefully after you stop, which takes a minute or two.'),
-    musicRow,
-    chips('Count in', [[0, 'Off'], [3, '3 s'], [5, '5 s']], settings.countdown, (v) => {
-      settings.countdown = Number(v);
-      saveSettings();
-    }),
-    recordBtn,
-    recInfo,
-    proc,
-    el('h4', 'group', 'Takes'),
-    takesList,
-    importVideoBtn,
-    videoInput,
-    importBtn,
-    fileInput,
-    importInfo
-  );
+  const takesList = el('div', 'list takes');
+
+  // ---- The bar ------------------------------------------------------------------
+  function bar(barEl) {
+    const live = running || starting;
+    if (!live) {
+      startBtn = button('Start camera', 'btn primary', () => startCamera(), 'camera');
+      startBtn.id = 'start-camera';
+      barEl.append(DM.Deck.titleBlock('Capture', 'Dance and the avatar copies you'), iconButton('settings', 'Camera settings', openSettings), startBtn);
+      recordBtn = null;
+      return;
+    }
+    recordBtn = button('Record', 'btn rec', () => (isRecording() || countdownTimer ? stopRecording() : beginCountdown()), 'record');
+    recordBtn.id = 'record';
+    const off = iconButton('power', 'Camera off', () => stopCamera());
+    off.id = 'camera-off';
+    barEl.append(recordBtn, el('span', 'bar-spacer'), iconButton('settings', 'Camera settings', openSettings), off);
+    syncButtons();
+  }
+
+  // ---- The body ------------------------------------------------------------------
+  function render(body) {
+    if (running || starting) {
+      const view = el('div', 'camera-view');
+      view.append(status, preview, recInfo);
+      body.append(view);
+      return;
+    }
+    body.append(status, proc, recInfo);
+    body.append(section('Takes'), takesList);
+    const imports = el('div', 'btn-row');
+    imports.append(
+      button('Import a video', 'btn', () => !busy && videoInput.click(), 'film'),
+      button('Import mocap', 'btn', () => fileInput.click(), 'file')
+    );
+    body.append(imports, el('p', 'hint', 'Videos come from Photos or Files and are tracked carefully, frame by frame. Mocap files are BVH.'));
+    refreshTakes();
+  }
+
+  // ---- Settings sheet -----------------------------------------------------------
+  async function openSettings() {
+    const music = await musicChips();
+    DM.Sheet.open({
+      id: 'capture-settings',
+      title: 'Camera settings',
+      sub: 'How the camera watches and records',
+      icon: 'settings',
+      render(b) {
+        b.append(
+          chips('Camera', [['user', 'Front'], ['environment', 'Back']], settings.facing, (v) => {
+            settings.facing = v;
+            saveSettings();
+            restartIfRunning();
+          }),
+          chips('Tracker', [['lite', 'Fast'], ['full', 'Accurate']], settings.model, (v) => {
+            settings.model = v;
+            saveSettings();
+            restartIfRunning();
+          }),
+          chips('Smoothing', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], settings.smoothing, (v) => {
+            settings.smoothing = v;
+            DM.Live.setSmoothing(v);
+            saveSettings();
+          }),
+          chips('Moving around', [[0, 'On the spot'], [1, 'Real size'], [2, '2×'], [3, '3×']], settings.travel, (v) => {
+            settings.travel = Number(v);
+            DM.Live.setTravel(settings.travel);
+            saveSettings();
+          }),
+          toggle('Copy like a mirror', settings.mirror, (on) => {
+            settings.mirror = App.state.liveMirror = on;
+            saveSettings();
+          }),
+          button('Centre me here', 'btn wide', () => DM.Live.recentre(), 'target'),
+          section('Recording'),
+          chips('Record as', [['live', 'Live'], ['video', 'Video, then process']], settings.recordAs, (v) => {
+            settings.recordAs = v;
+            saveSettings();
+          }),
+          el('p', 'hint', 'Video is more accurate: every frame is tracked carefully after you stop, which takes a minute or two.'),
+          music,
+          chips('Count in', [[0, 'Off'], [3, '3 s'], [5, '5 s']], settings.countdown, (v) => {
+            settings.countdown = Number(v);
+            saveSettings();
+          }),
+          el('p', 'hint', 'Prop the phone up, step back until your whole body is in view, and use good light.')
+        );
+      },
+    });
+  }
 
   function setStatus(text) {
     if (text === lastStatus) return;
     lastStatus = text;
     status.textContent = text;
-    pipCaption.textContent = text;
+    status.classList.toggle('live', running && !isRecording());
+    status.classList.toggle('rec', isRecording());
   }
 
   function syncButtons() {
-    const live = running || starting;
-    const startText = live ? 'Stop camera' : 'Start camera';
-    if (startBtn.textContent !== startText) startBtn.textContent = startText;
-    startBtn.classList.toggle('primary', !live);
-    const recText = isRecording() ? '■ Stop and save' : countdownTimer ? 'Cancel' : '● Record';
-    importVideoBtn.disabled = busy;
-    for (const b of [recordBtn, barRecord]) {
-      if (b.textContent !== recText) b.textContent = recText;
-      b.disabled = !running || busy;
-      b.classList.toggle('on', isRecording());
+    if (!recordBtn) return;
+    const text = isRecording() ? 'Stop and save' : countdownTimer ? 'Cancel' : 'Record';
+    const icon = isRecording() ? 'stop' : 'record';
+    if (recordBtn.dataset.text !== text) {
+      recordBtn.dataset.text = text;
+      recordBtn.replaceChildren(DM.Icons.el(icon, 18), el('span', null, text));
     }
+    recordBtn.disabled = !running || busy;
+    recordBtn.classList.toggle('on', isRecording());
   }
 
   // ---- Camera ----------------------------------------------------------
@@ -267,8 +269,10 @@
       running = true;
       App.setPose('live');
       setStatus('Step into view…');
+      syncButtons();
     } catch (err) {
       console.warn(err);
+      starting = false;
       DM.Live.stop();
       setCapturing(false);
       setStatus(DM.Tracker.explain(err));
@@ -548,6 +552,7 @@
 
   // ---- Takes list ------------------------------------------------------
   let refreshes = 0; // two refreshes can overlap: only the newest may draw
+  let videoById = new Map();
   async function refreshTakes() {
     const my = ++refreshes;
     let rows;
@@ -561,92 +566,136 @@
       return;
     }
     const waiting = videos.filter((v) => !v.takeId);
-    const videoById = new Map(videos.map((v) => [v.id, v]));
+    videoById = new Map(videos.map((v) => [v.id, v]));
     if (!rows.length && !waiting.length) {
-      takesList.replaceChildren(el('p', 'hint', 'No takes yet. Start the camera and press Record.'));
+      takesList.replaceChildren(empty('camera', 'No takes yet. Start the camera and press Record.'));
       return;
     }
-    const waitingRows = waiting.map((v) => {
-      const row = el('div', 'part-row take-row');
-      const label = el('div', 'part-pick');
-      label.append(el('span', 'part-name', v.name), el('span', 'take-length', `video · not processed · ${mb(v.size)}`));
-      const go = button('Process', 'eye', async () => {
-        const full = await DM.Takes.getVideo(v.id);
-        if (full) processVideo(full.blob, v.name, { videoId: v.id });
-      });
-      const del = button('Delete', 'eye danger', async () => {
-        if (!confirm(`Delete the video “${v.name}”? This can’t be undone.`)) return;
-        await DM.Takes.removeVideo(v.id);
-        App.emit('takes');
-      });
-      row.append(label, go, del);
-      return row;
-    });
     takesList.replaceChildren(
-      ...waitingRows,
+      ...waiting.map((v) => {
+        const r = row({ icon: 'film', title: v.name, meta: `Video · not processed · ${mb(v.size)}`, onClick: () => videoSheet(v), chevron: true });
+        r.classList.add('take-row', 'waiting');
+        return r;
+      }),
       ...rows.map((t) => {
-        const row = el('div', 'part-row take-row');
-        const name = button('', 'part-pick', async () => {
-          const next = prompt('Name this take', t.name);
-          if (next && next.trim()) {
-            await DM.Takes.rename(t.id, next.trim());
-            App.emit('takes');
-          }
-        });
-        const badge = (t.songId ? '♪ ' : '') + (t.source === 'bvh' ? 'mocap · ' : t.source === 'video' ? 'video · ' : '');
-        name.append(el('span', 'part-name', t.name), el('span', 'take-length', badge + time(t.duration)));
-        const play = button('▶', 'eye', () => {
+        const kind = t.source === 'bvh' ? 'Mocap' : t.source === 'video' ? 'Video' : 'Live';
+        const play = iconButton('play', `Dance ${t.name}`, (e) => {
+          e.stopPropagation();
           stopCamera();
           App.setMode('play');
           App.chooseDance(t.id);
         });
-        play.setAttribute('aria-label', `Dance ${t.name}`);
-        const del = button('Delete', 'eye danger', async () => {
-          if (!confirm(`Delete “${t.name}”? This can’t be undone.`)) return;
-          await DM.Takes.remove(t.id);
-          if (App.state.dance === t.id) App.chooseDance('test');
-          App.emit('takes');
+        const r = row({
+          icon: t.source === 'bvh' ? 'file' : t.source === 'video' ? 'film' : 'camera',
+          title: t.name,
+          meta: `${kind} · ${time(t.duration)}${t.songId ? ' · with music' : ''}${t.videoId && videoById.has(t.videoId) ? ' · video kept' : ''}`,
+          onClick: () => takeSheet(t),
+          trail: [play],
         });
-        row.append(name, play, del);
-        const v = t.videoId && videoById.get(t.videoId);
-        if (!v) return row;
-        // Takes made from a video: process it again (with today's settings), or free the space.
-        const extra = el('div', 'take-extra');
-        extra.append(
-          button('Process again', 'eye', async () => {
-            const full = await DM.Takes.getVideo(v.id);
-            if (full) processVideo(full.blob, t.name, { videoId: v.id });
-          }),
-          button(`Delete video (${mb(v.size)}), keep the dance`, 'eye', async () => {
-            if (!confirm('Delete the video? The dance made from it is kept, but it can’t be processed again.')) return;
-            await DM.Takes.removeVideo(v.id);
-            App.emit('takes');
-          })
-        );
-        const wrap = el('div', 'take-wrap');
-        wrap.append(row, extra);
-        return wrap;
+        r.classList.add('take-row');
+        r.dataset.take = t.id;
+        return r;
       })
     );
+  }
+
+  // A take's sheet: rename, dance it, process its video again, delete.
+  function takeSheet(t) {
+    const v = t.videoId && videoById.get(t.videoId);
+    DM.Sheet.open({
+      id: 'take',
+      title: t.name,
+      sub: `${t.source === 'bvh' ? 'Mocap' : t.source === 'video' ? 'Video' : 'Live'} take · ${time(t.duration)}`,
+      icon: t.source === 'bvh' ? 'file' : t.source === 'video' ? 'film' : 'camera',
+      render(b) {
+        const r = el('div', 'btn-row');
+        r.style.marginTop = '0';
+        r.append(
+          button('Dance it', 'btn primary', () => {
+            stopCamera();
+            App.setMode('play');
+            App.chooseDance(t.id);
+          }, 'play'),
+          button('Rename', 'btn', async () => {
+            const next = prompt('Name this take', t.name);
+            if (next && next.trim()) {
+              await DM.Takes.rename(t.id, next.trim());
+              t.name = next.trim();
+              DM.Sheet.setTitle(t.name);
+              App.emit('takes');
+            }
+          }, 'pencil')
+        );
+        b.append(r);
+        if (v) {
+          b.append(section('Its video'), el('p', 'hint', `The video it was made from is kept (${mb(v.size)}), so it can be processed again with today’s settings.`));
+          const extra = el('div', 'take-extra btn-row');
+          extra.append(
+            button('Process again', 'btn', async () => {
+              DM.Sheet.close();
+              const full = await DM.Takes.getVideo(v.id);
+              if (full) processVideo(full.blob, t.name, { videoId: v.id });
+            }, 'refresh'),
+            button('Delete the video', 'btn', async () => {
+              if (!confirm('Delete the video? The dance made from it is kept, but it can’t be processed again.')) return;
+              await DM.Takes.removeVideo(v.id);
+              DM.Sheet.close();
+              App.emit('takes');
+            }, 'trash')
+          );
+          b.append(extra);
+        }
+        b.append(
+          button('Delete this take', 'btn danger wide', async () => {
+            if (!confirm(`Delete “${t.name}”? This can’t be undone.`)) return;
+            await DM.Takes.remove(t.id);
+            if (App.state.dance === t.id) App.chooseDance('test');
+            DM.Sheet.close();
+            App.emit('takes');
+          }, 'trash')
+        );
+      },
+    });
+  }
+
+  function videoSheet(v) {
+    DM.Sheet.open({
+      id: 'video',
+      title: v.name,
+      sub: `Video · not processed yet · ${mb(v.size)}`,
+      icon: 'film',
+      render(b) {
+        b.append(
+          el('p', 'hint', 'Processing tracks every frame carefully and turns the video into a dance. It takes a minute or two.'),
+          button('Process it now', 'btn primary wide', async () => {
+            DM.Sheet.close();
+            const full = await DM.Takes.getVideo(v.id);
+            if (full) processVideo(full.blob, v.name, { videoId: v.id });
+          }, 'wand'),
+          button('Delete the video', 'btn danger wide', async () => {
+            if (!confirm(`Delete the video “${v.name}”? This can’t be undone.`)) return;
+            await DM.Takes.removeVideo(v.id);
+            DM.Sheet.close();
+            App.emit('takes');
+          }, 'trash')
+        );
+      },
+    });
   }
 
   // ---- Wiring -----------------------------------------------------------
   DM.Editors.register({
     id: 'capture',
     label: 'Capture',
-    render(panel) {
-      panel.append(root);
-      buildMusicRow();
-      syncButtons();
-      refreshTakes();
-    },
+    icon: 'camera',
+    accent: '#f97362',
+    bar,
+    render,
     leave: stopCamera,
   });
 
   App.on((what) => {
-    if (what === 'mode' && App.state.mode !== 'make') stopCamera();
-    if (what === 'takes' && root.isConnected) refreshTakes();
-    if (what === 'songs' && root.isConnected) buildMusicRow();
+    if (what === 'takes' && takesList.isConnected) refreshTakes();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopCamera();

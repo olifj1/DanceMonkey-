@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 0.10.0 — 12 December 2026
+A new look for the whole app: dark, simpler and the same on every screen.
+- **One layout everywhere.** The dancer always has the same space (the top in portrait, the left in landscape). The
+  **deck** has the same size on every screen (along the bottom in portrait, down the right in landscape): a bar of
+  the screen's main controls, its content, and tabs along the bottom. Play, Make and Games all work this way.
+- **Sheets instead of long panels.** Details open in a sheet that slides over the deck (never over the dancer), always
+  the same size, closed with ✕: a body part, a lamp, a song's beat, a take, a timeline block, camera settings, the
+  moves to add, the routine's options.
+- **Dark theme**, the phone's own fonts (SF Pro and SF Pro Rounded on iPhone), and **line icons** from Lucide
+  (`editors/icons.js`, offline; ISC licence in `docs/LICENCES.md`). Shared pieces in `editors/ui-kit.js`: buttons, list
+  rows, segmented controls, switches, sliders that fill with colour, chips, tiles.
+- **One accent colour per screen**: the tab, the line at the top of the deck, the sliders and switches, and a thin
+  glowing **ring on the stage floor** take that screen's colour (Dance pink, Music orange, Avatar violet, Capture
+  coral, Songs mint, Routines blue, Lighting amber, the games yellow and cyan).
+- **Home** has three cards with icons. Home and a *Play / Make* switch float over the scene.
+- **Play:** Dance (▶ / ❚❚, the bar or time, speed, mirror, and a list of routines, takes and the test dance) and Music
+  (a list of songs). Replaces the drop-down pickers.
+- **Make:** tabs Avatar, Capture, Songs, Routines, Lighting (the *Moves* and *Stage* "coming soon" tabs are gone; they
+  stay in the plan). Avatar parts are a grid of chips. Capture shows the camera view in the deck while it runs
+  (no more full-screen capture layout). Routines: the timeline fills the deck, with *Add move* (tap moves to see them
+  danced, then add at the playhead) and the routine's name under it; blocks open their own sheet.
+- **Games:** start and end cards in the deck, score and time over the scene, the camera view in the deck.
+- New default stage for fresh installs or *Reset all lighting*: a dark grey backdrop (your saved lighting is untouched).
+
 ## 0.9.0 — 11 December 2026
 The Routines tab: a timeline for laying moves along a song, and 14 test moves to try it with.
 - **Make → Routines:** a timeline strip opens under the scene with ▶ / ❚❚, back to the start, the time and the bar,

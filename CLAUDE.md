@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.9.0** (see `CHANGELOG.md`).
+Current version: **0.10.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -25,7 +25,8 @@ Current version: **0.9.0** (see `CHANGELOG.md`).
 1. **Phone-first.** Touch, small screens, portrait and landscape. No package manager, bundler or
    desktop-only tool unless the owner agrees. iPhone's number pad has no minus key: number fields need a ± button.
 2. **Generic and data-driven.** Nothing hard-coded to one song, move or avatar. Content is data that editors make.
-3. **Edit in the scene.** Editors open in the Make dock beside the live scene, not in separate pages.
+3. **Edit in the scene.** Every screen is the scene plus the deck (see *Interface*); details open in the sheet, never
+   in separate pages or over the dancer.
 4. **Protect saved data.** Work lives in localStorage (later IndexedDB too) on the phone. Never require
    clearing data. Change a stored format with a step in `saved-data-migrations.js`. Every new storage key needs
    a line in `storage-catalogue.json` and an entry in `docs/EXPORT_COVERAGE.md`.
@@ -71,9 +72,12 @@ Current version: **0.9.0** (see `CHANGELOG.md`).
 | `game/moves.js` | `DM.Moves`: the test moves (made in code), `pose(move, b)` (feet on the floor + `air`), `raw`, `grounded`, posing `helpers` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
-| `game/main.js` | `DM.App`: scene state, modes, play bar, frame loop; events via `App.on(fn)` |
-| `editors/ui-kit.js` | `DM.UI`: shared panel pieces (`el`, `button`, `slider`, `toggle`, `colourField`, `chips`, `show` formats) |
-| `editors/editor-shell.js` | `DM.Editors`: the Make dock and its tabs; `register({id, label, render, enter?, leave?})` |
+| `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
+| `game/play-screens.js` | Play's deck screens: Dance (bar + list of dances) and Music |
+| `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
+| `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
+| `editors/deck.js` | `DM.Deck` (screens per mode, tabs, accent) and `DM.Sheet` (the detail sheet) |
+| `editors/editor-shell.js` | `DM.Editors`: Make's screens on the deck; `register({id, label, icon, accent, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | Avatar editor |
 | `editors/capture-editor.js` | Capture tab: camera, live copying, recording and the takes list; floating camera view and bar |
 | `editors/lighting-editor.js` | Lighting tab |
@@ -147,8 +151,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   Recordings keep the **raw** landmarks too, so takes can be retargeted again with better methods later.
 - **Mirror:** recorded poses are the dancer's true left and right. "Copy like a mirror" (`state.liveMirror`) only
   changes what's shown live; Play's Mirror button mirrors any dance.
-- While the camera runs, `body.capturing` makes the scene full screen, tucks the dock away (`.peek` brings it back
-  over the scene via the bar's *Settings*), and shows the floating `.capture-pip` and `.capture-bar`.
+- While the camera runs, the Capture screen's deck shows the camera view (`.camera-view`) and its bar holds Record,
+  settings and Camera off (`body.capturing` is set too).
 - The camera runs only while the Capture tab is open in Make; leaving the tab, switching to Play or hiding the
   app stops it (`leave`, the `mode` event, `visibilitychange`).
 - **Video takes** (`game/video-process.js`): `track` seeks a hidden in-page `<video>` (iPhone only decodes videos in the
@@ -215,18 +219,35 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   Move ids starting `take:` are kept for moves cut from takes (not built yet).
 - **Play:** `App.chooseDance('routine:<id>')` sets `state.routine` (the stored object, so edits show at once) and its
   song; `poseNow` samples it at `state.beat`, which the music drives.
-- **Routines tab:** `body.timeline-open` shows `#timeline` under the scene (landscape: right of the dock; portrait: above
-  it) and shrinks `#stage` by `--tl-h`. The tab runs the music itself (no loop) and its own animation frame loop, which
+- **Routines screen:** the deck's body (`flush`) is the timeline canvas (made once in JS, `#tl-canvas`) with the routine's
+  name and *Add move* under it; the bar is the transport. Blocks open the `block` sheet, *Add move* the `moves` sheet
+  (tap tiles to preview, then add at the playhead), the name the `routine` sheet. The screen runs the music itself (no loop) and its own animation frame loop, which
   writes labels only when they change and redraws the canvas only when its signature changes. Tray moves preview by
   swapping `state.routine` for a one-block routine. `DM.RoutineEditor` exposes the timeline for the smoke test.
 - **Waveform:** `DM.Songs.peaks(song)` decodes once per song (kept while the page is open), 40 peaks a second.
+
+## Interface
+- **Layout** (`style.css`): `#stage` and `.scene-ui` (things over the scene: Home, the Play / Make switch, the hint toast,
+  the countdown, game HUDs) take the scene's space; `.deck` the rest — `--deck-h` along the bottom in portrait,
+  `--deck-w` down the right in landscape. Never change the split per screen: the dancer's space is the same everywhere.
+- **Deck** (`editors/deck.js`): screens per mode (`play`, `make`, `game`); its tabs are that mode's screens. A screen has
+  `bar` (its main controls: keep to one row), `render` (its content), optional `flush`, `enter` / `leave` (also called
+  when the mode changes). The last screen per mode is kept in sessionStorage (`dancemonkey.deck.v1`). Games choose their
+  screen with `DM.Deck.pick('game', …)`.
+- **Sheet:** `DM.Sheet.open({ id, title, sub, icon | swatch, render, onClose })` for details. It covers the deck above the
+  tabs, the same size every time; opening another replaces it; ✕ or changing screen closes it (runs `onClose`).
+  Lists open sheets rather than new pages; keep long settings out of the deck body.
+- **Look:** dark tokens at the top of `style.css`; `--accent` is set per screen (`accent` in `register`), which also
+  colours the stage's floor ring (`App.setAccent` → `Stage.setAccent`). Fonts: the system font (`--font`,
+  `--font-round` for headings). Icons: only from `editors/icons.js` (add more from Lucide, ISC). Build panels with
+  `DM.UI` pieces so everything matches; no emoji or text symbols as icons.
 
 ## Testing
 - `python3 tools/smoke_test.py [folder]` serves the repo, blocks service workers, opens every page (landscape
   and portrait), fails on page errors, console errors or 404s, checks tap-to-select, that a paired edit is
   saved, that starting the camera offline gives a friendly message (tracker hosts are blocked in the test),
   that a saved take is listed and dances in Play, that the Lighting tab opens a lamp and saves a mirrored move,
-  that an avatar saved before a redesign is kept and can be swapped back, the capturing layout, and that the
+  that an avatar saved before a redesign is kept and can be swapped back, the capture screen, and that the
   CMU sample imports and dances, a game round (a star at the hand scores, no mirroring), switching to Copy the face and scoring three faces, and video processing (walks `tools/fixtures/test-clip.webm`
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
@@ -242,6 +263,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 ## Gotchas
 - An absolutely positioned `<canvas>` with `height: auto` uses its own pixel size, not the space between
   `top` and `bottom`: always give `#stage` an explicit width and height.
-- `DM.Editors` reads the remembered tab before any tab opens (opening the first tab overwrites it).
+- An element moved into the deck is detached when the deck re-renders: keep references (or park it, as `game/games.js`
+  does) rather than looking it up with `getElementById` later.
 - `input type=color` opens iPhone's full-screen picker. SideScroll's inline colour picker should be ported (TASKS).
 - The app name matches a well-known song; fine for development, worth rechecking before the app stores.

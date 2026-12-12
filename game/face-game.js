@@ -309,6 +309,11 @@
 
   DM.Games.register({
     id: 'face',
+    label: 'Copy the face',
+    icon: 'smile',
+    accent: '#22d3ee',
+    about: 'Pull the face you’re shown',
+    section: 'face-ui',
     activate() {
       active = true;
       if (mirrorBefore === null) mirrorBefore = App.state.liveMirror;

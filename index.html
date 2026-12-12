@@ -6,22 +6,41 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#2a1f4a">
+  <meta name="theme-color" content="#0a0b0f">
   <title>Dance Monkey</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon2-192.png">
-  <link rel="stylesheet" href="style.css?v=0.9.0">
+  <link rel="stylesheet" href="style.css?v=0.10.0">
 </head>
 <body class="home">
   <main class="home-card">
-    <img class="home-icon" src="icon2-192.png" alt="" width="96" height="96">
-    <h1>Dance Monkey</h1>
-    <p class="tagline">Learn a dance, then make your own.</p>
-    <a class="big-button" href="play.html?mode=play">Play</a>
-    <a class="big-button games" href="play.html?mode=game">Games</a>
-    <a class="big-button secondary" href="play.html?mode=make">Make</a>
-    <p class="version">Version <span id="version">0.9.0</span> · in development</p>
+    <div class="home-head">
+      <img class="home-icon" src="icon2-192.png" alt="" width="64" height="64">
+      <div>
+        <h1>Dance Monkey</h1>
+        <p class="tagline">Learn a dance, then make your own.</p>
+      </div>
+    </div>
+    <nav class="home-links">
+      <a class="home-link" href="play.html?mode=play" style="--c: #ff5c8a">
+        <span class="lead"><i data-icon="play" data-size="24"></i></span>
+        <span><strong>Play</strong><span>Dance along to routines and takes</span></span>
+        <span class="go"><i data-icon="next"></i></span>
+      </a>
+      <a class="home-link" href="play.html?mode=game" style="--c: #facc15">
+        <span class="lead"><i data-icon="gamepad" data-size="24"></i></span>
+        <span><strong>Games</strong><span>Catch the stars, copy the face</span></span>
+        <span class="go"><i data-icon="next"></i></span>
+      </a>
+      <a class="home-link" href="play.html?mode=make" style="--c: #60a5fa">
+        <span class="lead"><i data-icon="wand" data-size="24"></i></span>
+        <span><strong>Make</strong><span>Avatar, capture, songs, routines, lighting</span></span>
+        <span class="go"><i data-icon="next"></i></span>
+      </a>
+    </nav>
+    <p class="version">Version <span id="version">0.10.0</span> · in development</p>
   </main>
+  <script src="editors/icons.js?v=0.10.0"></script>
   <script src="register-sw.js?v=0.1.0"></script>
 </body>
 </html>

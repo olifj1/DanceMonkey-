@@ -1,24 +1,23 @@
-// Routines tab: lay moves along a song on a beat timeline.
-// The timeline strip (editors/timeline.js) sits under the scene while this tab
-// is open; the dock holds the routine's settings, the moves tray and the page
-// of the block that's chosen.
+// Routines: lay moves along a song on a beat timeline.
+// The deck's bar holds play / pause, the time and the bar, snapping and zoom;
+// its body is the timeline (editors/timeline.js) with the routine's name and
+// "Add move" under it. Tapping a block opens its sheet; "Add move" opens the
+// moves sheet (tap a move to see it danced, then add it at the playhead);
+// the routine's name opens the routine sheet (choose, new, music, rename…).
 (function () {
   const DM = window.DM;
   const App = DM.App;
-  if (!App || !DM.Routines || !DM.Timeline) return;
-  const { el, button, toggle, chips } = DM.UI;
-  const $ = (id) => document.getElementById(id);
+  if (!App || !DM.Routines || !DM.Timeline || !DM.Editors) return;
+  const { el, button, iconButton, row, section, toggle, chips, setText } = DM.UI;
 
   let routine = null;
   let song = null;
-  let selected = null; // the block chosen on the timeline
-  let armed = null; // move id waiting to be put on the timeline
+  let selected = null; // the block chosen on the timeline (its sheet is open)
   let snap = 4; // 4: to bars, 1: to beats
-  let active = false; // the tab is open in Make
+  let active = false; // the screen is open in Make
   let playing = false;
-  let preview = null; // { beat } while a move from the tray dances on its own
+  let preview = null; // { beat, moveId } while a move from the sheet dances on its own
   let raf = 0;
-  let renders = 0;
   let message = '';
 
   // ---- Beats and time ------------------------------------------------------------
@@ -31,39 +30,36 @@
     return Math.max(64, Math.ceil((DM.Routines.length(routine) + 16) / 4) * 4);
   }
   const playBeat = () => (preview ? preview.beat : App.state.beat);
+  const barOf = (beat) => Math.floor(Math.max(0, beat) / 4) + 1;
 
-  const tl = new DM.Timeline($('tl-canvas'), {
+  // The timeline's canvas, made once and moved into the deck when shown.
+  const canvas = el('canvas', 'tl-canvas');
+  canvas.id = 'tl-canvas';
+  canvas.setAttribute('aria-label', 'Timeline: bars, the music and the moves');
+
+  const tl = new DM.Timeline(canvas, {
     routine: () => routine,
     song: () => song,
     beat: playBeat,
     playing: () => playing,
-    armed: () => armed,
+    armed: () => null,
     snap: () => snap,
     selected: () => selected,
     totalBeats,
     onSelect(block) {
       stopPreview();
-      selected = block;
-      armed = null;
+      if (block) openBlock(block);
+      else DM.Sheet.close();
       tl.redraw();
-      DM.Editors.render();
     },
-    onPlace(beat) {
-      const move = DM.Moves.get(armed);
-      if (!move) return;
-      stopPreview();
-      DM.Routines.insert(routine, { moveId: move.id, beat, beats: move.hold ? 4 : Math.max(8, move.beats), mirror: false });
-      changed();
-      message = `Added ${move.name}. Tap again to add another, or tap the move to stop.`;
-      DM.Editors.render();
-    },
+    onPlace() {},
     onScrub(beat) {
       stopPreview();
       seek(beat);
     },
-    onChange() {
+    onChange(block) {
       changed();
-      DM.Editors.render();
+      if (selected === block && DM.Sheet.isOpen('block')) openBlock(block);
     },
   });
 
@@ -91,11 +87,12 @@
       try {
         await DM.Music.play(Math.max(0, timeOf(App.state.beat)));
       } catch (err) {
-        message = 'The music couldn’t start. Tap ▶ again.';
-        DM.Editors.render();
+        App.state.playing = false;
+        App.setHint('Tap ▶ again to start the music');
         return;
       }
     }
+    App.setHint('');
     App.state.playing = true;
     playing = true;
   }
@@ -106,11 +103,11 @@
     playing = false;
   }
 
-  // A move from the tray dances on its own while it's chosen (when not playing).
+  // A move from the moves sheet dances on its own (when not playing).
   function startPreview(moveId) {
-    if (playing) return;
-    stopPreview();
-    preview = { beat: App.state.beat, routine: App.state.routine };
+    if (playing) pause();
+    const beat = preview ? preview.beat : App.state.beat;
+    preview = { beat, moveId };
     App.state.routine = { id: 'preview', blocks: [{ moveId, beat: 0, beats: 1e9, mirror: false }] };
     App.state.beat = 0;
     App.state.playing = true;
@@ -123,23 +120,73 @@
     preview = null;
   }
 
-  // Every frame while the tab is open: the strip and the labels (written only when they change).
+  // ---- The bar -----------------------------------------------------------------------
+  let playBtn = null;
+  let timeEl = null;
+  let posEl = null;
   const shown = { time: '', pos: '', play: '' };
-  function setText(node, key, text) {
-    if (shown[key] === text) return;
-    shown[key] = text;
-    node.textContent = text;
+  function bar(barEl) {
+    playBtn = iconButton(playing ? 'pause' : 'play', playing ? 'Pause' : 'Play', () => (playing ? pause() : play()), 'btn round primary');
+    playBtn.id = 'tl-play';
+    const back = iconButton('back', 'Back to the start', () => {
+      stopPreview();
+      seek(0);
+      tl.show(0);
+    });
+    back.id = 'tl-start';
+    const clock = el('div', 'tl-clock');
+    timeEl = el('span', 'tl-time', '0:00.0');
+    timeEl.id = 'tl-time';
+    posEl = el('span', 'tl-pos', 'Bar 1 · 1');
+    posEl.id = 'tl-pos';
+    clock.append(timeEl, posEl);
+    shown.time = shown.pos = shown.play = '';
+    const snapBtn = button(snap === 4 ? 'Bars' : 'Beats', 'btn snap-btn' + (snap === 4 ? ' on' : ''), () => {
+      snap = snap === 4 ? 1 : 4;
+      DM.Editors.renderBar();
+    }, 'magnet');
+    snapBtn.id = 'tl-snap';
+    snapBtn.setAttribute('aria-label', snap === 4 ? 'Snapping to bars' : 'Snapping to beats');
+    const out = iconButton('zoom-out', 'Zoom out', () => tl.zoom(1 / 1.5, playBeat()));
+    out.id = 'tl-out';
+    const zin = iconButton('zoom-in', 'Zoom in', () => tl.zoom(1.5, playBeat()));
+    zin.id = 'tl-in';
+    barEl.append(playBtn, back, clock, el('span', 'bar-spacer'), snapBtn, out, zin);
   }
+
+  // Every frame while open: labels written only when they change; the strip
+  // redraws itself only when something changed.
   function tick() {
     raf = requestAnimationFrame(tick);
-    if (!routine) return;
+    if (!routine || !timeEl) return;
     if (playing && !song && App.state.beat > totalBeats()) pause();
     const beat = playBeat();
     const t = Math.max(0, timeOf(beat));
-    setText($('tl-time'), 'time', `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`);
-    setText($('tl-pos'), 'pos', beat < 0 ? 'Before the first beat' : `Bar ${Math.floor(beat / 4) + 1} · ${(Math.floor(beat) % 4) + 1}`);
-    setText($('tl-play'), 'play', playing ? '❚❚' : '▶');
+    const time = `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+    if (shown.time !== time) setText(timeEl, (shown.time = time));
+    const pos = preview ? 'Showing a move' : beat < 0 ? 'Before the first beat' : `Bar ${Math.floor(beat / 4) + 1} · ${(Math.floor(beat) % 4) + 1}`;
+    if (shown.pos !== pos) setText(posEl, (shown.pos = pos));
+    const icon = playing ? 'pause' : 'play';
+    if (playBtn && shown.play !== icon) {
+      shown.play = icon;
+      playBtn.replaceChildren(DM.Icons.el(icon, 20));
+      playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    }
     tl.frame();
+  }
+
+  // ---- The body: the timeline, the routine's name, Add move ------------------------
+  function render(body) {
+    if (!routine) ensureRoutine();
+    const foot = el('div', 'tl-foot');
+    const name = button(routine.name, 'btn routine-name', openRoutineSheet, 'blocks');
+    name.id = 'routine-name';
+    name.append(DM.Icons.el('down', 16));
+    const add = button('Add move', 'btn primary', openMoves, 'plus');
+    add.id = 'add-move';
+    foot.append(name, add);
+    body.append(canvas, foot);
+    tl.redraw();
   }
 
   // ---- Opening a routine -----------------------------------------------------------
@@ -152,7 +199,6 @@
     await App.chooseDance('routine:' + r.id);
     await App.chooseSong(r.songId || null);
     song = App.state.song;
-    App.state.playing = false;
     App.setPose('dance');
     App.state.playing = false;
     seek(0);
@@ -164,7 +210,7 @@
         .then((p) => song && song.id === id && tl.setPeaks(p))
         .catch((err) => console.warn('Waveform', err));
     }
-    DM.Editors.render();
+    if (active) DM.Editors.render();
   }
 
   function ensureRoutine() {
@@ -172,40 +218,22 @@
     return routine;
   }
 
-  function activate() {
-    if (App.state.mode !== 'make') return;
+  function enter() {
     active = true;
-    document.body.classList.add('timeline-open');
     ensureRoutine();
     cancelAnimationFrame(raf);
     tick();
     openRoutine(routine);
   }
-  function deactivate() {
+  function leave() {
     active = false;
     pause();
     stopPreview();
-    armed = null;
+    selected = null;
     cancelAnimationFrame(raf);
-    document.body.classList.remove('timeline-open');
   }
 
-  // ---- The strip's buttons -----------------------------------------------------------
-  $('tl-play').addEventListener('click', () => (playing ? pause() : play()));
-  $('tl-start').addEventListener('click', () => {
-    stopPreview();
-    seek(routine && routine.blocks.length ? Math.min(0, routine.blocks[0].beat) : 0);
-    tl.show(0);
-  });
-  $('tl-snap').addEventListener('click', (e) => {
-    snap = snap === 4 ? 1 : 4;
-    e.currentTarget.textContent = snap === 4 ? '▦ Bars' : '▦ Beats';
-  });
-  $('tl-in').addEventListener('click', () => tl.zoom(1.5, playBeat()));
-  $('tl-out').addEventListener('click', () => tl.zoom(1 / 1.5, playBeat()));
-  if (DM.Music) DM.Music.on((what) => what === 'ended' && active && pause());
-
-  // ---- Editing a block -------------------------------------------------------------
+  // ---- A block's sheet ------------------------------------------------------------
   // Make a block longer, pushing the blocks after it along if needed.
   function setLength(block, beats) {
     const i = routine.blocks.indexOf(block);
@@ -214,7 +242,7 @@
     if (push > 0) for (const b of routine.blocks.slice(i + 1)) b.beat += push;
     block.beats = beats;
     changed();
-    DM.Editors.render();
+    openBlock(block);
   }
   function nudge(block, d) {
     const i = routine.blocks.indexOf(block);
@@ -226,175 +254,212 @@
     if (beat === block.beat) return;
     block.beat = beat;
     changed();
-    DM.Editors.render();
+    openBlock(block);
   }
   const where = (b) => `Bar ${Math.floor(b.beat / 4) + 1}${b.beat % 4 ? `, beat ${(b.beat % 4) + 1}` : ''}`;
   const len = (n) => (n % 4 === 0 ? `${n / 4} bar${n === 4 ? '' : 's'}` : `${n} beat${n === 1 ? '' : 's'}`);
+  const blockSub = (b) => `${where(b)} · ${len(b.beats)}${b.mirror ? ' · mirrored' : ''}`;
 
-  function blockPage(panel, block) {
+  function openBlock(block) {
+    selected = block;
     const move = DM.Moves.get(block.moveId);
-    panel.append(el('h3', 'part-title', move ? move.name : 'Missing move'), el('p', 'hint', `${where(block)} · ${len(block.beats)}`));
-    panel.append(
-      chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars']], block.beats, (v) => setLength(block, Number(v)))
-    );
-    panel.append(
-      toggle('Mirror (swap left and right)', !!block.mirror, (on) => {
-        block.mirror = on;
-        changed();
-      })
-    );
-    const row = el('div', 'chips');
-    row.append(
-      button(`◀ ${snap === 4 ? 'bar' : 'beat'}`, 'chip', () => nudge(block, -snap)),
-      button(`${snap === 4 ? 'bar' : 'beat'} ▶`, 'chip', () => nudge(block, snap)),
-      button('Duplicate', 'chip', () => {
-        selected = DM.Routines.insert(routine, { moveId: block.moveId, beat: block.beat + block.beats, beats: block.beats, mirror: block.mirror });
-        changed();
-        DM.Editors.render();
-      }),
-      button('Done', 'chip', () => {
+    DM.Sheet.open({
+      id: 'block',
+      title: move ? move.name : 'Missing move',
+      sub: blockSub(block),
+      swatch: move ? move.colour : '#888',
+      onClose: () => {
         selected = null;
         tl.redraw();
-        DM.Editors.render();
-      })
-    );
-    panel.append(row);
-    panel.append(
-      button('Delete this block', 'danger wide', () => {
-        routine.blocks.splice(routine.blocks.indexOf(block), 1);
-        selected = null;
-        changed();
-        DM.Editors.render();
-      })
-    );
-  }
-
-  function movesTray(panel) {
-    panel.append(el('h4', 'group', selected ? 'Swap in another move' : 'Moves'));
-    panel.append(
-      el(
-        'p',
-        'hint',
-        message ||
-          (selected
-            ? 'Tap a move to put it in this block instead.'
-            : armed
-              ? 'Now tap the timeline where it should go. The avatar shows the move.'
-              : 'Tap a move to see it, then tap the timeline to put it there. These are test moves until moves are made from takes.')
-      )
-    );
-    message = '';
-    const tray = el('div', 'chips move-tray');
-    for (const m of DM.Moves.list()) {
-      const c = button('', 'chip move-chip' + (armed === m.id || (selected && selected.moveId === m.id) ? ' on' : ''), () => {
-        if (selected) {
-          selected.moveId = m.id;
-          changed();
-        } else if (armed === m.id) {
-          armed = null;
-          stopPreview();
-        } else {
-          armed = m.id;
-          startPreview(m.id);
-        }
-        tl.redraw();
-        DM.Editors.render();
-      });
-      c.dataset.move = m.id;
-      const dot = el('span', 'move-dot');
-      dot.style.background = m.colour;
-      c.append(dot, document.createTextNode(m.name));
-      tray.append(c);
-    }
-    panel.append(tray);
-  }
-
-  async function routineSettings(panel, my) {
-    const box = el('div', 'routine-settings');
-    panel.append(box);
-    const songs = await DM.Songs.list().catch(() => []);
-    if (my !== renders) return;
-    const pick = el('select', 'dance-pick routine-pick');
-    pick.setAttribute('aria-label', 'Which routine');
-    for (const r of DM.Routines.list()) {
-      const o = el('option', null, r.name);
-      o.value = r.id;
-      pick.append(o);
-    }
-    pick.value = routine.id;
-    pick.addEventListener('change', () => openRoutine(DM.Routines.get(pick.value)));
-    const music = el('select', 'dance-pick');
-    music.setAttribute('aria-label', 'Music for this routine');
-    for (const [v, t] of [['', 'No music'], ...songs.map((s) => [s.id, `♪ ${s.name}`])]) {
-      const o = el('option', null, t);
-      o.value = v;
-      music.append(o);
-    }
-    music.value = routine.songId || '';
-    music.addEventListener('change', () => {
-      routine.songId = music.value || null;
-      changed();
-      openRoutine(routine);
+      },
+      render(b) {
+        b.append(chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars']], block.beats, (v) => setLength(block, Number(v))));
+        b.append(
+          toggle('Mirror (swap left and right)', !!block.mirror, (on) => {
+            block.mirror = on;
+            changed();
+            DM.Sheet.setTitle(move ? move.name : 'Missing move', blockSub(block));
+          })
+        );
+        const unit = snap === 4 ? 'bar' : 'beat';
+        const r = el('div', 'btn-row');
+        r.append(
+          button(`Earlier ${unit}`, 'btn', () => nudge(block, -snap), 'prev'),
+          button(`Later ${unit}`, 'btn', () => nudge(block, snap), 'next')
+        );
+        b.append(r);
+        const r2 = el('div', 'btn-row');
+        r2.append(
+          button('Duplicate', 'btn', () => {
+            const copy = DM.Routines.insert(routine, { moveId: block.moveId, beat: block.beat + block.beats, beats: block.beats, mirror: block.mirror });
+            changed();
+            openBlock(copy);
+          }, 'copy'),
+          button('Delete', 'btn danger', () => {
+            routine.blocks.splice(routine.blocks.indexOf(block), 1);
+            changed();
+            DM.Sheet.close();
+          }, 'trash')
+        );
+        b.append(r2);
+        b.append(section('Swap in another move'));
+        b.append(
+          moveTiles(block.moveId, (m) => {
+            block.moveId = m.id;
+            changed();
+            openBlock(block);
+          })
+        );
+      },
     });
-    const row = el('div', 'chips');
-    row.append(
-      button('New', 'chip', () => {
-        const name = prompt('Name the new routine', `Routine ${DM.Routines.list().length + 1}`);
-        if (name && name.trim()) openRoutine(DM.Routines.create(name.trim(), routine.songId));
-      }),
-      button('New demo', 'chip', () => {
-        const n = DM.Routines.list().filter((r) => r.name.startsWith('Demo')).length + 1;
-        const r = DM.Routines.createDemo(`Demo ${n}`, routine.songId, totalBeats(), Math.floor(Math.random() * 10000));
-        App.emit('routines');
-        openRoutine(r);
-      }),
-      button('Rename', 'chip', () => {
-        const name = prompt('Name this routine', routine.name);
-        if (name && name.trim()) {
-          routine.name = name.trim();
+    tl.redraw();
+  }
+
+  function moveTiles(onId, pick) {
+    const grid = el('div', 'tile-grid');
+    for (const m of DM.Moves.list()) {
+      const t = button('', 'tile' + (m.id === onId ? ' on' : ''), () => pick(m));
+      t.dataset.move = m.id;
+      t.style.setProperty('--c', m.colour);
+      t.append(el('span', 'tile-name', m.name), el('span', 'tile-meta', m.hold ? 'An ending' : `${m.beats} beats`));
+      grid.append(t);
+    }
+    return grid;
+  }
+
+  // ---- The moves sheet: see a move, then add it at the playhead -------------------
+  function openMoves() {
+    let chosen = null;
+    const at = () => Math.max(0, Math.floor(playBeat() / snap) * snap);
+    DM.Sheet.open({
+      id: 'moves',
+      title: 'Add a move',
+      sub: 'Tap one to see it danced',
+      icon: 'plus',
+      onClose: () => {
+        stopPreview();
+        tl.redraw();
+      },
+      render(b) {
+        const addBtn = button(chosen ? `Add ${chosen.name} at bar ${barOf(at())}` : 'Choose a move first', 'btn primary wide', () => {
+          if (!chosen) return;
+          const beat = at();
+          stopPreview();
+          const block = DM.Routines.insert(routine, { moveId: chosen.id, beat, beats: chosen.hold ? 4 : Math.max(8, chosen.beats), mirror: false });
           changed();
-          DM.Editors.render();
+          message = `Added ${chosen.name}.`;
+          DM.Sheet.close();
+          // Ready for the next one, straight after it.
+          seek(block.beat + block.beats);
+          tl.show(block.beat);
+        }, 'plus');
+        addBtn.id = 'add-at-playhead';
+        addBtn.disabled = !chosen;
+        addBtn.style.marginTop = '0';
+        b.append(addBtn);
+        b.append(el('p', 'hint', 'These are test moves, until moves are cut from your takes.'));
+        b.append(
+          moveTiles(chosen && chosen.id, (m) => {
+            chosen = m;
+            startPreview(m.id);
+            DM.Sheet.render();
+          })
+        );
+      },
+    });
+  }
+
+  // ---- The routine sheet -------------------------------------------------------------
+  async function openRoutineSheet() {
+    const songs = await DM.Songs.list().catch(() => []);
+    DM.Sheet.open({
+      id: 'routine',
+      title: routine.name,
+      sub: `${routine.blocks.length} moves · ${Math.ceil(DM.Routines.length(routine) / 4)} bars`,
+      icon: 'blocks',
+      render(b) {
+        const r = el('div', 'btn-row');
+        r.style.marginTop = '0';
+        r.append(
+          button('New', 'btn', () => {
+            const name = prompt('Name the new routine', `Routine ${DM.Routines.list().length + 1}`);
+            if (name && name.trim()) {
+              DM.Sheet.close();
+              App.emit('routines');
+              openRoutine(DM.Routines.create(name.trim(), routine.songId));
+            }
+          }, 'plus'),
+          button('New demo', 'btn', () => {
+            const n = DM.Routines.list().filter((x) => x.name.startsWith('Demo')).length + 1;
+            const made = DM.Routines.createDemo(`Demo ${n}`, routine.songId, totalBeats(), Math.floor(Math.random() * 10000));
+            DM.Sheet.close();
+            App.emit('routines');
+            openRoutine(made);
+          }, 'shuffle')
+        );
+        b.append(r);
+        b.append(section('Routines'));
+        const list = el('div', 'list');
+        for (const x of DM.Routines.list()) {
+          const item = row({
+            icon: 'blocks',
+            title: x.name,
+            meta: `${x.blocks.length} moves`,
+            on: x === routine,
+            onClick: () => {
+              DM.Sheet.close();
+              openRoutine(x);
+            },
+          });
+          item.dataset.routine = x.id;
+          list.append(item);
         }
-      }),
-      button('Delete', 'chip', () => {
-        if (!confirm(`Delete “${routine.name}”?`)) return;
-        DM.Routines.remove(routine.id);
-        App.emit('routines');
-        openRoutine(ensureRoutine());
-      })
-    );
-    box.append(pick, music, row);
+        b.append(list);
+        b.append(
+          chips('Music', [['', 'No music'], ...songs.map((s) => [s.id, s.name])], routine.songId || '', (v) => {
+            routine.songId = v || null;
+            changed();
+            DM.Sheet.close();
+            openRoutine(routine);
+          })
+        );
+        const r2 = el('div', 'btn-row');
+        r2.append(
+          button('Rename', 'btn', () => {
+            const name = prompt('Name this routine', routine.name);
+            if (name && name.trim()) {
+              routine.name = name.trim();
+              changed();
+              DM.Sheet.setTitle(routine.name, '');
+              DM.Editors.render();
+            }
+          }, 'pencil'),
+          button('Delete', 'btn danger', () => {
+            if (!confirm(`Delete “${routine.name}”?`)) return;
+            DM.Routines.remove(routine.id);
+            App.emit('routines');
+            DM.Sheet.close();
+            openRoutine(ensureRoutine());
+          }, 'trash')
+        );
+        b.append(r2);
+      },
+    });
   }
 
   DM.Editors.register({
     id: 'routines',
     label: 'Routines',
-    enter: activate,
-    leave: deactivate,
-    render(panel) {
-      const my = ++renders;
-      if (!routine) ensureRoutine();
-      if (selected && !routine.blocks.includes(selected)) selected = null;
-      routineSettings(panel, my).then(() => {
-        if (my !== renders) return;
-        if (selected) blockPage(panel, selected);
-        movesTray(panel);
-      });
-    },
+    icon: 'blocks',
+    accent: '#60a5fa',
+    flush: true,
+    bar,
+    render,
+    enter,
+    leave,
   });
+  if (DM.Music) DM.Music.on((what) => what === 'ended' && active && pause());
 
   // For the headless test.
-  DM.RoutineEditor = { timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing };
-
-  App.on((what) => {
-    if (what !== 'mode') return;
-    if (App.state.mode === 'make' && DM.Editors.isOpen('routines')) activate();
-    else if (active) {
-      // Off to Play (which dances this routine) or Games.
-      stopPreview();
-      playing = false;
-      active = false;
-      cancelAnimationFrame(raf);
-    }
-  });
+  DM.RoutineEditor = { timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message };
 })();

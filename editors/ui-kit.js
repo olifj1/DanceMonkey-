@@ -1,5 +1,5 @@
-// Small building blocks shared by the editors, so every panel looks and
-// behaves the same: labelled sliders, toggles, chips, colour fields.
+// Small building blocks shared by every screen, so they all look and behave
+// the same: buttons, rows, sliders, switches, chips, segmented controls.
 (function () {
   const DM = (window.DM = window.DM || {});
 
@@ -10,36 +10,90 @@
     return n;
   }
 
-  function button(text, cls, onClick) {
-    const b = el('button', cls, text);
+  const icon = (name, size) => DM.Icons.el(name, size);
+
+  // button('Save', 'btn primary', fn, 'check'): text may be '' for an icon button.
+  function button(text, cls, onClick, iconName) {
+    const b = el('button', cls);
     b.type = 'button';
-    b.addEventListener('click', onClick);
+    if (iconName) b.append(icon(iconName, 18));
+    if (text) {
+      if (iconName) b.append(el('span', null, text));
+      else b.append(document.createTextNode(text));
+    }
+    if (onClick) b.addEventListener('click', onClick);
     return b;
   }
+
+  // A round or square button with only an icon (label read aloud).
+  function iconButton(iconName, label, onClick, cls = 'btn icon-only') {
+    const b = button('', cls, onClick, iconName);
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    return b;
+  }
+
+  // A list row: { icon | swatch, title, meta, on, dim, onClick, trail: [nodes] }.
+  function row(o) {
+    const r = el(o.onClick ? 'button' : 'div', 'row' + (o.on ? ' on' : '') + (o.dim ? ' dim' : ''));
+    if (o.onClick) {
+      r.type = 'button';
+      r.addEventListener('click', o.onClick);
+    }
+    if (o.swatch || o.icon) {
+      const lead = el('span', 'row-lead');
+      if (o.swatch) {
+        const sw = el('span', 'swatch');
+        sw.style.background = o.swatch;
+        lead.append(sw);
+      } else lead.append(icon(o.icon, 18));
+      if (o.leadColour) {
+        lead.style.background = `color-mix(in srgb, ${o.leadColour} 22%, transparent)`;
+        lead.style.color = o.leadColour;
+      }
+      r.append(lead);
+    }
+    const main = el('span', 'row-main');
+    main.append(el('span', 'row-title', o.title));
+    if (o.meta) main.append(el('span', 'row-meta', o.meta));
+    main.querySelectorAll('span').forEach((s) => (s.style.display = 'block'));
+    r.append(main);
+    const trail = el('span', 'row-trail');
+    for (const t of o.trail || []) trail.append(t);
+    if (o.chevron) trail.append(icon('next', 18));
+    if (trail.childNodes.length) r.append(trail);
+    return r;
+  }
+
+  const section = (title) => el('h4', 'section-title', title);
 
   // show(value) -> the text people see (e.g. "24 cm").
   function slider(label, value, min, max, step, show, onInput) {
     const wrap = el('label', 'field');
     const top = el('div', 'field-label');
     const val = el('span', 'field-value', show(value));
-    top.append(document.createTextNode(label), val);
+    top.append(el('span', null, label), val);
     const input = el('input');
     input.type = 'range';
     input.min = min;
     input.max = max;
     input.step = step;
     input.value = value;
+    const fill = () => input.style.setProperty('--p', `${((Number(input.value) - min) / (max - min)) * 100}%`);
+    fill();
     input.addEventListener('input', () => {
       const v = Number(input.value);
       val.textContent = show(v);
+      fill();
       onInput(v);
     });
     wrap.append(top, input);
     return wrap;
   }
 
+  // An on / off switch with its label.
   function toggle(label, on, onChange) {
-    const wrap = el('label', 'toggle');
+    const wrap = el('label', 'switch');
     const box = el('input');
     box.type = 'checkbox';
     box.checked = on;
@@ -49,7 +103,7 @@
   }
 
   function colourField(label, value, onInput) {
-    const wrap = el('label', 'field');
+    const wrap = el('label', 'field colour-field');
     wrap.append(el('div', 'field-label', label));
     const input = el('input');
     input.type = 'color';
@@ -63,19 +117,49 @@
   function chips(label, options, value, onPick) {
     const wrap = el('div', 'field');
     if (label) wrap.append(el('div', 'field-label', label));
-    const row = el('div', 'chips');
-    const set = (v) => row.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.v === String(v)));
+    const r = el('div', 'chips');
+    const set = (v) => r.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.v === String(v)));
     for (const [v, text] of options) {
       const c = button(text, 'chip', () => {
         set(v);
         onPick(v);
       });
       c.dataset.v = String(v);
-      row.append(c);
+      r.append(c);
     }
     set(value);
-    wrap.append(row);
+    wrap.append(r);
     return wrap;
+  }
+
+  // A segmented control: [[value, text], …].
+  function seg(options, value, onPick, label) {
+    const r = el('div', 'seg');
+    r.setAttribute('role', 'group');
+    if (label) r.setAttribute('aria-label', label);
+    const set = (v) => r.querySelectorAll('button').forEach((c) => c.classList.toggle('on', c.dataset.v === String(v)));
+    for (const [v, text] of options) {
+      const c = button(text, '', () => {
+        set(v);
+        onPick(v);
+      });
+      c.dataset.v = String(v);
+      r.append(c);
+    }
+    set(value);
+    r.set = set;
+    return r;
+  }
+
+  function empty(iconName, text) {
+    const e = el('div', 'empty');
+    e.append(icon(iconName, 30), el('div', null, text));
+    return e;
+  }
+
+  // Set a node's text only when it changes (for things updated every frame).
+  function setText(node, text) {
+    if (node && node.textContent !== text) node.textContent = text;
   }
 
   const show = {
@@ -85,6 +169,7 @@
     pc: (v) => `${Math.round(v * 100)}%`,
     deg2: (v) => `${Math.round(v * 2)}°`, // a half angle, shown as the full beam
   };
+  const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-  DM.UI = { el, button, slider, toggle, colourField, chips, show };
+  DM.UI = { el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
 })();

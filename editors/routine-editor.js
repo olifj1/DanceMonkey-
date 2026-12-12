@@ -12,6 +12,7 @@
   const App = DM.App;
   if (!App || !DM.Routines || !DM.Timeline || !DM.Editors) return;
   const { el, button, iconButton, row, section, toggle, chips, setText } = DM.UI;
+  const $ = (id) => document.getElementById(id);
 
   let routine = null;
   let song = null;
@@ -159,11 +160,45 @@
     barEl.append(playBtn, back, clock, el('span', 'bar-spacer'), snapBtn, out, zin);
   }
 
+  // The mini player (the view with just play, a scrubber and the time).
+  const mini = { play: $('mini-play'), scrub: $('mini-scrub'), time: $('mini-time'), icon: '', text: '' };
+  if (mini.play) {
+    mini.play.addEventListener('click', () => (playing ? pause() : play()));
+    mini.scrub.addEventListener('input', () => {
+      stopPreview();
+      seek(beatOf(Number(mini.scrub.value)));
+    });
+  }
+  const endTime = () => (song && song.duration ? song.duration : timeOf(totalBeats()));
+  const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  function tickMini() {
+    if (!mini.play || !document.body.classList.contains('mini')) return;
+    const icon = playing ? 'pause' : 'play';
+    if (mini.icon !== icon) {
+      mini.icon = icon;
+      mini.play.replaceChildren(DM.Icons.el(icon, 20));
+      mini.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    }
+    const end = endTime();
+    const t = Math.max(0, Math.min(end, timeOf(playBeat())));
+    const text = `${clock(t)} / ${clock(end)}`;
+    if (mini.text !== text) {
+      mini.text = text;
+      mini.time.textContent = text;
+    }
+    if (String(mini.scrub.max) !== end.toFixed(2)) mini.scrub.max = end.toFixed(2);
+    if (Math.abs(Number(mini.scrub.value) - t) > 0.05) {
+      mini.scrub.value = t.toFixed(2);
+      mini.scrub.style.setProperty('--p', `${(t / end) * 100}%`);
+    }
+  }
+
   // Every frame while open: labels written only when they change; the strip
   // redraws itself only when something changed.
   function tick() {
     raf = requestAnimationFrame(tick);
     if (!routine || !timeEl) return;
+    tickMini();
     if (playing && !song && App.state.beat > totalBeats()) pause();
     const beat = playBeat();
     const t = Math.max(0, timeOf(beat));

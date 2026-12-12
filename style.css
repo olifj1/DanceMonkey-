@@ -116,9 +116,31 @@ body.studio, body.game { position: fixed; inset: 0; overflow: hidden; }
   .deck-stack, .deck-nav { margin-right: var(--safe-r); }
 }
 
-/* Full screen: just the dancer (the button over the scene brings the deck back). */
-body.theatre .deck { display: none; }
+/* Three views, cycled by the button over the scene: the deck (normal), the mini player
+   (just play, the scrubber and the time under the dancer), and full screen. */
+:root { --mini-h: 64px; }
+.mini-bar { display: none; }
+body.mini .deck, body.theatre .deck { display: none; }
 body.theatre #stage, body.theatre .scene-ui { width: 100%; height: 100%; }
+body.mini #stage, body.mini .scene-ui { width: 100%; height: calc(100% - var(--mini-h) - var(--safe-b)); }
+body.mini .mini-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: calc(var(--mini-h) + var(--safe-b));
+  padding: 0 calc(var(--safe-r) + 16px) var(--safe-b) calc(var(--safe-l) + 12px);
+  background: var(--nav);
+  border-top: 1px solid var(--line-2);
+  box-shadow: inset 0 3px 0 var(--show);
+  --accent: var(--show);
+}
+.mini-bar input { flex: 1; min-width: 0; }
+.mini-time { font-variant-numeric: tabular-nums; font-weight: 650; font-size: 14px; color: var(--text-2); white-space: nowrap; }
 
 .deck-bar {
   flex: none;

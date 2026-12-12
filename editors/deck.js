@@ -267,16 +267,26 @@
     window.addEventListener('touchcancel', end);
   })();
 
-  // Full screen: just the dancer; the same button brings the deck back.
-  const theatreBtn = $('theatre-toggle');
-  if (theatreBtn) {
-    theatreBtn.addEventListener('click', () => {
-      Sheet.close();
-      const on = document.body.classList.toggle('theatre');
-      theatreBtn.replaceChildren(DM.Icons.el(on ? 'unfull' : 'full', 20));
-      theatreBtn.setAttribute('aria-label', on ? 'Show the controls' : 'Full screen');
-    });
+  // Views, cycled by the button over the scene: 'deck' (normal) → 'mini' (the
+  // Routine's mini player: play, scrubber, time) → 'full' (just the dancer) → 'deck'.
+  const viewBtn = $('theatre-toggle');
+  const VIEWS = ['deck', 'mini', 'full'];
+  let view = 'deck';
+  function setView(next) {
+    view = next;
+    Sheet.close();
+    document.body.classList.toggle('mini', view === 'mini');
+    document.body.classList.toggle('theatre', view === 'full');
+    if (viewBtn) {
+      viewBtn.replaceChildren(DM.Icons.el(view === 'full' ? 'unfull' : 'full', 20));
+      viewBtn.setAttribute('aria-label', view === 'full' ? 'Back to the controls' : 'More room for the dancer');
+    }
+    // The mini player plays the Routine.
+    if (view === 'mini' && App.state.mode === 'make' && !DM.Deck.isOpen('routines')) DM.Deck.open('routines');
+    App.emit('view');
   }
+  if (viewBtn) viewBtn.addEventListener('click', () => setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]));
+  App.on((what) => what === 'mode' && App.state.mode === 'game' && view === 'mini' && setView('deck'));
 
   DM.Sheet = Sheet;
   DM.Deck = {
@@ -293,5 +303,7 @@
     },
     isOpen: (id) => !!current && current.id === id,
     current: () => current,
+    view: () => view,
+    setView,
   };
 })();

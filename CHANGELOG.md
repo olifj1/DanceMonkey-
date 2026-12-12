@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.12.0 — 12 December 2026
+- **Three views**, cycled by the button at the top right of the scene: the deck (normal) → the **mini player**
+  (just play / pause, a scrubber and the time along the bottom, so the dancer gets nearly the whole screen) →
+  **full screen** (just the dancer) → back to the deck. The mini player plays the Routine (it opens it if another
+  screen was showing). Replaces the full-screen on / off button.
+
 ## 0.11.0 — 12 December 2026
 More dancer, clearer navigation, one studio.
 - **One studio, no Play / Make split.** Home has *Dance studio* and *Games*. The studio opens on the **Routine**, the

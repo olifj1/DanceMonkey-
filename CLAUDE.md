@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.11.0** (see `CHANGELOG.md`).
+Current version: **0.12.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -234,7 +234,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   Routine. `syncMusic` (old Play path) does nothing in the studio.
 - **Layout** (`style.css`): `#stage` and `.scene-ui` (Home, the full-screen button, the hint toast, the countdown, game
   HUDs) take the scene's space; `.deck` the rest — `--deck-h` along the bottom in portrait, `--deck-w` down the right in
-  landscape. Never change the split per screen. `body.theatre` (the full-screen button) hides the deck.
+  landscape. Never change the split per screen. The view button (`#theatre-toggle`, `DM.Deck.setView`) cycles
+  `deck` → `mini` (`body.mini`: the deck hidden, `#mini-bar` with play, scrubber and time, driven by the Routine screen,
+  which it opens) → `full` (`body.theatre`: just the scene) → `deck`; event `view`.
 - **Deck** (`editors/deck.js`): a stack (`.deck-pane`: `bar` + body; the sheet) over the navigation (`.deck-nav`): a
   carousel of the mode's screens (by `order`, *Soon* screens included) and the long button for the `main` screen
   (`mainSub()` gives its small text). A screen has `bar` (one row of its main controls), `render`, optional `flush`,

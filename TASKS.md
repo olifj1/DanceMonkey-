@@ -101,13 +101,14 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 - Steps for versions before 0.10.0 describe the old light layout: the same things now live in the deck under the
   dancer (and its pop-up sheets), as below.
-- **0.11.0 one studio, the timeline and the new look (0.9.0, 0.10.0):**
+- **0.12.0 one studio, the views, the timeline and the new look (0.9.0–0.11.0):**
   1. **Home:** *Dance studio* and *Games*. The studio opens on the Routine.
   2. **Navigation:** the long **Routine** button along the bottom, and above it a carousel you can slide sideways:
      Avatar, Capture, Moves, Songs, Lighting, Staging, Scenery, Dancers. *Soon* ones open a card saying what they'll do.
      Clear enough? Easy to hit?
-  3. **Room for the dancer:** enough now, portrait and landscape? The full-screen button (top right over the scene)
-     hides everything but her; tap it again for the controls.
+  3. **Room for the dancer:** enough now, portrait and landscape? The button at the top right cycles: **mini player**
+     (play, scrubber, time along the bottom; the Routine plays, drag the scrubber to jump) → **full screen** (just
+     her, still dancing) → back to the controls.
   4. **Details slide in from the right** (tap a body part, a lamp, a song, a take, a block): the screen slides left
      leaving a strip. Tap the strip, ✕, or swipe right to go back. Is it always clear where you are?
   5. **Routine:** ▶ plays; drag the bar numbers or waveform to move the playhead; drag anywhere on the blocks to slide

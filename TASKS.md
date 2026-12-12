@@ -99,26 +99,37 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
      stops with it. ▶ the take: the dance and the music line up as you danced them. Do the same with *Video, then process*.
   6. Does the music play through the phone speaker with the silent switch on? (iPhone may mute web audio then.)
 
-- **0.9.0 routines and the timeline:**
-  1. Make → **Routines** (scroll the tabs right). The timeline opens under the scene with the *Demo routine*: bar
-     numbers, the song's waveform (appears after a moment), coloured blocks. Portrait and landscape.
-  2. ▶: the music plays, the playhead moves and the strip scrolls along, the avatar dances each block. Do the moves
-     change on the beat? Are the joins smooth? Which moves look wrong or awkward?
-  3. Drag along the bar numbers / waveform: the avatar and music jump there. Drag the empty track to scroll; pinch to
-     zoom; − / + too.
-  4. **New** routine. Tap a move (the avatar shows it), tap the track: a block appears on that bar. Tap the track
-     again for another. Tap the move again to stop.
-  5. Tap a block: it gets an outline and a dark handle. Drag it along; drag the handle to make it longer (it repeats
-     the move). Try *Mirror*, the lengths, *Duplicate*, *Delete*, and tapping another move to swap it. *Bars* → *Beats*
-     snapping.
-  6. **New demo** makes a different random routine. Change a routine's music to *No music* and back.
-  7. Switch to **Play**: the routine dances to its song; the picker lists routines (▦). Close and reopen: routines are kept.
-  8. Is the strip big enough to use with a finger? Too cramped in landscape?
+- Steps for versions before 0.10.0 describe the old light layout: the same things now live in the deck under the
+  dancer (and its pop-up sheets), as below.
+- **0.10.0 new look, and the routines timeline (0.9.0):**
+  1. **Everywhere:** dark theme, the dancer always in the same space at the top (portrait) or left (landscape), and the
+     same-sized deck under / beside it with tabs along its bottom. Each tab has its own colour: the tab icon, the line at
+     the top of the deck and the ring on the stage floor all change. Does the dancer get enough room? Is the deck big enough?
+  2. **Home:** three cards (Play, Games, Make) with icons. Home and the Play / Make switch float over the scene.
+  3. **Play → Dance:** ▶ / ❚❚, the name and bar, ½× ¾× 1×, mirror. The list: routines, takes, the test dance; tap to
+     dance one. **Play → Music:** tap a song or *No music*.
+  4. **Make → Avatar:** tap a part (on her or in the list): its sheet slides up over the deck (never over her) with ✕
+     to close. Tap another part: same sheet, new part. *Stand / T-pose / Dance* in the bar; ⋯ has reset and swap.
+  5. **Make → Capture:** the takes list; tap a take for its sheet (dance it, rename, process again, delete). ⚙ opens the
+     camera settings sheet. *Start camera*: the deck shows the camera view; Record / Stop and save in the bar.
+  6. **Make → Songs:** + Add; tap a song for its beat sheet (play, dots, click, tempo, tap along, first beat).
+  7. **Make → Routines:** ▶ plays the music, the playhead moves, the strip scrolls along, the avatar dances each block.
+     Drag along the bar numbers / waveform to scrub; drag the empty track to scroll; pinch or − / + to zoom.
+     *Add move* → tap moves to see them danced → *Add … at bar N*. Tap a block: its sheet (length, mirror, earlier /
+     later, duplicate, delete, swap move). With the sheet closed, drag a block along, or drag its white handle to make it
+     longer. The routine's name (bottom left) → choose, *New*, *New demo*, music, rename, delete.
+  8. **Make → Lighting:** the spotlights list with on / off switches; tap one (or tap a lamp in the scene) for its
+     sheet; *Fill light* and *Backdrop* have their own.
+  9. **Games:** the start card is in the deck, the score and time float over the scene, the camera view shows in the
+     deck during a round; tabs lock while playing.
+  10. Sliders, switches and chips are easy to use with a finger? Anything too small, cramped or hard to read?
 
 ## Next
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview
-  looping); they appear in the routine tray next to the test moves.
-- **Timeline extras:** sections (Intro / Chorus…) and looping a section to practise; drag a move from the tray straight
+  looping); they appear in the moves sheet next to the test moves.
+- **Fonts:** the app uses the phone's own font (SF Pro / SF Pro Rounded on iPhone). For the app stores and other
+  devices, vendor a font (e.g. Inter, OFL) into the repo.
+- **Timeline extras:** sections (Intro / Chorus…) and looping a section to practise; drag a move from the sheet straight
   onto the track; undo; copy a few bars.
 - **Multiple camera angles:** two or three phones (or a phone + an older phone/iPad) film at once; import their videos
   into one take; line them up by the music's sound; work out where each camera stood from the dancer's own body;

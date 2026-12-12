@@ -10,14 +10,13 @@
 //
 // Touch: drag the bar numbers or waveform to scrub; drag the empty track to
 // scroll; pinch to zoom; tap a block to choose it, drag it to move it, drag the
-// handle on its right edge to change its length; with a move chosen in the
-// tray, tap the track to put it there.
+// handle on its right edge to change its length.
 (function () {
   const DM = (window.DM = window.DM || {});
 
   const RULER = 18;
   const GAP = 4;
-  const TRACK = 44; // the blocks get at least this much; the waveform gets the rest (up to 44 px)
+  const TRACK = 44; // the blocks get at least this much; the waveform gets the rest (up to 64 px)
   const HANDLE = 18;
   const MIN_PPB = 3;
   const MAX_PPB = 90;
@@ -84,7 +83,7 @@
       this.dirty = true;
     }
     waveH() {
-      return Math.max(18, Math.min(44, this.height - RULER - GAP - TRACK));
+      return Math.max(18, Math.min(64, Math.round((this.height - RULER - GAP) * 0.42)));
     }
     trackTop() {
       return RULER + this.waveH() + GAP;
@@ -253,12 +252,14 @@
       const total = this.o.totalBeats();
       const ppb = this.ppb;
 
+      // Colours: the screen's accent for the playhead and the music.
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#60a5fa';
       // Background: the song's length is lighter than beyond it.
-      g.fillStyle = '#ece6f7';
+      g.fillStyle = '#0f1116';
       g.fillRect(0, 0, w, h);
       const x0 = Math.max(0, this.xOf(this.minBeat()));
       const x1 = Math.min(w, this.xOf(total));
-      g.fillStyle = '#f9f6ff';
+      g.fillStyle = '#161920';
       g.fillRect(x0, RULER, Math.max(0, x1 - x0), h - RULER);
 
       // Waveform.
@@ -266,7 +267,8 @@
         const { perSecond, data } = this.peaks;
         const mid = RULER + WAVE / 2;
         const spb = 60 / song.bpm;
-        g.fillStyle = '#b9a8e0';
+        g.fillStyle = accent;
+        g.globalAlpha = 0.45;
         for (let x = Math.floor(x0); x < x1; x += 2) {
           const t0 = song.offset + this.beatAt(x) * spb;
           const t1 = song.offset + this.beatAt(x + 2) * spb;
@@ -276,9 +278,10 @@
           const hh = Math.max(1, m * (WAVE / 2 - 3));
           g.fillRect(x, mid - hh, 1.5, hh * 2);
         }
+        g.globalAlpha = 1;
       } else if (song) {
-        g.fillStyle = '#6b6385';
-        g.font = '12px ui-rounded, system-ui, sans-serif';
+        g.fillStyle = '#6d7282';
+        g.font = '12px -apple-system, system-ui, sans-serif';
         g.fillText('Reading the music…', 8, RULER + WAVE / 2 + 4);
       }
 
@@ -287,23 +290,23 @@
       const last = Math.ceil(this.beatAt(w));
       let every = 1;
       while (every * 4 * ppb < 30) every *= 2;
-      g.font = '11px ui-rounded, system-ui, sans-serif';
+      g.font = '600 10.5px -apple-system, system-ui, sans-serif';
       g.textBaseline = 'middle';
       for (let b = Math.max(0, first); b <= Math.min(total, last); b++) {
         const x = Math.round(this.xOf(b)) + 0.5;
         const bar = b % 4 === 0;
         if (!bar && ppb < 7) continue;
-        g.strokeStyle = bar ? 'rgba(80,60,130,0.35)' : 'rgba(80,60,130,0.12)';
+        g.strokeStyle = bar ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)';
         g.beginPath();
         g.moveTo(x, bar ? 0 : RULER);
         g.lineTo(x, h);
         g.stroke();
         if (bar && (b / 4) % every === 0) {
-          g.fillStyle = '#4a3f66';
-          g.fillText(String(b / 4 + 1), x + 3, RULER / 2);
+          g.fillStyle = '#8a90a0';
+          g.fillText(String(b / 4 + 1), x + 4, RULER / 2 + 1);
         }
       }
-      g.strokeStyle = 'rgba(80,60,130,0.25)';
+      g.strokeStyle = 'rgba(255,255,255,0.08)';
       g.beginPath();
       g.moveTo(0, RULER + 0.5);
       g.lineTo(w, RULER + 0.5);
@@ -322,12 +325,14 @@
         const move = DM.Moves.get(b.moveId);
         const x = bx0 + 1;
         const bw = Math.max(2, bx1 - bx0 - 2);
-        g.fillStyle = move ? move.colour : '#ccc';
-        roundRect(g, x, top + 2, bw, bh, 7);
+        g.fillStyle = move ? move.colour : '#888';
+        g.globalAlpha = sel && sel !== b ? 0.55 : 0.92;
+        roundRect(g, x, top + 2, bw, bh, 8);
         g.fill();
+        g.globalAlpha = 1;
         // Where a longer block starts its move again.
         if (move && !move.hold && b.beats > move.beats) {
-          g.strokeStyle = 'rgba(0,0,0,0.18)';
+          g.strokeStyle = 'rgba(0,0,0,0.3)';
           g.setLineDash([3, 3]);
           g.beginPath();
           for (let k = move.beats; k < b.beats - 1e-6; k += move.beats) {
@@ -343,21 +348,21 @@
         g.beginPath();
         g.rect(x + 2, top, Math.max(0, bw - 4 - (sel === b ? HANDLE : 0)), bh + 4);
         g.clip();
-        g.fillStyle = '#2a2140';
-        g.font = '600 12px ui-rounded, system-ui, sans-serif';
+        g.fillStyle = '#0a0b0f';
+        g.font = '650 12.5px -apple-system, system-ui, sans-serif';
         g.fillText((b.mirror ? '⇆ ' : '') + (move ? move.name : 'Missing move'), x + 6, top + 2 + bh / 2);
         g.restore();
         if (sel === b) {
-          g.lineWidth = 3;
-          g.strokeStyle = '#2a2140';
-          roundRect(g, x, top + 2, bw, bh, 7);
+          g.lineWidth = 2.5;
+          g.strokeStyle = '#ffffff';
+          roundRect(g, x, top + 2, bw, bh, 8);
           g.stroke();
           g.lineWidth = 1;
           // The length handle.
-          g.fillStyle = '#2a2140';
-          roundRect(g, x + bw - HANDLE, top + 2, HANDLE, bh, 7);
+          g.fillStyle = '#ffffff';
+          roundRect(g, x + bw - HANDLE, top + 2, HANDLE, bh, 8);
           g.fill();
-          g.strokeStyle = '#fff';
+          g.strokeStyle = '#0a0b0f';
           g.beginPath();
           for (const dx of [-3, 3]) {
             g.moveTo(x + bw - HANDLE / 2 + dx + 0.5, top + bh / 2 - 6);
@@ -367,22 +372,22 @@
         }
       }
       if (!r.blocks.length) {
-        g.fillStyle = '#6b6385';
-        g.font = '13px ui-rounded, system-ui, sans-serif';
-        g.fillText('Choose a move below, then tap here to put it on the beat.', 10, top + bh / 2 + 2);
+        g.fillStyle = '#8a90a0';
+        g.font = '13px -apple-system, system-ui, sans-serif';
+        g.fillText('Empty: press “Add move” to put a move here.', 12, top + bh / 2 + 2);
       }
 
       // Playhead.
       const px = Math.round(this.xOf(playBeat)) + 0.5;
       if (px >= 0 && px <= w) {
-        g.strokeStyle = '#ff5fa2';
+        g.strokeStyle = '#ffffff';
         g.lineWidth = 2;
         g.beginPath();
         g.moveTo(px, 0);
         g.lineTo(px, h);
         g.stroke();
         g.lineWidth = 1;
-        g.fillStyle = '#ff5fa2';
+        g.fillStyle = '#ffffff';
         g.beginPath();
         g.moveTo(px - 6, 0);
         g.lineTo(px + 6, 0);

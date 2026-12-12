@@ -15,9 +15,9 @@
   function defaults() {
     return {
       version: 1,
-      ambient: 0.55,
-      ambientColour: '#b4add6',
-      backdrop: '#d6cfe6',
+      ambient: 0.5,
+      ambientColour: '#a9b0cc',
+      backdrop: '#3a3e4c',
       lights: [
         { id: 'spot.L', name: 'Spotlight (left)', pair: 'spot.R', on: true, colour: '#fff0dc', brightness: 0.8, pos: [-1.5, 3.2, 2.0], aim: [0, 0.75, 0], beam: 24, softness: 0.45, shadows: true },
         { id: 'spot.R', name: 'Spotlight (right)', pair: 'spot.L', on: true, colour: '#dfe8ff', brightness: 0.8, pos: [1.5, 3.2, 2.0], aim: [0, 0.75, 0], beam: 24, softness: 0.45, shadows: true },

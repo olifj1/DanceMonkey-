@@ -1,12 +1,12 @@
-// Avatar editor: pick a part (tap it on the avatar or in the list), then
-// change its colour, size and position. Left and right parts change together
+// Avatar editor: tap a part (on the avatar or in the list) and its sheet opens
+// with its colour, size and position. Left and right parts change together
 // unless "Both sides" is off.
 (function () {
   const DM = window.DM;
   const App = DM.App;
-  if (!App) return; // the scene failed to start
+  if (!App || !DM.Editors) return; // the scene failed to start
 
-  const { el, slider, toggle, colourField } = DM.UI;
+  const { el, button, iconButton, section, slider, toggle, colourField, seg } = DM.UI;
   const GROUPS = ['Body', 'Face', 'Hair', 'Clothes'];
 
   // Slider settings per shape kind. show: how the value is written for people.
@@ -41,142 +41,136 @@
     { i: 2, label: 'Back / front', min: -0.3, max: 0.3 },
   ];
 
-  function poseRow() {
-    const row = el('div', 'chips');
-    for (const [id, label] of [['stand', 'Stand'], ['tpose', 'T-pose'], ['dance', 'Dance']]) {
-      const b = el('button', 'chip' + (App.state.pose === id ? ' on' : ''), label);
-      b.type = 'button';
-      b.addEventListener('click', () => App.setPose(id));
-      row.append(b);
-    }
-    const wrap = el('div', 'field');
-    wrap.append(el('div', 'field-label', 'Pose'), row);
-    return wrap;
+  function bar(barEl) {
+    barEl.append(
+      DM.Deck.titleBlock('Avatar', 'Tap a part to change it'),
+      seg([['stand', 'Stand'], ['tpose', 'T-pose'], ['dance', 'Dance']], App.state.pose, (v) => App.setPose(v), 'Pose'),
+      iconButton('more', 'Avatar options', openOptions)
+    );
   }
 
-  function listPage(panel) {
-    panel.append(poseRow());
-    panel.append(el('p', 'hint', 'Tap a part on the avatar, or choose one here.'));
+  function render(body) {
     for (const g of GROUPS) {
       const parts = App.parts.filter((p) => p.group === g);
       if (!parts.length) continue;
-      panel.append(el('h4', 'group', g));
+      body.append(section(g));
+      const grid = el('div', 'part-grid');
       for (const p of parts) {
-        const row = el('div', 'part-row' + (p.show === false ? ' hidden-part' : ''));
-        const pick = el('button', 'part-pick');
-        pick.type = 'button';
+        const chip = button('', 'part-chip' + (p.show === false ? ' dim' : '') + (App.state.selected === p.id ? ' on' : ''), () => App.select(p.id));
+        chip.dataset.part = p.id;
         const sw = el('span', 'swatch');
         sw.style.background = p.colour;
-        pick.append(sw, el('span', 'part-name', p.name));
-        pick.addEventListener('click', () => App.select(p.id));
-        const eye = el('button', 'eye', p.show === false ? 'Show' : 'Hide');
-        eye.type = 'button';
-        eye.addEventListener('click', () => {
-          p.show = p.show === false;
-          App.partChanged(p, { shape: false });
-          DM.Editors.render();
-        });
-        row.append(pick, eye);
-        panel.append(row);
+        chip.append(sw, el('span', null, p.name));
+        grid.append(chip);
       }
+      body.append(grid);
     }
-    if (App.hasPreviousAvatar()) {
-      const swap = el('button', 'wide', 'Swap with the previous avatar');
-      swap.type = 'button';
-      swap.addEventListener('click', () => {
-        if (confirm('Swap to the avatar you had before the new look? You can swap back the same way.')) App.swapPreviousAvatar();
-      });
-      panel.append(swap);
-    }
-    const reset = el('button', 'danger wide', 'Reset the whole avatar');
-    reset.type = 'button';
-    reset.addEventListener('click', () => {
-      if (confirm('Put every part back to how it started? This can’t be undone.')) App.resetAvatar();
-    });
-    panel.append(reset);
   }
 
-  function partPage(panel, part) {
-    const back = el('button', 'back', '‹ All parts');
-    back.type = 'button';
-    back.addEventListener('click', () => App.select(null));
-    panel.append(back, el('h3', 'part-title', part.name));
+  function openOptions() {
+    DM.Sheet.open({
+      id: 'avatar-options',
+      title: 'Avatar',
+      sub: 'The whole avatar',
+      icon: 'user',
+      render(b) {
+        if (App.hasPreviousAvatar()) {
+          b.append(
+            button('Swap with the previous avatar', 'btn wide', () => {
+              if (confirm('Swap to the avatar you had before the new look? You can swap back the same way.')) App.swapPreviousAvatar();
+            }, 'refresh')
+          );
+        }
+        b.append(
+          el('p', 'hint', 'Every part can be changed: tap it on the avatar or in the list.'),
+          button('Reset the whole avatar', 'btn danger wide', () => {
+            if (confirm('Put every part back to how it started? This can’t be undone.')) App.resetAvatar();
+          }, 'reset')
+        );
+      },
+    });
+  }
 
-    const targets = () => App.editTargets(part);
-    const flags = el('div', 'toggles');
-    flags.append(
-      toggle('Show', part.show !== false, (on) => {
-        targets().forEach((t) => {
-          t.show = on;
-          App.partChanged(t, { shape: false });
-        });
-      })
-    );
-    if (part.pair) {
-      flags.append(
-        toggle('Both sides', App.state.bothSides, (on) => {
-          App.state.bothSides = on;
-        })
-      );
-    }
-    panel.append(flags);
-
-    panel.append(
-      colourField('Colour', part.colour, (value) => {
-        targets().forEach((t) => {
-          t.colour = value;
-          App.partChanged(t, { shape: false });
-        });
-      })
-    );
-
-    panel.append(el('h4', 'group', 'Size'));
-    for (const s of SIZE[part.kind] || []) {
-      panel.append(
-        slider(s.label, part[s.f], s.min, s.max, s.step, s.show, (v) => {
-          targets().forEach((t) => {
-            t[s.f] = v;
-            App.partChanged(t);
-          });
-        })
-      );
-    }
-
-    if (part.at) {
-      panel.append(el('h4', 'group', 'Position'));
-      for (const p of POSITION) {
-        panel.append(
-          slider(p.label, part.at[p.i], p.min, p.max, 0.002, cm, (v) => {
+  function partSheet(part) {
+    DM.Sheet.open({
+      id: 'part',
+      title: part.name,
+      sub: `${part.group}${part.pair ? ' · left and right' : ''}`,
+      swatch: part.colour,
+      onClose: () => App.select(null),
+      render(b) {
+        const targets = () => App.editTargets(part);
+        const flags = el('div', 'switches');
+        flags.append(
+          toggle('Show', part.show !== false, (on) => {
             targets().forEach((t) => {
-              if (!t.at) return;
-              // The other side's copy mirrors left / right.
-              t.at[p.i] = t === part || p.i !== 0 ? v : -v;
-              App.partChanged(t);
+              t.show = on;
+              App.partChanged(t, { shape: false });
             });
+            DM.Editors.render();
           })
         );
-      }
-    }
-
-    const reset = el('button', 'wide', 'Reset this part');
-    reset.type = 'button';
-    reset.addEventListener('click', () => App.resetPart(part));
-    panel.append(reset);
+        if (part.pair) flags.append(toggle('Both sides', App.state.bothSides, (on) => (App.state.bothSides = on)));
+        b.append(flags);
+        b.append(
+          colourField('Colour', part.colour, (value) => {
+            targets().forEach((t) => {
+              t.colour = value;
+              App.partChanged(t, { shape: false });
+            });
+            const sw = document.querySelector('#sheet-icon .swatch');
+            if (sw) sw.style.background = value;
+          })
+        );
+        b.append(section('Size'));
+        for (const s of SIZE[part.kind] || []) {
+          b.append(
+            slider(s.label, part[s.f], s.min, s.max, s.step, s.show, (v) => {
+              targets().forEach((t) => {
+                t[s.f] = v;
+                App.partChanged(t);
+              });
+            })
+          );
+        }
+        if (part.at) {
+          b.append(section('Position'));
+          for (const p of POSITION) {
+            b.append(
+              slider(p.label, part.at[p.i], p.min, p.max, 0.002, cm, (v) => {
+                targets().forEach((t) => {
+                  if (!t.at) return;
+                  // The other side's copy mirrors left / right.
+                  t.at[p.i] = t === part || p.i !== 0 ? v : -v;
+                  App.partChanged(t);
+                });
+              })
+            );
+          }
+        }
+        b.append(button('Reset this part', 'btn wide', () => App.resetPart(part), 'reset'));
+      },
+    });
   }
 
   DM.Editors.register({
     id: 'avatar',
     label: 'Avatar',
-    render(panel) {
-      const part = App.state.selected && App.partById(App.state.selected);
-      if (part) partPage(panel, part);
-      else listPage(panel);
-      panel.scrollTop = 0;
-    },
+    icon: 'user',
+    accent: '#a78bfa',
+    bar,
+    render,
+    leave: () => App.select(null),
   });
 
   App.on((what) => {
     if (!DM.Editors.isOpen('avatar')) return;
-    if (what === 'select' || what === 'pose') DM.Editors.render();
+    if (what === 'select') {
+      const part = App.state.selected && App.partById(App.state.selected);
+      if (part) partSheet(part);
+      else if (DM.Sheet.isOpen('part')) DM.Sheet.close();
+      DM.Deck.render();
+    }
+    if (what === 'pose') DM.Deck.renderBar();
   });
 })();

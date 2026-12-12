@@ -7,10 +7,10 @@
       "what": "The avatar's parts: shape, size, position, colour and shown/hidden. { version, design, onlySaved?, parts }",
       "writtenBy": "game/avatar-data.js"
     },
-    "dancemonkey.editor.tab": {
+    "dancemonkey.deck.v1": {
       "store": "sessionStorage",
       "scope": "transient",
-      "what": "Which editor tab was open in Make mode.",
+      "what": "The screen last open in each mode: { play, make, game } (replaces dancemonkey.editor.tab).",
       "writtenBy": "editors/editor-shell.js"
     },
     "dancemonkey.capture.settings.v1": {

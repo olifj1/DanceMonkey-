@@ -114,12 +114,12 @@ with sync_playwright() as p:
             page.wait_for_timeout(1500)
             page.evaluate("DM.App.selectLight('spot.L')")
             page.wait_for_timeout(300)
-            title = page.locator('.part-title').all_text_contents()
+            title = page.locator('#sheet-title').all_text_contents()
             print(f'{name}: light page ->', title)
             if title != ['Spotlight (left)']:
                 problems.append(f'{name}: light page did not open: {title}')
             # Sliders: brightness, beam, soft edge, then the lamp's left / right.
-            page.locator('.dock-panel input[type=range]').nth(3).evaluate(
+            page.locator('#sheet-body input[type=range]').nth(3).evaluate(
                 "el => { el.value = 3.5; el.dispatchEvent(new Event('input')); }")
             page.wait_for_timeout(600)
             page.reload()
@@ -149,6 +149,8 @@ with sync_playwright() as p:
             if first[0] is not True or first[1] == '#ff0000' or first[2] is not True:
                 problems.append(f'{name}: redesign switch-over wrong: {first}')
             page.on('dialog', lambda d: d.accept())
+            page.get_by_label('Avatar options').click()
+            page.wait_for_timeout(300)
             page.get_by_text('Swap with the previous avatar').click()
             page.wait_for_timeout(600)
             page.reload()
@@ -162,13 +164,13 @@ with sync_playwright() as p:
             # Import the CMU sample as a take, then dance it in Play.
             page.evaluate("DM.Editors.open('capture')")
             page.wait_for_timeout(200)
-            page.locator('.capture input[type=file]:not([accept])').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'cmu_60_01_start.bvh'))
+            page.locator('input.bvh-input').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'cmu_60_01_start.bvh'))
             page.wait_for_timeout(1500)
             info = page.get_by_text('Imported').all_text_contents()
             print(f'{name}: import ->', info)
             if not info:
                 problems.append(f'{name}: BVH import did not finish')
-            page.locator('.take-row .eye').first.click()
+            page.locator('.take-row .row-trail .btn').first.click()
             page.wait_for_timeout(1500)
             state = page.evaluate("[DM.App.state.mode, DM.App.state.clip && DM.App.state.clip.source]")
             print(f'{name}: dancing ->', state)
@@ -200,7 +202,7 @@ with sync_playwright() as p:
         if action == 'face':
             # Switch tabs from Catch the stars to Copy the face, then play without a camera.
             if 'game=face' not in path:
-                page.locator('.game-tab[data-game=face]').click()
+                page.locator('.deck-tab[data-screen="game.face"]').click()
                 page.wait_for_timeout(400)
             vis = page.evaluate("[document.getElementById('face-ui').hidden, document.getElementById('catch-ui').hidden, DM.App.state.liveMirror, DM.App.state.pose]")
             print(f'{name}: face tab (face hidden, catch hidden, mirror, pose) ->', vis)
@@ -236,9 +238,9 @@ with sync_playwright() as p:
             # Importing a video offline: the video is kept and listed to process later.
             page.evaluate("DM.Editors.open('capture')")
             page.wait_for_timeout(200)
-            page.locator('.capture input[type=file][accept="video/*"]').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-clip.webm'))
+            page.locator('input.video-input').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-clip.webm'))
             page.wait_for_timeout(2500)
-            info = page.locator('.capture .hint').all_text_contents()
+            info = page.locator('#deck-body .hint').all_text_contents()
             kept = [t for t in info if 'video is kept' in t]
             print(f'{name}: after importing offline ->', kept)
             if not kept:
@@ -254,9 +256,13 @@ with sync_playwright() as p:
                 const take = rec.toTake('Filmed');
                 await DM.Takes.attachVideo(take, vids[0].id);
                 DM.App.emit('takes');
-                // Wait for the list to redraw (slow in the test browser).
+                // Wait for the list to redraw (slow in the test browser), then open the take's sheet.
+                const sel = `.take-row[data-take="${take.id}"]`;
+                for (let i = 0; i < 30 && !document.querySelector(sel); i++) await new Promise((r) => setTimeout(r, 100));
+                document.querySelector(sel).click();
                 for (let i = 0; i < 30 && !document.querySelector('.take-extra'); i++) await new Promise((r) => setTimeout(r, 100));
                 const extra = document.querySelectorAll('.take-extra').length;
+                DM.Sheet.close();
                 await DM.Takes.removeVideo(vids[0].id);
                 const after = await DM.Takes.get(take.id);
                 return [extra, !!after, after && after.videoId, (await DM.Takes.listVideos()).length];
@@ -275,10 +281,10 @@ with sync_playwright() as p:
             st = page.evaluate('''() => {
                 const s = DM.App.state;
                 const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
-                return [s.songId, DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5 && s.beat > 55, document.getElementById('song-pick').value];
+                return [s.songId, DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5 && s.beat > 55, document.querySelector('#deck-bar .pos-label').textContent.includes('Seize')];
             }''')
             print(f'{name}: song, playing, dance on the beat, picker ->', st)
-            if st != ['builtin.seize-the-day', True, True, 'builtin.seize-the-day']:
+            if st != ['builtin.seize-the-day', True, True, True]:
                 problems.append(f'{name}: music not driving the dance: {st}')
             # A take recorded to the song plays in step with it.
             sync = page.evaluate('''async () => {
@@ -294,19 +300,22 @@ with sync_playwright() as p:
             print(f'{name}: take in step with its song ->', sync)
             if sync != [True, True, True]:
                 problems.append(f'{name}: take not in step with its song: {sync}')
-            page.select_option('#song-pick', '')
+            page.locator('.deck-tab[data-screen="play.music"]').click()
+            page.wait_for_timeout(300)
+            page.get_by_text('No music', exact=True).click()
             page.wait_for_timeout(300)
             if page.evaluate("DM.Music.playing()"):
                 problems.append(f'{name}: choosing No music should stop the music')
-            page.select_option('#song-pick', 'builtin.seize-the-day')
+            page.get_by_text('Seize The Day', exact=True).click()
+            page.wait_for_timeout(300)
             page.evaluate("DM.App.chooseDance('test')")
             page.wait_for_timeout(600)
         if action == 'songs':
             page.evaluate("DM.Editors.open('songs')")
             page.wait_for_timeout(600)
-            page.locator('.dock-panel .part-pick').first.click()
+            page.locator('.row[data-song]').first.click()
             page.wait_for_timeout(500)
-            title = page.locator('.part-title').all_text_contents()
+            title = page.locator('#sheet-title').all_text_contents()
             page.get_by_role('button', name='+1', exact=True).click()
             page.wait_for_timeout(500)
             page.reload()
@@ -319,7 +328,7 @@ with sync_playwright() as p:
             # Import a 100 BPM test song: its beat is found.
             page.evaluate("DM.Editors.open('songs')")
             page.wait_for_timeout(600)
-            page.locator('.dock-panel input[type=file][accept="audio/*"]').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-100bpm.mp3'))
+            page.locator('input[type=file][accept="audio/*"]').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-100bpm.mp3'))
             page.wait_for_timeout(3000)
             found = page.evaluate("DM.Songs.list().then(l => l.filter(s => !s.builtIn).map(s => [s.name, s.bpm]))")
             print(f'{name}: imported ->', found)
@@ -341,12 +350,12 @@ with sync_playwright() as p:
                 const song = DM.App.state.song;
                 const peaks = song ? await DM.Songs.peaks(song) : null;
                 const box = document.getElementById('tl-canvas').getBoundingClientRect();
-                return [getComputedStyle(document.getElementById('timeline')).display, box.width > 300 && box.height > 80,
+                return [document.getElementById('tl-canvas').isConnected, box.width > 300 && box.height > 120,
                         r.name, r.blocks.length > 10, song && song.id, !!peaks && peaks.data.length > 3000,
-                        DM.App.state.dance === 'routine:' + r.id, document.querySelectorAll('.move-chip').length];
+                        DM.App.state.dance === 'routine:' + r.id, DM.Moves.list().length];
             }''')
             print(f'{name}: timeline shown, sized, routine, blocks, song, waveform, dancing it, moves ->', st)
-            if st != ['flex', True, 'Demo routine', True, 'builtin.seize-the-day', True, True, 14]:
+            if st != [True, True, 'Demo routine', True, 'builtin.seize-the-day', True, True, 14]:
                 problems.append(f'{name}: Routines tab not set up: {st}')
             # Scrub on the bar numbers: the beat and the music follow.
             box = page.locator('#tl-canvas').bounding_box()
@@ -370,23 +379,29 @@ with sync_playwright() as p:
                 problems.append(f'{name}: timeline play not working: {pl}')
             if action == 'routines':
                 page.click('#tl-play')
-                # A new routine: choose a move, tap the track, it's saved.
-                page.get_by_role('button', name='New', exact=True).click()
-                page.wait_for_timeout(800)
-                page.locator('.move-chip[data-move="test.robot"]').click()
+                # A new routine from the routine sheet; add a move from the moves sheet; it's saved.
+                page.click('#routine-name')
                 page.wait_for_timeout(300)
+                page.get_by_role('button', name='New', exact=True).click()
+                page.wait_for_timeout(1200)
+                page.click('#add-move')
+                page.wait_for_timeout(300)
+                page.locator('#sheet-body .tile[data-move="test.robot"]').click()
+                page.wait_for_timeout(300)
+                page.click('#add-at-playhead')
+                page.wait_for_timeout(500)
+                # Tap the block: its sheet opens. Make it 4 bars and mirror it, then close the sheet.
+                box = page.locator('#tl-canvas').bounding_box()
                 xy = page.evaluate("(() => { const tl = DM.RoutineEditor.timeline; return [tl.xOf(1), tl.trackTop() + 25]; })()")
                 page.mouse.click(box['x'] + xy[0], box['y'] + xy[1])
-                page.wait_for_timeout(300)
-                # Tap the move again to stop adding; tap the block to open it; make it 4 bars and mirror it.
-                page.locator('.move-chip[data-move="test.robot"]').click()
-                page.mouse.click(box['x'] + xy[0] + 20, box['y'] + xy[1])
-                page.wait_for_timeout(300)
-                title = page.locator('.part-title').all_text_contents()
+                page.wait_for_timeout(400)
+                title = page.locator('#sheet-title').all_text_contents()
                 page.get_by_role('button', name='4 bars', exact=True).click()
                 page.wait_for_timeout(200)
                 page.get_by_text('Mirror (swap left and right)').click()
                 page.wait_for_timeout(200)
+                page.click('#sheet-close')
+                page.wait_for_timeout(300)
                 # Drag it two bars along.
                 xy2 = page.evaluate("(() => { const tl = DM.RoutineEditor.timeline; return [tl.xOf(4), tl.xOf(12), tl.trackTop() + 25]; })()")
                 page.mouse.move(box['x'] + xy2[0], box['y'] + xy2[2])
@@ -402,20 +417,20 @@ with sync_playwright() as p:
                 if title != ['Robot'] or saved != ['Test routine', [['test.robot', 8, 16, True]]]:
                     problems.append(f'{name}: placing / editing a block went wrong: {title} {saved}')
                 # Leave it showing the demo for the screenshot.
-                page.evaluate("DM.Editors.open('routines')")
+                page.click('#routine-name')
                 page.wait_for_timeout(300)
-                page.locator('.routine-pick').select_option(index=0)
+                page.locator('#sheet-body .row[data-routine]').first.click()
                 page.wait_for_timeout(2000)
                 page.evaluate("DM.RoutineEditor.timeline.show(20)")
                 page.wait_for_timeout(300)
         if action == 'routine-play':
             # Play dances a routine chosen in the picker, to its song.
-            opts = page.evaluate("[...document.querySelectorAll('#dance-pick option')].map(o => o.value)")
-            rid = next((o for o in opts if o.startswith('routine:')), None)
-            if not rid:
-                problems.append(f'{name}: no routine in the Play picker: {opts}')
+            page.wait_for_timeout(500)
+            rows = page.locator('.row[data-dance^="routine:"]')
+            if not rows.count():
+                problems.append(f'{name}: no routine in the Play list')
             else:
-                page.select_option('#dance-pick', rid)
+                rows.first.click()
                 page.wait_for_timeout(1500)
                 page.evaluate("DM.Music.seek(20)")
                 page.wait_for_timeout(800)
@@ -428,9 +443,6 @@ with sync_playwright() as p:
             # What the scene looks like while the camera runs (simulated: no real camera here).
             page.evaluate("DM.Editors.open('capture')")
             page.evaluate('''() => {
-                document.body.classList.add('capturing');
-                document.querySelector('.capture-pip').hidden = false;
-                document.querySelector('.capture-pip-caption').textContent = 'Tracking';
                 DM.App.setPose('live');
                 DM.App.setLivePose(DM.TestPoses.testDance(1.0));
             }''')
@@ -440,9 +452,9 @@ with sync_playwright() as p:
             page.wait_for_timeout(200)
         if action == 'capture':
             # Starting the camera offline should give a friendly message, not a crash.
-            page.get_by_text('Start camera').click()
+            page.click('#start-camera')
             page.wait_for_timeout(2500)
-            msg = page.locator('.capture-status').inner_text()
+            msg = page.locator('#deck-body .status-line').inner_text()
             print(f'{name}: status after Start camera ->', msg)
             if 'internet' not in msg:
                 problems.append(f'{name}: unexpected camera status: {msg}')
@@ -464,9 +476,9 @@ with sync_playwright() as p:
             print(f'{name}: takes listed ->', rows)
             if rows != 1:
                 problems.append(f'{name}: expected 1 take in the list, saw {rows}')
-            page.locator('.take-row .eye').first.click()
+            page.locator('.take-row .row-trail .btn').first.click()
             page.wait_for_timeout(900)
-            state = page.evaluate("[DM.App.state.mode, DM.App.state.dance, document.getElementById('dance-pick').value, DM.App.state.time > 0]")
+            state = page.evaluate("[DM.App.state.mode, DM.App.state.dance, document.querySelector('.row.on[data-dance]') && document.querySelector('.row.on[data-dance]').dataset.dance, DM.App.state.time > 0]")
             print(f'{name}: after ▶ ->', state)
             if state != ['play', take_id, take_id, True]:
                 problems.append(f'{name}: take did not start dancing: {state}')
@@ -475,14 +487,14 @@ with sync_playwright() as p:
             box = page.locator('#stage').bounding_box()
             page.mouse.click(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.3)
             page.wait_for_timeout(400)
-            title = page.locator('.part-title').all_text_contents()
+            title = page.locator('#sheet-title').all_text_contents()
             print(f'{name}: tapped part ->', title)
             if title != ['Head']:
                 problems.append(f'{name}: tapping the head opened {title}')
             # Editing a left part changes the right one too, and survives a reload.
             page.evaluate("DM.App.select('hand.L')")
             page.wait_for_timeout(100)
-            page.locator('.dock-panel input[type=range]').first.evaluate(
+            page.locator('#sheet-body input[type=range]').first.evaluate(
                 "el => { el.value = 0.1; el.dispatchEvent(new Event('input')); }")
             page.wait_for_timeout(600)
             page.reload()

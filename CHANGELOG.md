@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.14.0 — 13 December 2026
+- **New start screen** from the owner's *Dance Break* artwork (`art/start-dance-break.jpg`, cropped above its painted
+  button): the artwork fills the screen, with a glowing neon **START** button (cyan to magenta, gently pulsing) that
+  opens the studio on the Routine, and a small **Games** button under it. In landscape the artwork sits on the left
+  and the buttons on the right.
+
 ## 0.13.0 — 12 December 2026
 - **The middle view keeps the timeline:** the Routine's bar and timeline (with the move blocks) in a low strip along
   the bottom, without the tabs, so you can see which move is playing. It replaces the bar with just a scrubber.

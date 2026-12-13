@@ -6,35 +6,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#0a0b0f">
+  <meta name="theme-color" content="#0a031b">
   <title>Dance Monkey</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon2-192.png">
-  <link rel="stylesheet" href="style.css?v=0.11.0">
+  <link rel="stylesheet" href="style.css?v=0.14.0">
 </head>
 <body class="home">
-  <main class="home-card">
-    <div class="home-head">
-      <img class="home-icon" src="icon2-192.png" alt="" width="64" height="64">
-      <div>
-        <h1>Dance Monkey</h1>
-        <p class="tagline">Learn a dance, then make your own.</p>
-      </div>
-    </div>
-    <nav class="home-links">
-      <a class="home-link" href="play.html?mode=play" style="--c: #60a5fa">
-        <span class="lead"><i data-icon="play" data-size="24"></i></span>
-        <span><strong>Dance studio</strong><span>Your routine, avatar, moves, songs and stage</span></span>
-        <span class="go"><i data-icon="next"></i></span>
-      </a>
-      <a class="home-link" href="play.html?mode=game" style="--c: #facc15">
-        <span class="lead"><i data-icon="gamepad" data-size="24"></i></span>
-        <span><strong>Games</strong><span>Catch the stars, copy the face</span></span>
-        <span class="go"><i data-icon="next"></i></span>
-      </a>
-    </nav>
-    <p class="version">Version <span id="version">0.13.0</span> · in development</p>
-  </main>
+  <div class="start-art" role="img" aria-label="Dance Break: a dancer in neon light"></div>
+  <div class="start-foot">
+    <a class="start-btn" href="play.html?mode=play" aria-label="Start"><span><b>START</b></span></a>
+    <a class="start-games" href="play.html?mode=game"><i data-icon="gamepad" data-size="16"></i>Games</a>
+    <p class="version">Version <span id="version">0.14.0</span></p>
+  </div>
   <script src="editors/icons.js?v=0.11.0"></script>
   <script src="register-sw.js?v=0.1.0"></script>
 </body>

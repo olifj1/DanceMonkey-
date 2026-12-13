@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.13.0** (see `CHANGELOG.md`).
+Current version: **0.14.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -42,7 +42,7 @@ Current version: **0.13.0** (see `CHANGELOG.md`).
 ## Layout
 | Path | What |
 |---|---|
-| `index.html` | Start page: Dance studio and Games |
+| `index.html` | Start screen: the artwork (`art/start-dance-break.jpg`), a neon START (the studio) and a small Games button |
 | `play.html` | The scene. `?mode=make` (the studio), `?mode=play` (the studio, opened on the Routine) or `?mode=game` (games, `&game=catch` or `face`) |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
@@ -84,6 +84,7 @@ Current version: **0.13.0** (see `CHANGELOG.md`).
 | `editors/routine-editor.js` | The Routine (the studio's main screen): transport, timeline, block / moves / routine sheets |
 | `editors/songs-editor.js` | Songs tab: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
 | `music/` | Built-in songs (`library.json` lists them with BPM and first beat) |
+| `art/` | Artwork (the start screen). Cache-first by URL: a changed picture needs a new `?v=` (in `style.css` and `sw.js`) |
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/smoke_test.py` | Headless check of every page |

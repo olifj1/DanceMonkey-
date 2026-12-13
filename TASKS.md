@@ -101,8 +101,9 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 - Steps for versions before 0.10.0 describe the old light layout: the same things now live in the deck under the
   dancer (and its pop-up sheets), as below.
-- **0.13.0 one studio, the views, loop, the timeline and the new look (0.9.0–0.11.0):**
-  1. **Home:** *Dance studio* and *Games*. The studio opens on the Routine.
+- **0.14.0 start screen, one studio, the views, loop, the timeline and the new look (0.9.0–0.11.0):**
+  1. **Start screen:** the Dance Break artwork fills the screen; the neon START glows and opens the studio on the
+     Routine; the small Games button opens the games. Portrait and landscape. Airplane mode: the artwork still shows.
   2. **Navigation:** the long **Routine** button along the bottom, and above it a carousel you can slide sideways:
      Avatar, Capture, Moves, Songs, Lighting, Staging, Scenery, Dancers. *Soon* ones open a card saying what they'll do.
      Clear enough? Easy to hit?

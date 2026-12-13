@@ -11,6 +11,7 @@ const CORE_SHELL = [
   './',
   './index.html',
   './play.html',
+  './art/start-dance-break.jpg?v=1',
   './style.css',
   './manifest.json',
   './register-sw.js',

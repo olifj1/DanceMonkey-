@@ -52,7 +52,8 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = f'http://127.0.0.1:{srv.server_port}/'
 
 PAGES = [
-    ('home', 'index.html', None, (844, 390)),
+    ('home', 'index.html', 'home', (844, 390)),
+    ('home-portrait', 'index.html', 'home', (390, 844)),
     ('play-landscape', 'play.html?mode=play', None, (844, 390)),
     ('make-landscape', 'play.html?mode=make', 'tap', (844, 390)),
     ('make-portrait', 'play.html?mode=make', None, (390, 844)),
@@ -523,6 +524,19 @@ with sync_playwright() as p:
             print(f'{name}: drag on blocks (slid along, blocks unchanged, chosen, sheet) ->', slid)
             if slid != [True, True, False, False]:
                 problems.append(f'{name}: dragging across blocks should slide the view: {slid}')
+        if action == 'home':
+            # The start screen: the artwork loaded, Start goes to the studio, Games is there.
+            st = page.evaluate('''async () => {
+                const img = new Image();
+                img.src = 'art/start-dance-break.jpg?v=1';
+                await img.decode().catch(() => {});
+                const start = document.querySelector('.start-btn').getBoundingClientRect();
+                return [img.naturalWidth, document.querySelector('.start-btn').getAttribute('href'),
+                        !!document.querySelector('.start-games'), start.bottom <= innerHeight && start.top >= 0 && start.width > 200];
+            }''')
+            print(f'{name}: start screen (art width, start link, games, start in view) ->', st)
+            if st != [941, 'play.html?mode=play', True, True]:
+                problems.append(f'{name}: start screen wrong: {st}')
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).
             page.evaluate("DM.Editors.open('capture')")

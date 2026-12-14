@@ -27,6 +27,8 @@
     heelL: 29, heelR: 30, toeL: 31, toeR: 32,
   };
   const SEEN = 0.5; // visibility needed to trust a landmark
+  const HOLD = 20; // a lost limb keeps its last pose this many frames (2/3 s at 30 a second)…
+  const FADE = 15; // …then eases to the standing pose over this many
   const HEAD_PITCH = 0.3; // the nose sits below the ears: tilt the head back up by this (radians)
   const FLOOR_Y = 0.02; // lowest foot point in the rest pose
 
@@ -120,6 +122,8 @@
     this.rest = restPose || { root: [0, 0, 0], rot: {} };
     this.dir = {};
     for (const b of skel.bones) this.dir[b.name] = v3.norm(v3.sub(b.tail, b.head));
+    this.last = {}; // each limb bone's last seen rotation (relative to its parent)
+    this.unseen = {}; // calls since each was last seen
   }
 
   // pts: converted (and usually smoothed) landmarks. Returns a pose, or null
@@ -149,25 +153,72 @@
     }
     W.neck = q.slerp(W.chest, W.head, 0.5);
 
-    const rest = (name, parent) => q.mul(W[parent], this.rest.rot[name] || [0, 0, 0, 1]);
+    // A limb the tracker lost: hold its last pose for a moment (HOLD calls, about a second), then ease to the
+    // standing pose over FADE calls, instead of snapping to it.
+    const shown = new Set();
+    const rest = (name, parent) => {
+      const n = (this.unseen[name] = (this.unseen[name] || 0) + 1);
+      const restLocal = this.rest.rot[name] || [0, 0, 0, 1];
+      const last = this.last[name];
+      const k = last ? Math.min(1, Math.max(0, (n - HOLD) / FADE)) : 1;
+      return q.mul(W[parent], k >= 1 ? restLocal : q.slerp(last, restLocal, k));
+    };
     const aim = (name, parent, from, to) => {
       const cur = q.rotate(W[parent], this.dir[name]);
       W[name] = q.mul(q.fromTo(cur, v3.sub(to, from)), W[parent]);
+      this.unseen[name] = 0;
+      shown.add(name);
     };
+    // Turn a bone about its own length so its `side` (a direction across the bone, in rest axes) points as near
+    // `want` as it can; `weight` 0–1 (twist is only trusted when the limb is bent enough to show it).
+    const twist = (name, side, want, weight) => {
+      if (!(weight > 0)) return;
+      const d = q.rotate(W[name], this.dir[name]);
+      const cur = q.rotate(W[name], side);
+      const a = v3.sub(cur, v3.scale(d, v3.dot(cur, d)));
+      const b = v3.sub(want, v3.scale(d, v3.dot(want, d)));
+      if (v3.len(a) < 1e-6 || v3.len(b) < 1e-6) return;
+      const ang = Math.atan2(v3.dot(d, v3.cross(a, b)), v3.dot(a, b));
+      W[name] = q.normalise(q.mul(q.axisAngle(d, ang * weight), W[name]));
+    };
+    // How much a joint is bent (radians) → how far to trust its twist (none under 15°, fully over 35°).
+    const bentWeight = (u, v) => {
+      const c = v3.dot(v3.norm(u), v3.norm(v));
+      const ang = Math.acos(Math.max(-1, Math.min(1, c)));
+      const t = Math.max(0, Math.min(1, (ang - 0.26) / 0.35));
+      return t * t * (3 - 2 * t);
+    };
+    const hinge = (bone, bend) => v3.norm(v3.cross(this.dir[bone], bend)); // rest-axes side of a hinge
 
     for (const s of ['L', 'R']) {
       const sh = LM['shoulder' + s], el = LM['elbow' + s], wr = LM['wrist' + s];
-      const hand = v3.scale(v3.add(P(LM['index' + s]), P(LM['pinky' + s])), 0.5);
+      const ix = LM['index' + s], pk = LM['pinky' + s];
+      const hand = v3.scale(v3.add(P(ix), P(pk)), 0.5);
       if (seen(sh, el)) aim('upperArm.' + s, 'chest', P(sh), P(el));
       else W['upperArm.' + s] = rest('upperArm.' + s, 'chest');
+      // Upper arm twist: the elbow bends forwards in the rest pose, so its hinge must match the arm's bend.
+      if (seen(sh, el, wr)) {
+        const up = v3.sub(P(el), P(sh));
+        const lo = v3.sub(P(wr), P(el));
+        twist('upperArm.' + s, hinge('upperArm.' + s, [0, 0, 1]), v3.cross(up, lo), bentWeight(up, lo));
+      }
       if (seen(el, wr)) aim('lowerArm.' + s, 'upperArm.' + s, P(el), P(wr));
       else W['lowerArm.' + s] = rest('lowerArm.' + s, 'upperArm.' + s);
-      if (seen(wr, LM['index' + s], LM['pinky' + s])) aim('hand.' + s, 'lowerArm.' + s, P(wr), hand);
-      else W['hand.' + s] = rest('hand.' + s, 'lowerArm.' + s);
+      if (seen(wr, ix, pk)) {
+        // Hand twist from across the knuckles (index → little finger; in the rest pose that's backwards).
+        aim('hand.' + s, 'lowerArm.' + s, P(wr), hand);
+        twist('hand.' + s, [0, 0, -1], v3.sub(P(pk), P(ix)), 1);
+      } else W['hand.' + s] = rest('hand.' + s, 'lowerArm.' + s);
 
       const hp = LM['hip' + s], kn = LM['knee' + s], an = LM['ankle' + s], toe = LM['toe' + s];
       if (seen(hp, kn)) aim('upperLeg.' + s, 'hips', P(hp), P(kn));
       else W['upperLeg.' + s] = rest('upperLeg.' + s, 'hips');
+      // Thigh twist: the knee bends backwards.
+      if (seen(hp, kn, an)) {
+        const th = v3.sub(P(kn), P(hp));
+        const sn = v3.sub(P(an), P(kn));
+        twist('upperLeg.' + s, hinge('upperLeg.' + s, [0, 0, -1]), v3.cross(th, sn), bentWeight(th, sn));
+      }
       if (seen(kn, an)) aim('lowerLeg.' + s, 'upperLeg.' + s, P(kn), P(an));
       else W['lowerLeg.' + s] = rest('lowerLeg.' + s, 'upperLeg.' + s);
       if (seen(an, toe)) aim('foot.' + s, 'lowerLeg.' + s, P(an), P(toe));
@@ -180,6 +231,7 @@
       const w = W[b.name] || [0, 0, 0, 1];
       rot[b.name] = b.parent < 0 ? w : q.normalise(q.mul(conj(W[this.skel.bones[b.parent].name]), w));
     }
+    for (const name of shown) this.last[name] = rot[name];
     const pose = { root: [0, 0, 0], rot };
     pose.root[1] = groundOffset(this.skel, pose);
     return pose;

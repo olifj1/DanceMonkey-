@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.22.0 — 14 December 2026 (plan step H: better retargeting)
+- **Twist:** upper arms and thighs now turn about their own length to match the way the elbow and knee bend (an arm
+  bent up in front, a knee turned out), and hands turn to match the knuckles. Before, limbs only pointed the right
+  way and could look wrung. Used live too.
+- **Lost limbs hold:** when the tracker loses an arm or leg for a moment, it keeps its last pose for about two thirds
+  of a second and then eases back to standing, instead of snapping straight down. Used live too.
+- **Feet stay put:** in takes made after filming (one video or two), a foot that's planted no longer shuffles about
+  with the tracker's jitter; slides, steps and travel are kept.
+
 ## 0.21.0 — 14 December 2026 (plan step G: both views into one dance)
 - **The whole two-phone workflow is automatic now:** record on the director; the camera phone records too and sends
   its video; the two are lined up by sound; then both videos are tracked and **put together into one dance**, with no

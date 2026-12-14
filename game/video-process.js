@@ -170,11 +170,12 @@
   }
 
   // ---- 3. Into a take ---------------------------------------------------------------
-  function toTake(frames, skel, name, { smoothing = 'medium', travel = 1, aspect = 4 / 3, source = 'video', model = 'heavy' } = {}) {
+  function toTake(frames, skel, name, { smoothing = 'medium', travel = 1, aspect = 4 / 3, source = 'video', model = 'heavy', footLock = true } = {}) {
     const cleaned = clean(frames, { smoothing });
     const retargeter = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand());
     const mover = new DM.Travel({ amount: travel || 1 });
     const recorder = new DM.Takes.Recorder(skel, { model, source });
+    const out = [];
     for (const f of cleaned) {
       if (!f.world) continue;
       const pose = retargeter.pose(DM.Retarget.convert(f.world));
@@ -187,8 +188,11 @@
         }
         pose.root[1] += move.y;
       }
-      recorder.add(f.t, pose, f.raw || f.world);
+      out.push({ t: f.t, pose, raw: f.raw || f.world });
     }
+    // Planted feet stay put (DM.FootLock), then into the take.
+    if (DM.FootLock && footLock) DM.FootLock.apply(skel, out);
+    for (const f of out) recorder.add(f.t, f.pose, f.raw);
     if (recorder.frames() < 10) throw new Error('Nobody could be seen clearly enough in the video.');
     return recorder.toTake(name);
   }

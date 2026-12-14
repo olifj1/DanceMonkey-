@@ -890,7 +890,8 @@ with sync_playwright() as p:
                     await new Promise((r) => setTimeout(r, 200));
                     const all = await DM.Takes.listVideos();
                     const a = all.find((v) => v.pair && v.pair.id === pairId && v.pair.view === 1);
-                    if (a && a.takeId) break;
+                    const b2 = all.find((v) => v.pair && v.pair.id === pairId && v.pair.view === 2);
+                    if (a && a.takeId && b2 && b2.takeId) break; // both marked (the second a moment after the first)
                 }
                 const all = await DM.Takes.listVideos();
                 const a = all.find((v) => v.pair && v.pair.id === pairId && v.pair.view === 1);

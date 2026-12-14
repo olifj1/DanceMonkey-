@@ -126,7 +126,7 @@ the sheet** (forgotten, or covered), the positions are worked out from her body 
 by both cameras), with her height from the avatar settings for scale: works, but less sure; the sheet makes it
 reliable and also gives the true floor for the feet.
 
-**G. Combining the views into one dance.** Both videos are tracked frame by frame (Heavy model; about twice as long
+**G. Combining the views into one dance** (done in 0.21.0). Both videos are tracked frame by frame (Heavy model; about twice as long
 as one video). For every joint in every frame, its 3D position is worked out from both views (weighted by how sure
 each view is); where only one camera sees it, that view's guess is used; left / right swaps are caught by checking
 which pairing fits both views better; bone lengths are held steady; feet are planted while they're down; then gaps

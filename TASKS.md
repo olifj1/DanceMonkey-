@@ -127,6 +127,15 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **0.14.1 fixes:** record two or three videos in a row (*Video, then process*): every one processes. Landscape
   camera view: the drawn body lines up with her, including at the sides.
 
+- **0.21.0 the full two-phone workflow** (the big one; phones linked, sheet found, a project with a song):
+  1. Director: Capture → Start camera → Record, dance for 20–30 s, Stop. Don't touch anything else.
+  2. Watch: *Waiting for the second camera's video…* → it arrives → *lined up by their sound* → *Tracking the first
+     video… / the second video… / Putting the two views together* → *Both views put together into “…” (placed with
+     the sheet)*. Tell me roughly how long each part took.
+  3. Tap the take: compare it with a one-phone take of the same moves. Check especially: turning round, side-on moves,
+     walking towards / away from the director phone, and a jump.
+  4. Do one more without finding the sheet first (Unlink and link again): it should say *placed from the dancer*.
+  5. In Clip mode: the combined take should land in the routine at the right bars.
 - **0.20.0 calibration sheet** (two phones linked):
   1. Director: *Two phones* → *Print the sheet* → print at actual size. Check the line measures 10 cm.
   2. Put the phones where you'd film (each 2–3 m from the middle, up to about 90° apart). Hold the sheet up flat at
@@ -169,7 +178,6 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 ## Next
 The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
-- **G. Combining two views** into one dance (3D from both, swaps caught, feet planted).
 - **H. Better retargeting** for every source (twist, foot locking, holding lost limbs).
 Then:
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview

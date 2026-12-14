@@ -10,7 +10,7 @@
   const mb = (bytes) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
   DM.CaptureTakes = {
-    init({ list: takesList, processVideo, stopCamera }) {
+    init({ list: takesList, processVideo, processPair, stopCamera }) {
       let refreshes = 0; // two refreshes can overlap: only the newest may draw
       let videoById = new Map();
       async function refreshTakes() {
@@ -224,7 +224,16 @@
           render(b) {
             b.append(
               el('p', 'hint', 'Processing tracks every frame carefully and turns the video into a dance. It takes a minute or two.'),
-              button('Process it now', 'btn primary wide', async () => {
+              ...(v.pair
+                ? [
+                    button('Put both views together', 'btn primary wide', () => {
+                      DM.Sheet.close();
+                      processPair(v.pair.id, { name: v.name.replace(/ \(second camera\)$/, '') });
+                    }, 'wand'),
+                    el('p', 'hint', 'Filmed by two phones: putting both views together gives a truer dance (it takes about twice as long). Or process just this one:'),
+                  ]
+                : []),
+              button(v.pair ? 'Process this view only' : 'Process it now', v.pair ? 'btn wide' : 'btn primary wide', async () => {
                 DM.Sheet.close();
                 const full = await DM.Takes.getVideo(v.id);
                 if (full) processVideo(full.blob, v.name, { videoId: v.id });

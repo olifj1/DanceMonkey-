@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.18.0 — 14 December 2026 (plan step D: recording on both phones)
+- **Both phones record together.** Once linked, the camera phone shows its back camera (with sound) and waits; the
+  screen stays on. When the director records (with two phones linked, recording is always video, with sound), the
+  camera phone starts too, and stops when the director stops.
+- **The camera phone's video comes over by itself**, with progress on both phones (*Getting the second camera's
+  video… 40%*). Lost pieces are asked for again; if the link drops and the phones link again, it carries on where
+  it stopped. The camera phone keeps its own copy too.
+- The second camera's video is saved on the director next to the first, marked *Second camera*; the director's own
+  take says *filmed by 2 phones*. Both carry the same pair id and their start times on the director's clock (the
+  phones' clocks are compared when they link: a rough line-up; the sound does the exact one next, step E).
+- Putting the two views together into one dance is step G; until then each video processes on its own as before.
+
 ## 0.17.0 — 14 December 2026 (plan step C: pairing two phones)
 - **Two phones.** Capture → settings → *Two phones* links a second phone as a camera, directly over Wi-Fi (no server,
   no account):

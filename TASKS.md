@@ -127,6 +127,14 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **0.14.1 fixes:** record two or three videos in a row (*Video, then process*): every one processes. Landscape
   camera view: the drawn body lines up with her, including at the sides.
 
+- **0.18.0 recording on both phones** (linked as in 0.17.0, a project with a song):
+  1. On the camera phone, the *Two phones* sheet shows its camera picture and *Ready*. Stand it to the side of the
+     dancer. The screen should stay on.
+  2. On the director: Capture → Start camera → Record (the music plays). The camera phone says *Recording…*.
+  3. Stop. The director says *Getting the second camera's video…* with a percentage, then that it arrived; the camera
+     phone says *Sent*. In the takes list: the take (*filmed by 2 phones*) and *Second camera · not processed*.
+  4. Tap the second camera's video: it plays, with sound. Tell me how long the sending took for a 30-second take.
+  5. Try turning the camera phone's Wi-Fi off and on during sending, then link again: it should carry on.
 - **0.17.0 two phones** (both phones on the same Wi-Fi, the app updated on both):
   1. Phone A: Capture → settings → *Two phones* → *Use another phone as a camera*: a QR code appears.
   2. Phone B: open the iPhone Camera app and point it at the code: tap the link; Safari opens the app and shows
@@ -151,7 +159,6 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 ## Next
 The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
-- **D. Synced recording** on both phones and the Camera phone's video sent to the Director.
 - **E. Lining the videos up** by their sound, automatically.
 - **F. Calibration sheet** (printed marker on the floor), with the body as a back-up.
 - **G. Combining two views** into one dance (3D from both, swaps caught, feet planted).

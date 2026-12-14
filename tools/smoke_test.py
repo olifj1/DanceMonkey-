@@ -78,6 +78,7 @@ PAGES = [
     ('clips', 'play.html?mode=make', 'clips', (844, 390)),
     ('clip-record', 'play.html?mode=make', 'clip-record', (390, 844)),
     ('pairing', 'play.html?mode=make', 'pairing', (390, 844)),
+    ('duo', 'play.html?mode=make', 'duo', (390, 844)),
     ('routines-landscape', 'play.html?mode=make', 'routines', (844, 390)),
     ('routines-portrait', 'play.html?mode=make', 'routines-look', (390, 844)),
     ('routine-play', 'play.html?mode=play', 'routine-play', (844, 390)),
@@ -694,6 +695,49 @@ with sync_playwright() as p:
             if not (link and 'pair=' in link and answer and not cleaned and roles == ['director', 'camera']
                     and '"from":"camera"' in got[0] and '"from":"director"' in got[1]):
                 problems.append(f'{name}: pairing wrong: {link} {answer} {roles} {got}')
+            cam.close()
+        if action == 'duo':
+            # Two phones recording: link directly, sync clocks, the camera page records with sound, stops, and its
+            # video comes over (some chunks dropped on purpose, so the receiver must ask again) and is saved.
+            cam = ctx.new_page()
+            cam.on('pageerror', lambda e, n=name: problems.append(f'{n} (camera): page error {e}'))
+            cam.on('console', lambda m, n=name: m.type == 'error' and not expected(m.text + str(m.location)) and problems.append(f'{n} (camera): console {m.text}'))
+            cam.goto(base + path)
+            cam.wait_for_timeout(1200)
+            for pg in (page, cam):
+                pg.evaluate("DM.Link.iceServers = []; DM.Link.gatherMs = 1200")
+            offer = page.evaluate("DM.Link.host()")
+            answer = cam.evaluate("(code) => DM.Link.join(code)", offer)
+            page.evaluate("(code) => DM.Link.accept(code)", answer)
+            page.wait_for_function("DM.Link.state() === 'open'", timeout=15000)
+            cam.wait_for_function("DM.Duo.cameraState() === 'ready'", timeout=8000)
+            cam.evaluate("DM.Pair.open()")
+            page.evaluate("DM.LinkFiles.dropEvery = 7")
+            offset = page.evaluate("DM.Duo.sync()")
+            origins = page.evaluate("performance.timeOrigin") - cam.evaluate("performance.timeOrigin")
+            page.evaluate("DM.Duo.start({ pairId: 'pair-test', name: 'Duo take' })")
+            cam.wait_for_function("DM.Duo.cameraState() === 'recording'", timeout=5000)
+            page.wait_for_timeout(2500)
+            cam.screenshot(path=os.path.join(OUT, f'{name}-camera.png'))
+            page.evaluate("DM.Duo.stop('pair-test')")
+            try:
+                page.wait_for_function("DM.Takes.listVideos().then(v => window.__v = v.find(x => x.pair && x.pair.id === 'pair-test' && x.pair.clock)) && window.__v", timeout=30000, polling=300)
+            except Exception:
+                print('duo debug', page.evaluate("JSON.stringify([DM.LinkFiles.pending(), DM.Duo.status(), DM.Link.state()])"), cam.evaluate("JSON.stringify([DM.LinkFiles.outgoing(), DM.Duo.status(), DM.Duo.cameraState()])"))
+                raise
+            got = page.evaluate("window.__v && { size: window.__v.size, view: window.__v.pair.view, start: window.__v.pair.start, name: window.__v.name }")
+            local = cam.evaluate("DM.Takes.listVideos().then(v => (v.find(x => x.pair && x.pair.id === 'pair-test' && !x.pair.clock) || {}).size)")  # same origin: both pages share one database
+            cam.wait_for_function("DM.Duo.cameraState() === 'ready'", timeout=8000)
+            audio = cam.evaluate('''async () => {
+                const v = (await DM.Takes.listVideos()).find((x) => x.pair && x.pair.id === 'pair-test' && x.pair.clock);
+                const full = await DM.Takes.getVideo(v.id);
+                const el = document.createElement('video'); el.muted = true; el.src = URL.createObjectURL(full.blob);
+                await new Promise((ok) => { el.onloadedmetadata = ok; el.onerror = ok; });
+                return full.blob.type;
+            }''')
+            print(f'{name}: clock offset vs page origins, video arrived, same size as sent, type ->', round(offset + origins * 0 , 1), round(origins, 1), got, local, audio)
+            if not got or got['size'] != local or got['view'] != 2 or got['start'] is None or abs(offset - origins) > 30 or 'video' not in str(audio):
+                problems.append(f'{name}: two-phone recording wrong: offset {offset} vs {origins}, {got}, {local}, {audio}')
             cam.close()
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the studio, Games is there.

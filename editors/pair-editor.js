@@ -193,6 +193,13 @@
           on: true,
         })
       );
+      if (DM.Link.role() === 'camera') {
+        // This phone films: its preview, and what it's doing.
+        const box = el('div', 'duo-box');
+        box.append(DM.Duo.cameraView());
+        body.append(el('p', 'pair-step duo-state', DM.Duo.status() || 'Starting the camera…'), box);
+        body.append(el('p', 'hint', 'Stand this phone where it sees the whole dancer from the side or the front corner. Keep this screen open.'));
+      } else if (DM.Duo.status()) body.append(el('p', 'pair-step', DM.Duo.status()));
       const test = button('Check again', 'btn', () => DM.Link.ping(), 'refresh');
       const off = button('Unlink', 'btn', () => {
         DM.Link.close();
@@ -231,6 +238,12 @@
   }
 
   App.on((what) => {
+    if (what === 'duo') {
+      // Only the status line changes: update it without rebuilding (keeps the preview playing).
+      const line = body && body.querySelector('.duo-state');
+      if (line) line.textContent = DM.Duo.status();
+      return;
+    }
     if (what !== 'link') return;
     if (DM.Link.state() === 'open' && step !== 'linked') message = '';
     draw();

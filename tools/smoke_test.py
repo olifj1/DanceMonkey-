@@ -75,6 +75,8 @@ PAGES = [
     ('songs-tab', 'play.html?mode=make', 'songs', (844, 390)),
     ('songs-portrait', 'play.html?mode=make', 'songs', (390, 844)),
     ('projects', 'play.html?mode=make', 'projects', (390, 844)),
+    ('clips', 'play.html?mode=make', 'clips', (844, 390)),
+    ('clip-record', 'play.html?mode=make', 'clip-record', (390, 844)),
     ('routines-landscape', 'play.html?mode=make', 'routines', (844, 390)),
     ('routines-portrait', 'play.html?mode=make', 'routines-look', (390, 844)),
     ('routine-play', 'play.html?mode=play', 'routine-play', (844, 390)),
@@ -573,6 +575,88 @@ with sync_playwright() as p:
             print(f'{name}: no-song hint, song after Use, takes order, music choice ->', 'no song yet' in hint, song, order, 'Seize The Day' in music)
             if 'no song yet' not in hint or song != 'builtin.seize-the-day' or order[:4] != ['#Second project', 'Project take', '#Other takes', 'Old take'] or 'Seize The Day' not in music:
                 problems.append(f'{name}: projects wrong: {song} {order}')
+        if action == 'clips':
+            # A clip recorded over bars 3–4 goes into the routine as a take block; a second take
+            # replaces it and keeps the first; the block sheet lists both; Watch it loops and plays it.
+            page.wait_for_timeout(800)
+            res = page.evaluate('''async () => {
+                const r = DM.Project.active();
+                const song = await DM.Project.song();
+                const range = DM.Project.range({ mode: 'clip', bars: 2 }, { beat: 9.5, loop: null });
+                const times = DM.Project.times(range, song);
+                const make = async (name) => {
+                    const rec = new DM.Takes.Recorder(DM.App.skel);
+                    for (let i = 0; i <= 150; i++) rec.add(i / 30, DM.TestPoses.testDance(i / 15), []);
+                    const t = rec.toTake(name);
+                    t.song = { id: song.id, start: times.start };
+                    t.clip = range;
+                    t.projectId = r.id;
+                    await DM.Takes.save(t);
+                    DM.Routines.placeTake(r, t, range.from, range.to, { bpm: song.bpm, takeFrom: 0 });
+                    return t;
+                };
+                const a = await make('Clip one');
+                const b = await make('Clip two');
+                DM.Routines.save();
+                DM.App.emit('routines');
+                DM.Editors.open('routines');
+                const block = r.blocks.find((x) => x.moveId === 'take:' + b.id);
+                const pose = DM.Routines.sample(r, range.from + 1);
+                return { range, start: times.start > 0, block: !!block, alts: block && block.alts, a: a.id, pose: !!(pose && pose.rot && pose.root) };
+            }''')
+            page.wait_for_timeout(600)
+            page.evaluate("DM.RoutineEditor.timeline.opts && 0")
+            page.evaluate('''() => { const r = DM.Project.active(); const b = r.blocks.find((x) => String(x.moveId).startsWith('take:')); DM.RoutineEditor.timeline.reveal(b.beat); }''')
+            sheet = page.evaluate('''async () => {
+                await DM.Routines.loadTakes(DM.Project.active());
+                const b = DM.Project.active().blocks.find((x) => String(x.moveId).startsWith('take:'));
+                DM.RoutineEditor.openBlock(b);
+                await new Promise((ok) => setTimeout(ok, 500));
+                return [document.querySelector('#sheet-title') ? document.querySelector('#sheet-title').textContent : '', document.querySelectorAll('.take-alts .row').length];
+            }''')
+            page.screenshot(path=os.path.join(OUT, f'{name}-sheet.png'))
+            page.evaluate("DM.Sheet.close()")
+            page.evaluate("DM.RoutineEditor.showRange(8, 16)")
+            page.wait_for_timeout(1200)
+            watch = page.evaluate("[DM.RoutineEditor.playing(), JSON.stringify(DM.RoutineEditor.loop()), DM.App.state.beat >= 7.9 && DM.App.state.beat < 16]")
+            print(f'{name}: range, placed, alts, pose, sheet, watching ->', res['range'], res['block'], res['alts'], res['pose'], sheet, watch)
+            ok = (res['range'] == {'from': 8, 'to': 16} and res['block'] and res['alts'] == [res['a']] and res['pose']
+                  and sheet[0] == 'Clip two' and sheet[1] == 2 and watch[0] and '"from":8' in watch[1] and watch[2])
+            if not ok:
+                problems.append(f'{name}: clips wrong: {res} {sheet} {watch}')
+        if action == 'clip-record':
+            # Clip mode with the loop on bar 2: counts in on the music, records just that bar,
+            # stops by itself and puts the take into the routine at bar 2 (camera pretended).
+            page.wait_for_timeout(800)
+            page.evaluate('''() => {
+                DM.Project.cursor.beat = 4;
+                DM.Project.cursor.loop = { on: true, from: 4, to: 8 };
+                DM.Editors.open('capture');
+                DM.CaptureEditor.pretend();
+            }''')
+            page.wait_for_timeout(400)
+            page.click('#record-mode button[data-v="clip"]')
+            page.wait_for_timeout(200)
+            label = page.locator('.range-text').inner_text()
+            page.screenshot(path=os.path.join(OUT, f'{name}-ready.png'))
+            page.click('#record')
+            page.evaluate('''() => { window.__feed = setInterval(() => { const t = performance.now() / 1000; DM.CaptureEditor.frame({ t, pose: DM.TestPoses.testDance(t * 2), world: [], image: null }); }, 33); }''')
+            page.wait_for_timeout(700)
+            counting = page.evaluate("DM.CaptureEditor.state()")
+            page.screenshot(path=os.path.join(OUT, f'{name}-counting.png'))
+            page.wait_for_function("!DM.CaptureEditor.state().recording && !DM.CaptureEditor.state().counting && document.querySelector('.clip-done:not([hidden])')", timeout=20000)
+            page.evaluate("clearInterval(window.__feed)")
+            page.screenshot(path=os.path.join(OUT, f'{name}-done.png'))
+            res = page.evaluate('''async () => {
+                const takes = await DM.Takes.list();
+                const t = await DM.Takes.get(takes.find((x) => x.clip).id);
+                const b = DM.Project.active().blocks.find((x) => String(x.moveId).startsWith('take:'));
+                return { clip: t && t.clip, dur: t && t.duration, song: t && t.song && +t.song.start.toFixed(2), music: DM.Music.time(), block: b && [b.beat, b.beats, +b.takeFrom.toFixed(2)] };
+            }''')
+            print(f'{name}: label, counting, take, block ->', label, counting['counting'], res)
+            if label != 'Clip: bar 2' or not counting['counting'] or res['clip'] != {'from': 4, 'to': 8} or not res['song'] \
+                    or not res['block'] or res['block'][:2] != [4, 4] or abs(res['block'][2]) > 0.2 or not (1.5 < res['dur'] < 2.6):
+                problems.append(f'{name}: clip recording wrong: {label} {counting} {res}')
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the studio, Games is there.
             st = page.evaluate('''async () => {

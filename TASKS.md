@@ -127,14 +127,21 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **0.14.1 fixes:** record two or three videos in a row (*Video, then process*): every one processes. Landscape
   camera view: the drawn body lines up with her, including at the sides.
 
+- **0.16.0 recording to the song** (with a project that has a song):
+  1. Routine: put the playhead on bar 3, tap the loop button so bars 3–4 are looped. Capture → Start camera → *Clip*:
+     the line says *Clip: bars 3–4*. Tap Record: the song starts a bar early with 4, 3, 2, 1 on the beats, records the
+     two bars and stops by itself. *Put in the routine at bars 3–4* → *Watch it* loops it in the Routine, in time.
+  2. Record the same bars again: the block now uses the new take; its sheet's *Its takes* lists both; tap the older
+     one to swap back.
+  3. ‹ › on the Clip line moves the range; *Free* records from the playhead bar until Stop.
+  4. Settings → *Record as video* + *Clip*: after processing, the clip is put into the routine the same way.
+  5. Joins between moves and a clip look smooth; a clip in the middle of a long move leaves both ends.
 - **0.15.0 projects:** the routine's name → project sheet: song, rename, duplicate, delete, *New project*, open another.
   Capture: start the camera and record: the project's song plays. Its takes list this project's takes first. Songs:
   the project's song is at the top; *Use* on another makes it the project's song (the Routine follows).
 
 ## Next
 The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
-- **B. Recording to the song:** *Free* (from the playhead, with count-in) and *Clip* (a range of bars, count-in,
-  stops by itself, saved as a clip and put into the routine). Take blocks in routines.
 - **C. Pairing two phones with QR codes** (Director and Camera; direct over Wi-Fi).
 - **D. Synced recording** on both phones and the Camera phone's video sent to the Director.
 - **E. Lining the videos up** by their sound, automatically.

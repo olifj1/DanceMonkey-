@@ -10,7 +10,7 @@
 
   const SETTINGS_KEY = 'dancemonkey.capture.settings.v1';
   const settings = Object.assign(
-    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true, travel: 1, recordAs: 'live', music: 'project' },
+    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true, travel: 1, recordAs: 'live', music: 'project', recordMode: 'free', clipBars: 'loop', putInRoutine: true },
     DM.Storage.read(SETTINGS_KEY) || {}
   );
   const saveSettings = () => DM.Storage.write(SETTINGS_KEY, settings);
@@ -29,7 +29,8 @@
   const isRecording = () => !!(recorder || videoRec);
   let recSong = null; // { id, start } for the take being recorded to music
 
-  let countdownTimer = 0;
+  let countdownTimer = 0; // counting in (seconds without music, or the music's count-in bar)
+  let plan = null; // { from, to, start, stop, countFrom, song } for the recording under way (see DM.Project.range)
   let shownSeconds = -1;
   let lastStatus = '';
 
@@ -151,9 +152,15 @@
     }
     recordBtn = button('Record', 'btn rec', () => (isRecording() || countdownTimer ? stopRecording() : beginCountdown()), 'record');
     recordBtn.id = 'record';
+    const mode = DM.UI.seg([['free', 'Free'], ['clip', 'Clip']], settings.recordMode, (v) => {
+      settings.recordMode = v;
+      saveSettings();
+      showRange();
+    }, 'Record mode');
+    mode.id = 'record-mode';
     const off = iconButton('power', 'Camera off', () => stopCamera());
     off.id = 'camera-off';
-    barEl.append(recordBtn, el('span', 'bar-spacer'), iconButton('settings', 'Camera settings', openSettings), off);
+    barEl.append(recordBtn, mode, el('span', 'bar-spacer'), iconButton('settings', 'Camera settings', openSettings), off);
     syncButtons();
   }
 
@@ -161,11 +168,12 @@
   function render(body) {
     if (running || starting) {
       const view = el('div', 'camera-view');
-      view.append(status, preview, recInfo);
+      view.append(status, rangeRow, clipDone, preview, recInfo);
+      showRange();
       body.append(view);
       return;
     }
-    body.append(status, proc, recInfo);
+    body.append(status, proc, recInfo, clipDone);
     body.append(section('Takes'), takesList);
     const imports = el('div', 'btn-row');
     imports.append(
@@ -218,7 +226,16 @@
           }),
           el('p', 'hint', 'Video is more accurate: every frame is tracked carefully after you stop, which takes a minute or two.'),
           music,
-          chips('Count in', [[0, 'Off'], [3, '3 s'], [5, '5 s']], settings.countdown, (v) => {
+          chips('Clip length', [['loop', 'The Routine’s loop'], [2, '2 bars'], [4, '4 bars'], [8, '8 bars'], [16, '16 bars']], settings.clipBars, (v) => {
+            settings.clipBars = v === 'loop' ? 'loop' : Number(v);
+            saveSettings();
+          }),
+          toggle('Put clips in the routine', settings.putInRoutine, (on) => {
+            settings.putInRoutine = on;
+            saveSettings();
+          }),
+          el('p', 'hint', 'Clip records just that part of the song (counting in on the music for a bar), stops by itself, and puts the take into the routine at that place. Record it again to try another take: the newest is used, the others are kept.'),
+          chips('Count in (no music)', [[0, 'Off'], [3, '3 s'], [5, '5 s']], settings.countdown, (v) => {
             settings.countdown = Number(v);
             saveSettings();
           }),
@@ -383,26 +400,118 @@
     countdownEl.hidden = false;
   }
 
-  function beginCountdown() {
+  // ---- Where to record: from the Routine's playhead (Free) or a range of bars (Clip) ----
+  const rangeRow = el('div', 'range-row');
+  const rangeText = el('span', 'range-text', '');
+  const rangeBack = iconButton('prev', 'Earlier', () => moveRange(-1));
+  const rangeNext = iconButton('next', 'Later', () => moveRange(1));
+  rangeRow.append(rangeBack, rangeText, rangeNext);
+  const bars = (from, to) => `bar${to - from > 4 ? 's' : ''} ${Math.floor(from / 4) + 1}${to - from > 4 ? `–${Math.ceil(to / 4)}` : ''}`;
+  function currentRange() {
+    return DM.Project.range({ mode: settings.recordMode, bars: settings.clipBars });
+  }
+  function showRange() {
+    const r = currentRange();
+    rangeText.textContent = settings.recordMode === 'clip' ? `Clip: ${bars(r.from, r.to)}` : `From bar ${Math.floor(r.from / 4) + 1}, until you stop`;
+  }
+  function moveRange(dir) {
+    if (isRecording() || countdownTimer) return;
+    const r = currentRange();
+    const step = settings.recordMode === 'clip' ? r.to - r.from : 4;
+    const c = DM.Project.cursor;
+    if (settings.recordMode === 'clip' && c.loop && c.loop.on && settings.clipBars === 'loop') {
+      const len = c.loop.to - c.loop.from;
+      const from = Math.max(0, c.loop.from + dir * len);
+      if (DM.RoutineEditor) DM.RoutineEditor.setLoop(from, from + len);
+      else c.loop = { on: true, from, to: from + len };
+    }
+    c.beat = Math.max(0, r.from + dir * step);
+    showRange();
+  }
+
+  // After a clip: what happened, and a button to see it in the routine.
+  const clipDone = el('div', 'clip-done');
+  clipDone.hidden = true;
+  function clipSaved(text, from, to) {
+    clipDone.replaceChildren(
+      el('span', null, text),
+      button('Watch it', 'btn primary', () => {
+        stopCamera();
+        DM.Deck.open('routines');
+        if (DM.RoutineEditor && DM.RoutineEditor.showRange) DM.RoutineEditor.showRange(from, to);
+      }, 'play')
+    );
+    clipDone.hidden = false;
+  }
+
+  // ---- Counting in and recording ---------------------------------------------------
+  let watch = 0; // animation frame watching the music (count-in beats, the clip's end)
+  async function beginCountdown() {
     if (!running) return;
-    let left = settings.countdown;
-    const tick = () => {
-      if (left <= 0) {
+    clipDone.hidden = true;
+    const song = settings.music === 'none' ? null : await DM.Project.song().catch(() => null);
+    if (settings.recordMode === 'clip' && !song) {
+      recInfo.textContent = 'Clip needs the project’s song: choose one in Songs (and Music while recording: the project’s song).';
+      return;
+    }
+    if (!song) {
+      // No music: count in seconds, then record until Stop.
+      plan = null;
+      let left = settings.countdown;
+      const tick = () => {
+        if (left <= 0) {
+          countdownTimer = 0;
+          showCount(null);
+          startRecording();
+          return;
+        }
+        showCount(String(left));
+        left -= 1;
+        countdownTimer = setTimeout(tick, 1000);
+      };
+      tick();
+      syncButtons();
+      return;
+    }
+    // With music: the song starts a bar before the part to record and counts it in on the beat.
+    const range = currentRange();
+    plan = Object.assign(range, DM.Project.times(range, song), { song });
+    countdownTimer = -1;
+    syncButtons();
+    await startMusic(plan.countFrom);
+    if (!running || countdownTimer !== -1) return stopMusic();
+    if (!recSong) {
+      countdownTimer = 0;
+      plan = null;
+      syncButtons();
+      return;
+    }
+    const spb = 60 / song.bpm;
+    let shown = '';
+    const loop = () => {
+      watch = requestAnimationFrame(loop);
+      const t = DM.Music.time();
+      if (countdownTimer) {
+        const left = plan.start - t;
+        if (left > 0.02) {
+          const text = String(Math.min(4, Math.ceil(left / spb)));
+          if (text !== shown) showCount((shown = text));
+          return;
+        }
         countdownTimer = 0;
         showCount(null);
         startRecording();
         return;
       }
-      showCount(String(left));
-      left -= 1;
-      countdownTimer = setTimeout(tick, 1000);
+      // The clip's end: stop by itself.
+      if (plan && plan.stop !== null && t >= plan.stop) stopRecording();
+      else if (!DM.Music.playing() && isRecording()) stopRecording(); // the song ended
     };
-    tick();
-    syncButtons();
+    watch = requestAnimationFrame(loop);
   }
 
   async function startRecording() {
-    await startMusic();
+    if (!plan) await startMusic();
     if (!running) {
       stopMusic();
       return;
@@ -413,14 +522,29 @@
     }
     recorder = new DM.Takes.Recorder(App.skel, { model: settings.model, source: 'live' });
     shownSeconds = -1;
-    recInfo.textContent = 'Recording 0:00';
+    recInfo.textContent = plan && plan.stop !== null ? `Recording ${bars(plan.from, plan.to)}` : 'Recording 0:00';
     syncButtons();
   }
 
+  // Put a clip's take into the routine where it was recorded (unless turned off).
+  function placeClip(take, clip, songInfo) {
+    const project = DM.Project.active();
+    if (!project || !clip || !songInfo || !settings.putInRoutine) return false;
+    const spb = 60 / songInfo.bpm;
+    const takeFrom = songInfo.offset + clip.from * spb - take.song.start; // below 0: the first frame came late (it holds)
+    DM.Routines.placeTake(project, take, clip.from, clip.to, { bpm: songInfo.bpm, takeFrom });
+    DM.Routines.save();
+    App.emit('routines');
+    return true;
+  }
+
   async function stopRecording() {
+    cancelAnimationFrame(watch);
     if (countdownTimer) {
       clearTimeout(countdownTimer);
       countdownTimer = 0;
+      plan = null;
+      stopMusic();
       showCount(null);
       recInfo.textContent = '';
       syncButtons();
@@ -431,7 +555,9 @@
       return;
     }
     const rec = recorder;
+    const was = plan;
     recorder = null;
+    plan = null;
     stopMusic();
     syncButtons();
     if (!rec) return;
@@ -441,11 +567,15 @@
     }
     try {
       const count = (await DM.Takes.list()).length;
-      const take = rec.toTake(`Take ${count + 1}`);
+      const isClip = was && was.stop !== null;
+      const take = rec.toTake(isClip ? `${DM.Project.active().name}: ${bars(was.from, was.to)}` : `Take ${count + 1}`);
       if (recSong && recSong.start !== null) take.song = recSong;
       take.projectId = DM.Project.id();
+      if (isClip) take.clip = { from: was.from, to: was.to };
       await DM.Takes.save(take);
+      const placed = isClip && take.song && placeClip(take, take.clip, was.song);
       recInfo.textContent = `Saved “${take.name}” (${time(take.duration)}).`;
+      if (placed) clipSaved(`Put in the routine at ${bars(was.from, was.to)}.`, was.from, was.to);
       App.emit('takes');
     } catch (err) {
       console.warn(err);
@@ -473,7 +603,7 @@
       recInfo.textContent = `Video recording couldn’t start: ${err.message || err}`;
       return;
     }
-    const rec = { mr, chunks: [], started: performance.now(), timer: 0, song: null };
+    const rec = { mr, chunks: [], started: performance.now(), timer: 0, song: null, plan };
     mr.addEventListener('dataavailable', (e) => e.data && e.data.size && rec.chunks.push(e.data));
     mr.start(1000);
     // The video starts now: note where the music is.
@@ -487,8 +617,10 @@
   }
 
   async function stopVideoRecording() {
+    cancelAnimationFrame(watch);
     const rec = videoRec;
     videoRec = null;
+    plan = null;
     clearInterval(rec.timer);
     stopMusic();
     syncButtons();
@@ -508,12 +640,15 @@
     // Free the phone for processing.
     stopCamera();
     const count = (await DM.Takes.list()).length;
-    processVideo(blob, `Take ${count + 1}`, { song: rec.song });
+    const p = rec.plan;
+    const clip = p && p.stop !== null ? { from: p.from, to: p.to } : null;
+    const name = clip ? `${DM.Project.active().name}: ${bars(clip.from, clip.to)}` : `Take ${count + 1}`;
+    processVideo(blob, name, { song: rec.song, clip, songInfo: p && p.song });
   }
 
   // Save the video first (so nothing filmed is lost), then process it into a take.
   // videoId: an already saved video to process again.
-  async function processVideo(blob, name, { videoId = null, song = null, projectId = null } = {}) {
+  async function processVideo(blob, name, { videoId = null, song = null, projectId = null, clip = null, songInfo = null } = {}) {
     if (busy) return;
     busy = true;
     cancelProcessing = false;
@@ -549,8 +684,10 @@
       });
       if (song) take.song = song;
       take.projectId = projectId || DM.Project.id();
+      if (clip) take.clip = clip;
       await DM.Takes.attachVideo(take, id);
       recInfo.textContent = `Processed “${name}” (${time(take.duration)}). Tap it below to watch it.`;
+      if (clip && take.song && songInfo && placeClip(take, clip, songInfo)) clipSaved(`Put in the routine at ${bars(clip.from, clip.to)}.`, clip.from, clip.to);
     } catch (err) {
       console.warn(err);
       const kept = id ? ' The video is kept: process it from the list when you’re ready.' : '';
@@ -588,4 +725,15 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopCamera();
   });
+
+  // For the headless smoke test (no real camera there): pretend the camera runs and feed it frames.
+  DM.CaptureEditor = {
+    pretend() {
+      running = true;
+      setCapturing(true);
+      DM.Editors.render();
+    },
+    frame: (f) => onFrame(f),
+    state: () => ({ recording: isRecording(), counting: !!countdownTimer, plan, info: recInfo.textContent }),
+  };
 })();

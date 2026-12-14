@@ -7,6 +7,11 @@
 // are kept in order. Between blocks the dancer bounces on the spot, and every
 // change blends over half a beat.
 //
+// Take blocks: { moveId: 'take:<takeId>', beat, beats, takeFrom, bpm, alts?, mirror } play a recorded
+// take (a clip) from `takeFrom` seconds into it, at the tempo it was placed with (`bpm`); `alts` are
+// earlier takes of the same bit, to swap back. Takes are loaded into a cache first (`loadTakes`);
+// until then a take block shows the bounce.
+//
 // Saved in localStorage (dancemonkey.routines.v1): { version: 1, seeded, current, routines: [...] }
 // (current: the routine last open in the Routines tab).
 (function () {
@@ -75,8 +80,48 @@
     return tidy({ id: newId(), name, songId, blocks });
   }
 
+  // ---- Takes in routines ----------------------------------------------------------
+  const takeCache = new Map(); // take id -> take
+  const isTake = (block) => String(block.moveId).startsWith('take:');
+  const takeId = (block) => String(block.moveId).slice(5);
+  // Load the takes a routine's blocks use (the ones not already loaded).
+  async function loadTakes(routine) {
+    if (!DM.Takes) return;
+    const ids = new Set();
+    for (const b of routine.blocks) if (isTake(b)) ids.add(takeId(b));
+    for (const id of ids) {
+      if (takeCache.has(id)) continue;
+      try {
+        const t = await DM.Takes.get(id);
+        if (t) takeCache.set(id, t);
+      } catch (err) {
+        /* a missing take plays as the bounce */
+      }
+    }
+  }
+  // What a block shows on the timeline: { name, colour, beats (the move's own length), hold, take }.
+  function info(block) {
+    if (isTake(block)) {
+      const t = takeCache.get(takeId(block));
+      return { name: t ? t.name : 'Take', colour: '#38bdf8', beats: block.beats, hold: true, take: true };
+    }
+    const m = DM.Moves.get(block.moveId);
+    return m ? { name: m.name, colour: m.colour, beats: m.beats, hold: !!m.hold, take: false } : null;
+  }
+  // A take's pose for a beat in its block (already on the floor: marked absolute).
+  function takeRaw(block, beat) {
+    const take = takeCache.get(takeId(block));
+    if (!take) return null;
+    const t = (block.takeFrom || 0) + ((beat - block.beat) * 60) / (block.bpm || 120);
+    const p = DM.Takes.sample(take, t);
+    if (!p) return null;
+    const out = block.mirror ? DM.Rig.mirrorPose(p) : p;
+    return { root: out.root.slice(), rot: out.rot, air: 0, absolute: true };
+  }
+
   // ---- Playing a routine ---------------------------------------------------------
   function blockRaw(block, beat) {
+    if (isTake(block)) return takeRaw(block, beat) || DM.Moves.raw(DM.Moves.IDLE, beat);
     const move = DM.Moves.get(block.moveId);
     if (!move) return DM.Moves.raw(DM.Moves.IDLE, beat);
     const p = DM.Moves.raw(move, beat - block.beat);
@@ -116,9 +161,60 @@
     if (since < BLEND && (where.prev || where.prevIdle)) {
       const before = where.prev ? blockRaw(where.prev, beat) : idle(beat);
       const t = since / BLEND;
-      p = blendRaw(before, p, t * t * (3 - 2 * t));
+      const k = t * t * (3 - 2 * t);
+      // A take is already on the floor: put the other pose on the floor too, then blend.
+      if (before.absolute || p.absolute) {
+        const a = before.absolute ? before : DM.Moves.grounded(before);
+        const b = p.absolute ? p : DM.Moves.grounded(p);
+        return DM.Rig.blendPoses(a, b, k);
+      }
+      p = blendRaw(before, p, k);
     }
-    return DM.Moves.grounded(p);
+    return p.absolute ? { root: p.root, rot: p.rot } : DM.Moves.grounded(p);
+  }
+
+  // Put a take in over [from, to) beats: blocks inside go, blocks across the edges are cut
+  // back. A take block already on exactly that range is replaced (its take kept in `alts`).
+  function placeTake(routine, take, from, to, { bpm, takeFrom }) {
+    const old = routine.blocks.find((b) => isTake(b) && b.beat === from && b.beats === to - from);
+    const alts = old ? [...new Set([takeId(old), ...(old.alts || [])])].filter((id) => id !== take.id) : [];
+    const kept = [];
+    for (const b of routine.blocks) {
+      const end = b.beat + b.beats;
+      if (end <= from || b.beat >= to) kept.push(b);
+      else if (b.beat < from && end > to) {
+        // Across the whole range: keep the bit before and the bit after.
+        const after = Object.assign({}, b, { beat: to, beats: end - to });
+        if (isTake(b)) after.takeFrom = (b.takeFrom || 0) + ((to - b.beat) * 60) / (b.bpm || 120);
+        b.beats = from - b.beat;
+        kept.push(b, after);
+      } else if (b.beat < from) {
+        b.beats = from - b.beat;
+        kept.push(b);
+      } else if (end > to) {
+        if (isTake(b)) b.takeFrom = (b.takeFrom || 0) + ((to - b.beat) * 60) / (b.bpm || 120);
+        b.beats = end - to;
+        b.beat = to;
+        kept.push(b);
+      }
+    }
+    takeCache.set(take.id, take);
+    const block = { moveId: 'take:' + take.id, beat: from, beats: to - from, mirror: false, takeFrom, bpm };
+    if (alts.length) block.alts = alts;
+    kept.push(block);
+    routine.blocks = kept;
+    tidy(routine);
+    return block;
+  }
+
+  // Swap a take block to another of its takes (from `alts`).
+  function swapTake(block, take) {
+    const cur = takeId(block);
+    const alts = new Set([cur, ...(block.alts || [])]);
+    alts.delete(take.id);
+    takeCache.set(take.id, take);
+    block.moveId = 'take:' + take.id;
+    block.alts = [...alts];
   }
 
   const length = (routine) => routine.blocks.reduce((m, b) => Math.max(m, b.beat + b.beats), 0);
@@ -189,6 +285,13 @@
     },
     tidy,
     insert,
+    loadTakes,
+    info,
+    isTake,
+    takeId,
+    placeTake,
+    swapTake,
+    takeCache,
     at,
     sample,
     length,

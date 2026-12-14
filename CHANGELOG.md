@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.16.0 — 14 December 2026 (plan step B: recording to the song)
+- **Free and Clip recording.** With the camera on, Capture's bar has *Free* / *Clip*, and a line under it says where
+  you'll record (‹ › move it).
+  - *Free* starts the project's song a bar before the Routine's playhead bar, counts that bar in on the music
+    (4, 3, 2, 1) and records until you stop.
+  - *Clip* records just a range of bars: the Routine's loop if it's on, or 2 / 4 / 8 / 16 bars from the playhead
+    (Capture settings → *Clip length*). It counts in a bar on the music, records exactly that range and stops by
+    itself.
+- **Clips go into the routine** (settings → *Put clips in the routine*, on by default): the take becomes a blue block
+  over those bars, cutting back any moves there. Record the same bars again and the newest take is used; the earlier
+  ones are kept in the block's sheet (*Its takes*) to swap back. *Watch it* opens the Routine looping that part.
+- Routines can hold **take blocks** (`moveId: 'take:<id>'`, `takeFrom`, `bpm`, `alts`), which blend in and out of the
+  moves around them like any other block. Video clips are put in once they're processed.
+- Without a song (or *Music while recording: none*), recording works as before with the seconds count-in.
+
 ## 0.15.0 — 14 December 2026 (plan step A: projects)
 - **Projects.** A project is a routine and its song (and the takes recorded for it). One project is *active* and every
   screen follows it. The routine's name (under the timeline) opens the project sheet: its song, practice speed and

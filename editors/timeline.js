@@ -361,7 +361,7 @@
         const bx0 = this.xOf(b.beat);
         const bx1 = this.xOf(b.beat + b.beats);
         if (bx1 < 0 || bx0 > w) continue;
-        const move = DM.Moves.get(b.moveId);
+        const move = DM.Routines.info(b);
         const x = bx0 + 1;
         const bw = Math.max(2, bx1 - bx0 - 2);
         g.fillStyle = move ? move.colour : '#888';

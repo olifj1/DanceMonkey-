@@ -89,7 +89,7 @@ plays its song when recording, the Songs tab shows its song at the top (tap anot
 Play and the mini view play it. A **project library** sheet: new, open, rename, duplicate, delete (built on the
 existing routines store; no new key beyond `projectId` on takes, migrated as "none").
 
-**B. Recording to the song: free and clip modes.** Capture's bar gets *Free* / *Clip*.
+**B. Recording to the song: free and clip modes** (done in 0.16.0). Capture's bar gets *Free* / *Clip*.
 - *Free:* starts the song from the Routine's playhead (not always the top), count-in, record until Stop.
 - *Clip:* a range in bars (the Routine's loop range, or chips: 2 / 4 / 8 bars from the playhead). Count-in of one bar
   on the music, records exactly that range, stops by itself, saves a **clip** (a take with `song.start` on the beat

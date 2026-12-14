@@ -124,6 +124,9 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   7. **Avatar, Songs, Lighting, Games** work as before, with details sliding in.
   8. Colours: easy to read? Enough difference between things?
 
+- **0.14.1 fixes:** record two or three videos in a row (*Video, then process*): every one processes. Landscape
+  camera view: the drawn body lines up with her, including at the sides.
+
 ## Next
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview
   looping); they appear in the moves sheet next to the test moves.

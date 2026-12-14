@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.14.0** (see `CHANGELOG.md`).
+Current version: **0.14.1** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -151,6 +151,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   Recordings keep the **raw** landmarks too, so takes can be retargeted again with better methods later.
 - **Mirror:** recorded poses are the dancer's true left and right. "Copy like a mirror" (`state.liveMirror`) only
   changes what's shown live; Play's Mirror button mirrors any dance.
+- The camera view is letterboxed (`object-fit: contain`): draw on the picture's rectangle inside the box (see
+  `drawOverlay`), never on the box.
 - While the camera runs, the Capture screen's deck shows the camera view (`.camera-view`) and its bar holds Record,
   settings and Camera off (`body.capturing` is set too).
 - The camera runs only while the Capture tab is open in Make; leaving the tab, switching to Play or hiding the
@@ -162,7 +164,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   retargets and adds `DM.Travel` like live. Recording uses `MediaRecorder` on `DM.Tracker.stream()` (mp4 preferred,
   2.5 Mb/s); the camera is stopped before processing. The video is saved first (`saveVideo`), then linked to its take
   (`attachVideo`, which replaces an older take of the same video); a video with `takeId: null` is listed as not
-  processed. Processing is one at a time (`busy`).
+  processed. Processing is one at a time (`busy`). **Timestamps:** a landmarker lives for the page and refuses
+  timestamps that don't rise, across videos and live sessions: always go through `DM.Tracker.nextStamp(lm, ms)`
+  (each video starts 1 s after the landmarker's `lastStamp`).
 - **BVH import** (`game/bvh.js`): joint names matched loosely (`NAMES`, `SIDES`); file units scaled so its hip
   height matches our rig; joint positions become tracker-style body points (ears and nose placed from the head
   joint's turn) and go through `Retargeter`, then root x/z travel is added, centred on the clip's average.

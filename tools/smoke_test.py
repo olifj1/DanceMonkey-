@@ -227,6 +227,30 @@ with sync_playwright() as p:
             if not busy:
                 problems.append(f'{name}: tabs should hide during a round')
         if action == 'video':
+            # Processing two videos in a row: the tracker is kept between them and refuses
+            # timestamps that go backwards (the bug that made the second video fail).
+            twice = page.evaluate('''async () => {
+                const real = DM.Tracker.landmarker;
+                const fake = { lastStamp: 0, detectForVideo(v, ms) {
+                    if (ms <= fake.seen) throw new Error('timestamps must rise');
+                    fake.seen = ms;
+                    return { worldLandmarks: [[]], landmarks: [[]] };
+                }, seen: 0 };
+                DM.Tracker.landmarker = async () => fake;
+                try {
+                    const blob = await (await fetch('tools/fixtures/test-clip.webm')).blob();
+                    const a = await DM.VideoProcess.track(blob, {});
+                    const b = await DM.VideoProcess.track(blob, {});
+                    return [a.frames.length > 5, b.frames.length === a.frames.length, b.frames.every((f) => f.world)];
+                } catch (err) {
+                    return String(err.message || err);
+                } finally {
+                    DM.Tracker.landmarker = real;
+                }
+            }''')
+            print(f'{name}: two videos in a row (first, second, every frame read) ->', twice)
+            if twice != [True, True, True]:
+                problems.append(f'{name}: the second video fails: {twice}')
             # The frame-by-frame loop really seeks through a video (a stand-in tracker finds nobody).
             n = page.evaluate('''async () => {
                 const blob = await (await fetch('tools/fixtures/test-clip.webm')).blob();

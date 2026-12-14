@@ -329,6 +329,15 @@
   function drawOverlay(image) {
     const w = preview.clientWidth;
     const h = preview.clientHeight;
+    // The video is shown whole inside the box (letterboxed), so the body points are
+    // placed on the picture's own rectangle, not the box's.
+    const vw = video.videoWidth || w;
+    const vh = video.videoHeight || h;
+    const scale = Math.min(w / vw, h / vh);
+    const pw = vw * scale;
+    const ph = vh * scale;
+    const ox = (w - pw) / 2;
+    const oy = (h - ph) / 2;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (overlay.width !== Math.round(w * dpr) || overlay.height !== Math.round(h * dpr)) {
       overlay.width = Math.round(w * dpr);
@@ -345,15 +354,15 @@
     for (const [a, b] of BONES) {
       if (!ok(a) || !ok(b)) continue;
       g.beginPath();
-      g.moveTo(image[a].x * w, image[a].y * h);
-      g.lineTo(image[b].x * w, image[b].y * h);
+      g.moveTo(ox + image[a].x * pw, oy + image[a].y * ph);
+      g.lineTo(ox + image[b].x * pw, oy + image[b].y * ph);
       g.stroke();
     }
     g.fillStyle = '#ffffff';
     for (let i = 11; i < 33; i++) {
       if (!ok(i)) continue;
       g.beginPath();
-      g.arc(image[i].x * w, image[i].y * h, 3, 0, Math.PI * 2);
+      g.arc(ox + image[i].x * pw, oy + image[i].y * ph, 3, 0, Math.PI * 2);
       g.fill();
     }
   }

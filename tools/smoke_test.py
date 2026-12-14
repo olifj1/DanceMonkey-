@@ -77,6 +77,7 @@ PAGES = [
     ('projects', 'play.html?mode=make', 'projects', (390, 844)),
     ('clips', 'play.html?mode=make', 'clips', (844, 390)),
     ('clip-record', 'play.html?mode=make', 'clip-record', (390, 844)),
+    ('pairing', 'play.html?mode=make', 'pairing', (390, 844)),
     ('routines-landscape', 'play.html?mode=make', 'routines', (844, 390)),
     ('routines-portrait', 'play.html?mode=make', 'routines-look', (390, 844)),
     ('routine-play', 'play.html?mode=play', 'routine-play', (844, 390)),
@@ -102,7 +103,8 @@ def expected(msg):
 problems = []
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
-                                      '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
+                                      '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
+                                      '--disable-features=WebRtcHideLocalIpsWithMdns'])
     for name, path, action, size in PAGES:
         ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block', device_scale_factor=2)
         page = ctx.new_page()
@@ -657,6 +659,42 @@ with sync_playwright() as p:
             if label != 'Clip: bar 2' or not counting['counting'] or res['clip'] != {'from': 4, 'to': 8} or not res['song'] \
                     or not res['block'] or res['block'][:2] != [4, 4] or abs(res['block'][2]) > 0.2 or not (1.5 < res['dur'] < 2.6):
                 problems.append(f'{name}: clip recording wrong: {label} {counting} {res}')
+        if action == 'pairing':
+            # Two phones: the director shows a QR (read back from its canvas), the camera page opens its link,
+            # shows an answer QR (read back too), the director takes it; the link opens; messages go both ways.
+            page.evaluate("DM.Link.iceServers = []; DM.Link.gatherMs = 1200; DM.Editors.open('capture'); DM.Pair.open()")
+            page.wait_for_timeout(400)
+            page.get_by_text('Use another phone as a camera').click()
+            page.wait_for_selector('.pair-qr canvas', timeout=8000)
+            page.screenshot(path=os.path.join(OUT, f'{name}-director.png'))
+            link = page.evaluate("(DM.QRScan.fromCanvas(document.querySelector('.pair-qr canvas')) || {}).text")
+            cam = ctx.new_page()
+            cam.on('pageerror', lambda e, n=name: problems.append(f'{n} (camera): page error {e}'))
+            cam.on('console', lambda m, n=name: m.type == 'error' and not expected(m.text + str(m.location)) and problems.append(f'{n} (camera): console {m.text}'))
+            cam.add_init_script("window.addEventListener('DOMContentLoaded', () => { if (window.DM && DM.Link) { DM.Link.iceServers = []; DM.Link.gatherMs = 1200; } })")
+            cam.goto(link or (base + path))
+            cam.wait_for_selector('.pair-qr canvas', timeout=10000)
+            cam.screenshot(path=os.path.join(OUT, f'{name}-camera.png'))
+            answer = cam.evaluate("(DM.QRScan.fromCanvas(document.querySelector('.pair-qr canvas')) || {}).text")
+            cleaned = cam.evaluate("location.search.includes('pair=')")
+            page.fill('.pair-paste-input', answer or '')
+            page.get_by_role('button', name='Link', exact=True).click()
+            page.wait_for_function("DM.Link.state() === 'open' && DM.Link.rtt() !== null", timeout=15000)
+            cam.wait_for_function("DM.Link.state() === 'open'", timeout=5000)
+            for pg in (page, cam):
+                pg.evaluate("window.__got = []; DM.Link.on((e) => e.type === 'message' && window.__got.push(e.data))")
+            cam.evaluate("DM.Link.send({ t: 'hi', from: 'camera' })")
+            page.evaluate("DM.Link.send({ t: 'hi', from: 'director' })")
+            page.wait_for_timeout(500)
+            got = [page.evaluate("JSON.stringify(window.__got)"), cam.evaluate("JSON.stringify(window.__got)")]
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-linked.png'))
+            roles = [page.evaluate("DM.Link.role()"), cam.evaluate("DM.Link.role()")]
+            print(f'{name}: offer link read, answer read, URL cleaned, roles, messages ->', bool(link and 'pair=' in link), bool(answer), not cleaned, roles, got)
+            if not (link and 'pair=' in link and answer and not cleaned and roles == ['director', 'camera']
+                    and '"from":"camera"' in got[0] and '"from":"director"' in got[1]):
+                problems.append(f'{name}: pairing wrong: {link} {answer} {roles} {got}')
+            cam.close()
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the studio, Games is there.
             st = page.evaluate('''async () => {

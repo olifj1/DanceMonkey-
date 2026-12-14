@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.16.0** (see `CHANGELOG.md`).
+Current version: **0.17.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -48,6 +48,8 @@ Current version: **0.16.0** (see `CHANGELOG.md`).
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
 | `engine/renderer.js` | `DM.Renderer`: soft toon shading, fill light + 2 spotlights with shadow maps; `setLighting`, `renderShadows`, `begin`, `draw` |
 | `engine/rig.js` | `DM.Rig`: biped skeleton, `worldMatrices(skel, pose)`, `mirrorPose`, `blendPoses` |
+| `engine/qr.js` | `DM.QR`: QR codes made (`encode`, `draw`) plus shared tables, function patterns, Reed–Solomon |
+| `engine/qr-read.js` | `DM.QRRead`: reading a QR code from a picture (`gray`, `decode`) or a grid (`decodeGrid`) |
 | `engine/camera.js` | `DM.OrbitCamera`: drag to orbit, pinch to zoom, tap → `onTap`, `ray()` for picking, `glideTo` framings |
 | `game/storage.js` | `DM.Storage`: read (through migrations), write, debounced saves |
 | `game/avatar-data.js` | `DM.AvatarData`: default parts, load/save (`dancemonkey.avatar.v1`) |
@@ -58,6 +60,8 @@ Current version: **0.16.0** (see `CHANGELOG.md`).
 | `game/retarget.js` | `DM.Retarget`: MediaPipe landmarks → rig pose (`Retargeter`), One Euro `Smoother`, `convert` (axes) |
 | `game/tracker.js` | `DM.Tracker`: camera + MediaPipe Pose or Face Landmarker (`task: 'pose' | 'face'`, pinned version from CDN), `start` / `stop` / `explain` |
 | `game/bvh.js` | `DM.BVH`: `parse` BVH text, `pose` (forward kinematics), `toTake` (via the camera retargeting) |
+| `game/link.js` | `DM.Link`: two phones linked by WebRTC (`host`, `join`, `accept`, `send`, `sendBinary`, `on`, `state`, `role`, `rtt`), short pairing codes |
+| `game/qr-scan.js` | `DM.QRScan`: `start(video, onText)` reads QR codes from the back camera; `fromCanvas` |
 | `game/travel.js` | `DM.Travel`: where the dancer is from the camera picture — sideways, towards / away, jumps |
 | `game/live.js` | `DM.Live`: one live tracking session (tracker → smoothing → pose → travel), shared by Capture and games |
 | `game/face.js` | `DM.Face`: face readings → avatar expression and head turn, mirroring, `TARGETS` and `match` for Copy the face |
@@ -80,6 +84,7 @@ Current version: **0.16.0** (see `CHANGELOG.md`).
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, main?, bar?, render, flush?, enter?, leave?})`; the *Soon* screens |
 | `editors/avatar-editor.js` | Avatar editor |
 | `editors/capture-takes.js` | `DM.CaptureTakes`: Capture's takes list (this project's first) and the take / video sheets |
+| `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
 | `editors/capture-editor.js` | Capture tab: camera, live copying, recording and the takes list; floating camera view and bar |
 | `editors/lighting-editor.js` | Lighting tab |
 | `editors/timeline.js` | `DM.Timeline`: the canvas strip (bar numbers, waveform, blocks, playhead) and its touch handling |
@@ -96,6 +101,8 @@ Current version: **0.16.0** (see `CHANGELOG.md`).
 | `tools/test_travel.js` | Travel test with a pretend pinhole camera at several heights |
 | `tools/test_beat.js` | Beat finding on made-up drum tracks (and optionally a real file), tap tempo, beat positions |
 | `tools/test_moves.js` | Test moves and routines: valid poses, feet on the floor, clean loops, no jumps, smooth joins, editing |
+| `tools/test_qr.js` | QR codes: grid round trips (all levels, sizes, masks), Reed–Solomon, made-up camera pictures |
+| `tools/test_link.js` | Pairing codes: a description packed, unpacked and rebuilt (mDNS, IPv6, outside addresses) |
 | `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
 
 Scripts are plain globals under `window.DM`, loaded in order by `play.html` (engine → game → editors).
@@ -227,6 +234,20 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   (`takeFrom` = song time of `from` − `take.song.start`; may be slightly negative, the first pose holds). Video clips
   are placed after processing. `DM.CaptureEditor` (pretend / frame / state) is only for the smoke test.
 
+## Two phones
+- **Linking** (`game/link.js`): the Director's `host()` makes an offer with a negotiated data channel (id 0, so both sides
+  make it), waits for addresses (`gatherMs`, STUN in `iceServers`), and `pack`s it: version, offer / answer, a session
+  number, ICE ufrag and pwd, the sha-256 fingerprint and up to 6 UDP addresses (IPv4, IPv6 or mDNS names) → base64url.
+  The other side `unpack`s and rebuilds a minimal description (`sdp`). The answer must carry the same session number.
+  The Director's code is shown as a link (`url(code)`: `play.html?mode=make&pair=<code>`) so the iPhone Camera app opens
+  it; the app removes `pair` from the address after reading it. Messages are JSON (`{ t: … }`; `ping` / `pong` are
+  answered inside and give `rtt()`); `sendBinary` for files later. Event `link` on `DM.App` when the state changes.
+- **QR** (`engine/qr.js`, `engine/qr-read.js`): our own (byte mode, versions 1–40). The reader binarises by local mean,
+  finds finders (1:1:3:1:1, tolerance 0.5, checked down / across / diagonally), measures the module size along the
+  code's axes, finds the bottom-right alignment square along those axes (widening search), maps with a homography and
+  tries the nearest sizes; transposed for mirrored pictures. `DM.QRScan` shrinks frames to 480 px, every 150 ms.
+- The Capture camera is stopped before scanning (`DM.CaptureEditor.stopCamera`).
+
 ## Moves and routines
 - **Moves** (`game/moves.js`) are `{ id, name, beats, colour, hold?, make(b) }`; `make` returns `{ root: [x, 0, z], rot, air }`
   for b beats in. Arms are aimed by direction in chest space with `arm(rot, side, upper, lower)`, written as [out to that
@@ -293,9 +314,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
-  block) and a routine dancing in Play. It saves screenshots (default `.screenshots/`,
+  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser). It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js` for pairing) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

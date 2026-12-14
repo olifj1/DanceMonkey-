@@ -64,7 +64,7 @@ is gathered (short moves from CMU / Mixamo / one session with a dancer, assemble
    expressions), with Games tabs.
    Then *(0.7.0)* **record a video and process it afterwards**, and import videos (Heavy model, every frame, gaps
    filled, smoothing both ways).
-   **Next:** multiple camera angles, then clean-up tools.
+   **Next:** see *Plan of works* below — projects, clip recording, two-phone capture with a calibration sheet.
    **Was part 2:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
    clean-up tools (smoothing strength on saved takes, foot locking, trimming, finding the beat).
    Tracking comes before the editors below because it decides how both players and the built-in routines are
@@ -78,6 +78,72 @@ is gathered (short moves from CMU / Mixamo / one session with a dancer, assemble
 6. **Create mode, Wardrobe and puppet mode** for the player, plus gesture buttons.
 7. **Polish:** stages, rewards, Project Backup, publishing built-in content, soft skin blending at elbows and
    knees, swinging hair.
+
+## Plan of works: projects, clip recording and two-phone capture (agreed 14 Dec 2026)
+Goal: make data the owner can trust, easily — record a song bit by bit, from two phones at once, with the result
+landing in the routine straight away. Eight PRs, in this order (each one usable on its own).
+
+**A. Projects (the routine you're working on).** A project = a routine + its song (+ the takes and clips recorded for
+it, tagged `projectId`). One project is *active* and everything follows it: the Routine screen shows it, Capture
+plays its song when recording, the Songs tab shows its song at the top (tap another to change the project's song),
+Play and the mini view play it. A **project library** sheet: new, open, rename, duplicate, delete (built on the
+existing routines store; no new key beyond `projectId` on takes, migrated as "none").
+
+**B. Recording to the song: free and clip modes.** Capture's bar gets *Free* / *Clip*.
+- *Free:* starts the song from the Routine's playhead (not always the top), count-in, record until Stop.
+- *Clip:* a range in bars (the Routine's loop range, or chips: 2 / 4 / 8 bars from the playhead). Count-in of one bar
+  on the music, records exactly that range, stops by itself, saves a **clip** (a take with `song.start` on the beat
+  and its range), then — if *Put it in the routine* is on — places it as a block covering that range. Record again to
+  try another take; the newest replaces the block (older ones are kept in the clip's list to swap back).
+- Needs **take blocks** in routines: `moveId: 'take:<id>'` with `from` / `to` take seconds, sampled from the take and
+  mapped onto beats (stretched if the tempo differs). Shown on the timeline with their own colour and a camera icon.
+
+**C. Pairing two phones with QR codes.** The main phone (*Director*) shows a QR code; the second phone (*Camera*)
+scans it with its camera and shows its own code back; the main phone scans that — then they're connected directly
+over Wi-Fi (WebRTC data channel; no server, no account, works without internet on the same Wi-Fi). The two codes carry
+each phone's connection details. Small libraries vendored into the repo: a QR maker and a QR reader (both permissive
+licences). Status in both decks: "Camera 2 connected", signal, battery-friendly keep-alive; reconnects by scanning
+again. *Fallback if two scans prove awkward:* a tiny free relay so one scan is enough (decide after testing).
+
+**D. Synced recording and sending the video.** The two clocks are matched over the link (several quick round trips;
+typically within 10 ms). *Record* on the Director starts the count-in and the music on the Director and tells the
+Camera phone the exact moment to start; both record video **with sound**; *Stop* (or the clip's end) stops both. The
+Camera phone sends its video to the Director in pieces with a progress bar, picking up where it left off if the link
+drops; it keeps its own copy until the Director confirms. The Camera phone's screen meanwhile shows its view with a
+framing guide (whole body, sheet visible) so it can be placed well.
+
+**E. Lining the two videos up.** Fully automatic: the recorded **sound** from both phones is compared (the same music
+heard by both mics) to find the offset to about a hundredth of a second, double-checked against the start times from
+D. Shown as "Lined up (±0.01 s)".
+
+**F. Where the cameras stand: the calibration sheet, with the body as a back-up.** An A4 sheet printed from the app
+(a large square marker with a known size and an arrow for "front") lies on the floor where she'll dance. Each
+recording starts with 2–3 seconds of the sheet in view before she steps on. From the marker's four corners each
+phone works out exactly where it is, which way is up, which way the front is and the true scale — the same for both
+phones, so the views line up in one shared floor space. A marker reader is vendored (permissive licence). **Without
+the sheet** (forgotten, or covered), the positions are worked out from her body across many frames (the joints seen
+by both cameras), with her height from the avatar settings for scale: works, but less sure; the sheet makes it
+reliable and also gives the true floor for the feet.
+
+**G. Combining the views into one dance.** Both videos are tracked frame by frame (Heavy model; about twice as long
+as one video). For every joint in every frame, its 3D position is worked out from both views (weighted by how sure
+each view is); where only one camera sees it, that view's guess is used; left / right swaps are caught by checking
+which pairing fits both views better; bone lengths are held steady; feet are planted while they're down; then gaps
+are filled and smoothed both ways, and the result goes through the usual retargeting. The take is marked *2 cameras*
+and keeps both videos so it can be processed again later.
+
+**H. Better retargeting for every source.** Twist for forearms, hands, shins and head (from the hand, foot and face
+points); foot locking; less "snap to standing" when a limb is lost (hold, then ease). Improves single-camera,
+two-camera and mocap takes alike.
+
+**Testing.** Pairing, syncing and sending are tested headless with two pages talking to each other; calibration
+and combining with made-up scenes (a known dance seen by two pretend cameras, with noise and missed frames; the
+result must come back within a few centimetres). The real quality is judged on the phones: same dance, one camera vs
+two vs DeepMotion.
+
+**Risks.** iPhone-to-iPhone direct links over Wi-Fi in Safari (the relay fallback covers it); both phones recording
+for long periods (heat, battery: keep clips short); processing time on the phone (a 30 s clip from two cameras ≈ 2–4
+minutes); the sheet needs to be printed once.
 
 ## Routine timeline (proposed 11 Dec 2026)
 One timeline, used by the Routine editor in Make and by the player's Create mode (simpler skin, same data).

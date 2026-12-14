@@ -128,15 +128,24 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   camera view: the drawn body lines up with her, including at the sides.
 
 ## Next
+The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
+- **A. Projects:** an active routine + song that every screen follows; a project library (new, open, rename,
+  duplicate, delete); Capture plays the project's song; Songs shows it at the top.
+- **B. Recording to the song:** *Free* (from the playhead, with count-in) and *Clip* (a range of bars, count-in,
+  stops by itself, saved as a clip and put into the routine). Take blocks in routines.
+- **C. Pairing two phones with QR codes** (Director and Camera; direct over Wi-Fi).
+- **D. Synced recording** on both phones and the Camera phone's video sent to the Director.
+- **E. Lining the videos up** by their sound, automatically.
+- **F. Calibration sheet** (printed marker on the floor), with the body as a back-up.
+- **G. Combining two views** into one dance (3D from both, swaps caught, feet planted).
+- **H. Better retargeting** for every source (twist, foot locking, holding lost limbs).
+Then:
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview
   looping); they appear in the moves sheet next to the test moves.
 - **Fonts:** the app uses the phone's own font (SF Pro / SF Pro Rounded on iPhone). For the app stores and other
   devices, vendor a font (e.g. Inter, OFL) into the repo.
 - **Timeline extras:** sections (Intro / Chorus…) and looping a section to practise; drag a move from the sheet straight
   onto the track; undo; copy a few bars.
-- **Multiple camera angles:** two or three phones (or a phone + an older phone/iPad) film at once; import their videos
-  into one take; line them up by the music's sound; work out where each camera stood from the dancer's own body;
-  combine each joint from the view that sees it best. Fixes depth, turns and hidden limbs.
 - **More body-controller games:** walls with a cut-out shape to match (hole in the wall), things to dodge (step
   or duck), lanes to step between, objects to punch or kick, feet hits.
 - **Camera follows the dancer** (optional in Play) for takes that travel, so they stay in frame.

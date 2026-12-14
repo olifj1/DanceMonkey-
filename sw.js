@@ -47,6 +47,7 @@ const CORE_SHELL = [
   './game/takes.js',
   './game/bvh.js',
   './game/video-process.js',
+  './game/foot-lock.js',
   './game/beat.js',
   './game/songs.js',
   './game/music.js',

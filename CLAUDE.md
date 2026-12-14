@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.21.0** (see `CHANGELOG.md`).
+Current version: **0.22.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -64,6 +64,7 @@ Current version: **0.21.0** (see `CHANGELOG.md`).
 | `game/link-files.js` | `DM.LinkFiles`: files over the link (`send`, `onFile`, `onProgress`, `pending`), receiver-driven ranges, resume |
 | `game/audio-align.js` | `DM.AudioAlign`: `envelope`, `lag` (two recordings slid against each other), `pair(pairId)` stores the line-up |
 | `game/calibrate.js` | `DM.Calibrate`: where a camera is — from the printed sheet (`fromImage`, `search`, `SHEET`) or from the body seen by both (`fromBodies`); `project` |
+| `game/foot-lock.js` | `DM.FootLock`: planted feet stay put in takes made after filming (`apply`, `contacts`) |
 | `game/fusion.js` | `DM.Fusion`: two views into one dance — `cameras`, `fuse` (triangulation, left / right fixes, one-view points), `level`, `toTake`, `run(pairId)` |
 | `game/duo.js` | `DM.Duo`: recording on both phones: clock `sync`, `start` / `stop` (director), the camera phone's recorder and preview |
 | `game/qr-scan.js` | `DM.QRScan`: `start(video, onText)` reads QR codes from the back camera; `fromCanvas` |
@@ -112,6 +113,7 @@ Current version: **0.21.0** (see `CHANGELOG.md`).
 | `tools/test_audio_align.js` | Line-up by sound on made-up music: delays, levels, muffling, noise, sample rates; a metronome is ambiguous |
 | `tools/test_calibrate.js` | Camera placement from the sheet seen by made-up cameras (1080p), and from a body seen by two cameras |
 | `tools/test_fusion.js` | Two views into one dance: made-up readings from two cameras (lag, jitter, a lost wrist, left / right mix-ups); with the sheet's cameras and from the body; travel and a jump |
+| `tools/test_foot_lock.js` | Planted feet: standing with jitter (the shuffle drops ~90%), a slide and slow travel kept, a jump not planted |
 | `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
 
 Scripts are plain globals under `window.DM`, loaded in order by `play.html` (engine → game → editors).
@@ -156,8 +158,12 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   camera; `convert` makes them (x, −y, −z). A person facing the camera then matches our rest pose (left = +X).
 - **Retargeting** uses directions only: torso frames from the hip / shoulder lines and the body's up direction,
   head from ears and nose (tilted back by `HEAD_PITCH`), every limb bone turned the smallest amount from its
-  parent to point along its tracked segment (so no twist yet). Unseen limbs (visibility < 0.5) rest in the
-  standing pose. `groundOffset` keeps the lowest foot on the floor; `DM.Travel` then adds movement and jumps.
+  parent to point along its tracked segment, then **twisted** about its length: upper arms so the elbow's hinge (rest:
+  bending forwards, side = dir × +Z) matches the arm's bend plane, thighs likewise for the knee (bending backwards,
+  side = dir × −Z), trusted only from 15° of bend (fully at 35°); hands so their rest across-the-knuckles direction
+  (index → little finger = −Z) matches. A limb bone not seen (visibility < 0.5) **holds** its last local rotation for
+  `HOLD` (20) calls, then eases to the standing pose over `FADE` (15); one never seen rests standing. So make a new
+  `Retargeter` per take or session. `groundOffset` keeps the lowest foot on the floor; `DM.Travel` then adds movement and jumps.
 - **Travel** (`game/travel.js`): picture positions are converted to metres with the shoulder–hip length (metres
   from the world landmarks ÷ picture length). Sideways = hip movement since the start (or *Centre me here*);
   towards / away = body size against the start size, assuming 2.5 m at the start; both × the *Moving around*
@@ -165,6 +171,10 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   first shrunk towards the picture's horizon by the change in body size (so walking away isn't a jump). The
   horizon is a running straight-line fit of foot height against body size while the feet are down; until it's
   learnt, a bigger rise is needed. Uses raw (unsmoothed) body size for the jump maths.
+- **Foot locking** (`game/foot-lock.js`, after filming only: `VideoProcess.toTake` with `footLock` on, and `Fusion.toTake`):
+  a foot within 5 cm of the floor moving slower than 0.2 m/s (judged over ±5 frames, so jitter doesn't count) for at
+  least 3 frames is planted; its frame-to-frame drift is taken off the root (x, z), and that correction fades with a
+  0.5 s time constant so real travel survives. No averaging of the correction (that would let the jitter back).
 - **Smoothing** is a One Euro filter per landmark coordinate (levels in `SMOOTHING`), applied before retargeting.
   Recordings keep the **raw** landmarks too, so takes can be retargeted again with better methods later.
 - **Mirror:** recorded poses are the dancer's true left and right. "Copy like a mirror" (`state.liveMirror`) only
@@ -368,7 +378,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
   block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js` for pairing) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

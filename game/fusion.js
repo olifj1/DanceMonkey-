@@ -246,6 +246,7 @@
     const ours = legLength(skel);
     const k = ours / theirs;
     let first = null;
+    const out = [];
     for (const f of cleaned) {
       const w = f.world;
       if (!w || w[23].visibility < 0.1 || w[24].visibility < 0.1) continue;
@@ -261,8 +262,10 @@
       for (const i of [27, 28, 29, 30, 31, 32]) if (w[i].visibility >= SEEN) low = Math.min(low, w[i].y);
       if (low > 0.03 && low < Infinity) pose.root[1] += (low - 0.03) * k;
       // Tracker-style record of the raw points (hip-centred, the tracker's axes) for later re-retargeting.
-      recorder.add(f.t, pose, w.map((l) => ({ x: l.x - hip[0], y: -(l.y - hip[1]), z: -(l.z - hip[2]), visibility: l.visibility })));
+      out.push({ t: f.t, pose, raw: w.map((l) => ({ x: l.x - hip[0], y: -(l.y - hip[1]), z: -(l.z - hip[2]), visibility: l.visibility })) });
     }
+    if (DM.FootLock) DM.FootLock.apply(skel, out);
+    for (const f of out) recorder.add(f.t, f.pose, f.raw);
     if (recorder.frames() < 10) throw new Error('The two videos didn’t see the dancer together clearly enough.');
     const take = recorder.toTake(name);
     // The take starts at its first good frame: `from` is where that is in the first video (for the music's timing).

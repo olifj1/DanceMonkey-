@@ -127,6 +127,11 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **0.14.1 fixes:** record two or three videos in a row (*Video, then process*): every one processes. Landscape
   camera view: the drawn body lines up with her, including at the sides.
 
+- **0.22.0 better retargeting** (one phone is enough):
+  1. Live copying: bend an elbow up in front of you and turn the upper arm in and out; turn a knee out. The avatar's
+     arms and legs should turn with you, not stay flat. Turn a hand palm up / palm down.
+  2. Put an arm behind your back for a second: it should stay where it was, then drift down, not snap.
+  3. Video take: stand still for a few seconds, then step side to side. The feet should stay put while planted.
 - **0.21.0 the full two-phone workflow** (the big one; phones linked, sheet found, a project with a song):
   1. Director: Capture → Start camera → Record, dance for 20–30 s, Stop. Don't touch anything else.
   2. Watch: *Waiting for the second camera's video…* → it arrives → *lined up by their sound* → *Tracking the first
@@ -178,7 +183,6 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 ## Next
 The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
-- **H. Better retargeting** for every source (twist, foot locking, holding lost limbs).
 Then:
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview
   looping); they appear in the moves sheet next to the test moves.

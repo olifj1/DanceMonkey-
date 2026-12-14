@@ -105,8 +105,57 @@ check(yawErr < 3, `turned: hips off by ${yawErr.toFixed(2)}°`);
 const hidden = fakeLandmarks(DM.TestPoses.stand()).map((l) => Object.assign({}, l, { visibility: 0 }));
 check(retarget.pose(DM.Retarget.convert(hidden)) === null, 'nobody in view should give no pose');
 const legsOff = fakeLandmarks(DM.TestPoses.testDance(0.5)).map((l, i) => (i >= 25 ? Object.assign({}, l, { visibility: 0.1 }) : l));
-const lo = retarget.pose(DM.Retarget.convert(legsOff));
+const lo = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand()).pose(DM.Retarget.convert(legsOff)); // never seen
 check(lo && angle(q.rotate(lo.rot['lowerLeg.L'], [0, -1, 0]), [0, -1, 0]) < 0.01, 'unseen lower legs stay straight');
+
+// Twist: an upper arm turned about its own length (shown by the bent elbow), and a turned hand (shown by the
+// knuckles), come back turned — not just pointing the right way.
+const sideErr = (pose, out, bone, side) => {
+  const i = skel.index[bone];
+  const a = DM.Rig.worldMatrices(skel, pose);
+  const b = DM.Rig.worldMatrices(skel, out);
+  return angle(v3.sub(m4.point(a[i], side), m4.point(a[i], [0, 0, 0])), v3.sub(m4.point(b[i], side), m4.point(b[i], [0, 0, 0])));
+};
+for (const turn of [0.6, -0.9, 1.4]) {
+  const tw = DM.TestPoses.tpose();
+  tw.rot['upperArm.L'] = q.axisAngle([1, 0, 0], turn);
+  tw.rot['lowerArm.L'] = q.axisAngle([0, 1, 0], -1.4); // elbow bent
+  tw.rot['hand.L'] = q.axisAngle([1, 0, 0], turn * 0.7);
+  const out = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand()).pose(DM.Retarget.convert(fakeLandmarks(tw)));
+  const e1 = sideErr(tw, out, 'upperArm.L', [0, 0, 1]);
+  const e2 = sideErr(tw, out, 'hand.L', [0, 0, 1]);
+  check(e1 < 6, `twisted upper arm (${turn} rad) comes back turned: ${e1.toFixed(1)}° off`);
+  check(e2 < 6, `twisted hand comes back turned: ${e2.toFixed(1)}° off`);
+}
+{
+  // A thigh turned out with the knee bent.
+  const kn = DM.TestPoses.stand();
+  kn.rot['upperLeg.R'] = q.mul(q.axisAngle([0, 1, 0], -0.7), q.axisAngle([1, 0, 0], -0.8));
+  kn.rot['lowerLeg.R'] = q.axisAngle([1, 0, 0], 1.3);
+  const out = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand()).pose(DM.Retarget.convert(fakeLandmarks(kn)));
+  const e = sideErr(kn, out, 'upperLeg.R', [1, 0, 0]);
+  check(e < 6, `turned-out thigh with a bent knee comes back turned: ${e.toFixed(1)}° off`);
+}
+// A limb the tracker loses keeps its pose for a moment, then eases back to standing (no snapping).
+{
+  const r = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand());
+  const bent = DM.TestPoses.testDance(0.9);
+  const seenPts = fakeLandmarks(bent);
+  r.pose(DM.Retarget.convert(seenPts));
+  const lostPts = seenPts.map((l, i) => ([13, 15, 17, 19, 21].includes(i) ? Object.assign({}, l, { visibility: 0.1 }) : l));
+  const dirOf = (pose, bone) => {
+    const m = DM.Rig.worldMatrices(skel, pose)[skel.index[bone]];
+    const b = skel.bones[skel.index[bone]];
+    return v3.sub(m4.point(m, v3.sub(b.tail, b.head)), m4.point(m, [0, 0, 0]));
+  };
+  let out;
+  for (let k = 0; k < 10; k++) out = r.pose(DM.Retarget.convert(lostPts));
+  check(angle(dirOf(out, 'lowerArm.L'), dirOf(bent, 'lowerArm.L')) < 2, 'a lost forearm holds its last pose for a moment');
+  for (let k = 0; k < 60; k++) out = r.pose(DM.Retarget.convert(lostPts));
+  const restLocal = DM.TestPoses.stand().rot['upperArm.L'] || [0, 0, 0, 1];
+  const d = q.mul([-out.rot['upperArm.L'][0], -out.rot['upperArm.L'][1], -out.rot['upperArm.L'][2], out.rot['upperArm.L'][3]], restLocal);
+  check(Math.abs(d[3]) > 0.999, 'after a couple of seconds it has eased back to standing');
+}
 
 // Smoothing settles on a still point and follows a move.
 const sm = new DM.Retarget.Smoother('medium');

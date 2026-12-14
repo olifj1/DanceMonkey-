@@ -133,7 +133,7 @@ which pairing fits both views better; bone lengths are held steady; feet are pla
 are filled and smoothed both ways, and the result goes through the usual retargeting. The take is marked *2 cameras*
 and keeps both videos so it can be processed again later.
 
-**H. Better retargeting for every source.** Twist for forearms, hands, shins and head (from the hand, foot and face
+**H. Better retargeting for every source** (done in 0.22.0). Twist for forearms, hands, shins and head (from the hand, foot and face
 points); foot locking; less "snap to standing" when a limb is lost (hold, then ease). Improves single-camera,
 two-camera and mocap takes alike.
 

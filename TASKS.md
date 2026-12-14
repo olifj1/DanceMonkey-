@@ -127,6 +127,9 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **0.14.1 fixes:** record two or three videos in a row (*Video, then process*): every one processes. Landscape
   camera view: the drawn body lines up with her, including at the sides.
 
+- **0.19.0 line-up by sound:** record a two-phone take with the music on. After the second video arrives, the
+  director says *Both videos are lined up by their sound (… ms from the clocks' guess)*. Tell me the number. Try once
+  with *Music while recording: none* (it should say it used the clocks).
 - **0.18.0 recording on both phones** (linked as in 0.17.0, a project with a song):
   1. On the camera phone, the *Two phones* sheet shows its camera picture and *Ready*. Stand it to the side of the
      dancer. The screen should stay on.
@@ -159,7 +162,6 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 ## Next
 The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
-- **E. Lining the videos up** by their sound, automatically.
 - **F. Calibration sheet** (printed marker on the floor), with the body as a back-up.
 - **G. Combining two views** into one dance (3D from both, swaps caught, feet planted).
 - **H. Better retargeting** for every source (twist, foot locking, holding lost limbs).

@@ -54,7 +54,7 @@
         const mine = rows.filter((t) => t.projectId && t.projectId === pid);
         const rest = rows.filter((t) => !(t.projectId && t.projectId === pid));
         const parts = waiting.map((v) => {
-          const r = row({ icon: 'film', title: v.name, meta: `${v.pair && v.pair.view === 2 ? 'Second camera' : 'Video'} · not processed · ${mb(v.size)}`, onClick: () => videoSheet(v), chevron: true });
+          const r = row({ icon: 'film', title: v.name, meta: `${v.pair && v.pair.view === 2 ? `Second camera${v.pair.lineup ? (v.pair.lineup.by === 'sound' ? ' · lined up by sound' : ' · lined up by clock') : ''}` : 'Video'} · not processed · ${mb(v.size)}`, onClick: () => videoSheet(v), chevron: true });
           r.classList.add('take-row', 'waiting');
           return r;
         });

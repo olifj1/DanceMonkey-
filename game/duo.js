@@ -70,9 +70,21 @@
       projectId: meta.projectId || (DM.Project ? DM.Project.id() : null),
       pair: { id: meta.pairId, view: 2, start, clock: { offset, rtt: syncRtt } },
     });
-    status = `The second camera’s video arrived (${Math.max(1, Math.round(blob.size / 1e6))} MB).`;
+    status = `The second camera’s video arrived (${Math.max(1, Math.round(blob.size / 1e6))} MB). Lining them up…`;
     emit();
     if (DM.App) DM.App.emit('takes');
+    await lineUp(meta.pairId);
+  }
+  // Line the two videos up by their sound (once both are saved; either may come first).
+  async function lineUp(pairId) {
+    const l = await DM.AudioAlign.pair(pairId);
+    if (!l) return null;
+    status =
+      l.by === 'sound'
+        ? `Both videos are lined up by their sound (${Math.round(Math.abs(l.lag - (l.clockLag || 0)) * 1000)} ms from the clocks’ guess).`
+        : 'The sound didn’t match clearly, so the videos are lined up by the clocks (less exact).';
+    emit();
+    return l;
   }
 
   // ---- Camera phone ------------------------------------------------------------------------
@@ -204,5 +216,6 @@
     cameraOff,
     status: () => status,
     startOf: (pairId) => starts.get(pairId),
+    lineUp,
   };
 })();

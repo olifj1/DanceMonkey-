@@ -117,7 +117,7 @@ framing guide (whole body, sheet visible) so it can be placed well.
 heard by both mics) to find the offset to about a hundredth of a second, double-checked against the start times from
 D. Shown as "Lined up (±0.01 s)".
 
-**F. Where the cameras stand: the calibration sheet, with the body as a back-up.** An A4 sheet printed from the app
+**F. Where the cameras stand: the calibration sheet, with the body as a back-up** (done in 0.20.0: our own sheet — a QR code inside a black frame, held up rather than on the floor, which looks too thin from a phone a few metres away; no vendored marker library). An A4 sheet printed from the app
 (a large square marker with a known size and an arrow for "front") lies on the floor where she'll dance. Each
 recording starts with 2–3 seconds of the sheet in view before she steps on. From the marker's four corners each
 phone works out exactly where it is, which way is up, which way the front is and the true scale — the same for both

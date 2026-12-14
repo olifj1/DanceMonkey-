@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.20.0 — 14 December 2026 (plan step F: where the cameras are)
+- **A calibration sheet to print** (*Two phones* → *Print the sheet*, an A4 page): a QR code in a thick black frame,
+  with a 10 cm line to check it printed at actual size.
+- **Find the sheet:** hold it up at chest height where the dancer will be, facing between the two phones, and tap
+  *Find the sheet* on the director. Both phones look for it (a few seconds) and work out exactly where they are
+  (to a few centimetres and about a degree) and, when they see it at a slant, their lens's zoom. The director says
+  how far apart the phones are and at what angle. Every two-phone recording after that keeps this, for putting the two
+  views together (step G).
+- **Without the sheet,** the dancer's own body seen by both phones will be used to work out where they are (less
+  exact; tested on made-up bodies, to under a degree and a few centimetres).
+- Our QR reader now also says exactly where the code is in the picture.
+
 ## 0.19.0 — 14 December 2026 (plan step E: lining the videos up by sound)
 - **The two phones' videos are lined up by their sound**, automatically, once both are on the director: both
   microphones hear the music, so the moment they match is found to about 5 ms (the clocks alone are only right to a

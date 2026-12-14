@@ -80,6 +80,7 @@ PAGES = [
     ('pairing', 'play.html?mode=make', 'pairing', (390, 844)),
     ('duo', 'play.html?mode=make', 'duo', (390, 844)),
     ('lineup', 'play.html?mode=make', 'lineup', (390, 844)),
+    ('calibration-sheet', 'calibration-sheet.html', 'sheet', (390, 844)),
     ('routines-landscape', 'play.html?mode=make', 'routines', (844, 390)),
     ('routines-portrait', 'play.html?mode=make', 'routines-look', (390, 844)),
     ('routine-play', 'play.html?mode=play', 'routine-play', (844, 390)),
@@ -784,6 +785,51 @@ with sync_playwright() as p:
             print(f'{name}: the two recordings in the song ->', [round(x, 3) for x in res['inSong']], 'gap', round(gap, 3))
             if l.get('by') != 'sound' or abs(l.get('lag', 0) - gap) > 0.012 or abs(l.get('lag', 0) - res['real']) > 0.2:
                 problems.append(f'{name}: line-up by sound wrong: {res}')
+        if action == 'sheet':
+            # The printable sheet: drawn, and read back (from a picture of it) as the sheet, frame found.
+            import base64
+            png = page.locator('.page').screenshot()
+            page.goto(base + 'play.html?mode=make')
+            page.wait_for_timeout(1200)
+            res = page.evaluate('''async (b64) => {
+                const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+                const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+                const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+                const cam = DM.Calibrate.fromImage(DM.QRRead.gray(g.getImageData(0, 0, c.width, c.height)));
+                return cam && { frame: cam.frame, error: cam.error, w: c.width };
+            }''', base64.b64encode(png).decode())
+            print(f'{name}: the printed sheet read back ->', res)
+            if not res or not res['frame'] or res['error'] > 2:
+                problems.append(f'{name}: the sheet could not be read back: {res}')
+            page.evaluate('''async (b64) => {
+                const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+                window.__sheet = img;
+            }''', base64.b64encode(png).decode())
+            # Both phones find it (each fed a picture of the sheet instead of its camera).
+            cam = ctx.new_page()
+            cam.on('pageerror', lambda e, n=name: problems.append(f'{n} (camera): page error {e}'))
+            cam.goto(base + 'play.html?mode=make')
+            cam.wait_for_timeout(1200)
+            for pg in (page, cam):
+                pg.evaluate("DM.Link.iceServers = []; DM.Link.gatherMs = 1200")
+            answer = cam.evaluate("(code) => DM.Link.join(code)", page.evaluate("DM.Link.host()"))
+            page.evaluate("(code) => DM.Link.accept(code)", answer)
+            page.wait_for_function("DM.Link.state() === 'open'", timeout=15000)
+            feed = '''async (b64) => {
+                const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+                const c = document.createElement('canvas'); c.width = 1920; c.height = 1440;
+                const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, c.width, c.height);
+                const k = 1100 / img.height; g.drawImage(img, (c.width - img.width * k) / 2, 170, img.width * k, img.height * k);
+                const v = document.createElement('video'); v.muted = true; v.srcObject = c.captureStream(5);
+                setInterval(() => g.fillRect(0, 0, 1, 1), 200); await v.play(); return v;
+            }'''
+            cam.wait_for_function("DM.Duo.cameraState() === 'ready'", timeout=8000)
+            cam.evaluate("async (b64) => { const v = await (" + feed + ")(b64); DM.Duo.cameraView().srcObject = v.srcObject; await DM.Duo.cameraView().play(); }", base64.b64encode(png).decode())
+            got = page.evaluate("async (b64) => { const v = await (" + feed + ")(b64); const c = await DM.Duo.findSheet(v); return c && { d: c.distance, a: c.angle, s: DM.Duo.status() }; }", base64.b64encode(png).decode())
+            print(f'{name}: both phones found the sheet ->', got)
+            if not got or got['d'] > 0.05 or got['a'] > 2:
+                problems.append(f'{name}: finding the sheet on both phones failed: {got}')
+            cam.close()
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the studio, Games is there.
             st = page.evaluate('''async () => {

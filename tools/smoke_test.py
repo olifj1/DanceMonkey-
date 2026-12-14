@@ -81,6 +81,7 @@ PAGES = [
     ('duo', 'play.html?mode=make', 'duo', (390, 844)),
     ('lineup', 'play.html?mode=make', 'lineup', (390, 844)),
     ('calibration-sheet', 'calibration-sheet.html', 'sheet', (390, 844)),
+    ('fusion', 'play.html?mode=make', 'fusion', (390, 844)),
     ('routines-landscape', 'play.html?mode=make', 'routines', (844, 390)),
     ('routines-portrait', 'play.html?mode=make', 'routines-look', (390, 844)),
     ('routine-play', 'play.html?mode=play', 'routine-play', (844, 390)),
@@ -108,7 +109,10 @@ with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
                                       '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
                                       '--disable-features=WebRtcHideLocalIpsWithMdns'])
+    only = [x for x in os.environ.get('ONLY', '').split(',') if x]  # ONLY=fusion,duo runs just those pages
     for name, path, action, size in PAGES:
+        if only and name not in only:
+            continue
         ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block', device_scale_factor=2)
         page = ctx.new_page()
         page.on('pageerror', lambda e, n=name: problems.append(f'{n}: page error {e}'))
@@ -830,6 +834,80 @@ with sync_playwright() as p:
             if not got or got['d'] > 0.05 or got['a'] > 2:
                 problems.append(f'{name}: finding the sheet on both phones failed: {got}')
             cam.close()
+        if action == 'fusion':
+            # Both views into one dance: two saved videos of a pair (the test clip twice), made-up trackers that
+            # see a travelling dance from two places, and the calibration as the sheet would give it. When the
+            # second arrives (onReady), Capture puts them together: a 'multi' take on the first video, the second
+            # marked done, and the take travels like the dance did.
+            fixture = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'test-clip.webm')
+            import base64
+            clip_b64 = base64.b64encode(open(fixture, 'rb').read()).decode()
+            res = page.evaluate('''async (b64) => {
+                DM.Editors.open('capture');
+                const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+                const blob = new Blob([bytes], { type: 'video/webm' });
+                const M = DM.Calibrate.m;
+                const skel = DM.App.skel;
+                const cam = (pos, w, h) => {
+                    const z = M.unit(M.sub([0, 0.9, 0], pos)); const x = M.unit(M.cross(z, [0, 1, 0])); const y = M.cross(z, x);
+                    const R = [x, y, z]; return { R, t: M.scale(M.mulMV(R, pos), -1), f: 0.816 * w, cx: w / 2, cy: h / 2, w, h, fx: 0.816 };
+                };
+                const camA = cam([0, 1.1, 3], 640, 480), camB = cam([2.6, 1.3, 1], 640, 480);
+                const pose = (t) => { const p = DM.TestPoses.testDance(t * 2); p.root = [0.5 * Math.sin(t), p.root[1], 0.3 * Math.sin(t * 0.7)]; return p; };
+                const points = (p) => {
+                    const mats = DM.Rig.worldMatrices(skel, p);
+                    const at = (b, l) => DM.Math.m4.point(mats[skel.index[b]], l);
+                    const tail = (b) => { const bb = skel.bones[skel.index[b]]; return at(b, DM.Math.v3.sub(bb.tail, bb.head)); };
+                    const pts = new Array(33).fill(0).map(() => at('head', [0, 0.12, 0.12]));
+                    const L = DM.Retarget.LM;
+                    pts[L.earL] = at('head', [0.15, 0.13, 0]); pts[L.earR] = at('head', [-0.15, 0.13, 0]);
+                    for (const s of ['L', 'R']) {
+                        pts[L['shoulder' + s]] = at('upperArm.' + s, [0, 0, 0]); pts[L['elbow' + s]] = at('lowerArm.' + s, [0, 0, 0]);
+                        pts[L['wrist' + s]] = at('hand.' + s, [0, 0, 0]); pts[L['index' + s]] = tail('hand.' + s); pts[L['pinky' + s]] = tail('hand.' + s);
+                        pts[L['hip' + s]] = at('upperLeg.' + s, [0, 0, 0]); pts[L['knee' + s]] = at('lowerLeg.' + s, [0, 0, 0]);
+                        pts[L['ankle' + s]] = at('foot.' + s, [0, 0, 0]); pts[L['heel' + s]] = at('foot.' + s, [0, -0.04, -0.05]); pts[L['toe' + s]] = tail('foot.' + s);
+                    }
+                    return pts;
+                };
+                const reader = (c, lag) => (v, ms) => {
+                    const pts = points(pose(ms / 1000 + lag));
+                    const hip = M.scale(M.add(pts[23], pts[24]), 0.5);
+                    const lm = pts.map((p) => { const [u, w] = DM.Calibrate.project(c, p); return { x: u / c.w, y: w / c.h, z: 0, visibility: 0.95 }; });
+                    const wl = pts.map((p) => { const d = M.mulMV(c.R, M.sub(p, hip)); return { x: d[0], y: d[1], z: d[2], visibility: 0.95 }; });
+                    return { landmarks: [lm], worldLandmarks: [wl] };
+                };
+                DM.Fusion.testDetectors = [reader(camA, 0), reader(camB, 0.25)];
+                const calib = { director: camA, camera: camB, distance: 3, angle: 70 };
+                const pairId = 'pair-fuse';
+                // The first video as Capture saves it after a two-phone recording (it then waits for the second).
+                await DM.CaptureEditor.saveOwnPair(blob, 'Duo dance', { id: pairId, view: 1, start: 0, calib });
+                const waitingBefore = (await DM.Takes.listVideos()).filter((v) => v.pair && v.pair.id === pairId && !v.takeId).length;
+                await DM.Takes.saveVideo(blob, 'Duo dance (second camera)', { pair: { id: pairId, view: 2, start: 250, clock: { offset: 0 }, calib, lineup: { lag: 0.25, by: 'sound' } } });
+                const vids = (await DM.Takes.listVideos()).filter((v) => v.pair && v.pair.id === pairId);
+                for (const v of vids) await DM.Takes.updateVideo(v.id, { pair: Object.assign({}, v.pair, { lineup: { lag: 0.25, by: 'sound' } }) });
+                DM.Duo.fireReady(pairId);
+                for (let i = 0; i < 200; i++) {
+                    await new Promise((r) => setTimeout(r, 200));
+                    const all = await DM.Takes.listVideos();
+                    const a = all.find((v) => v.pair && v.pair.id === pairId && v.pair.view === 1);
+                    if (a && a.takeId) break;
+                }
+                const all = await DM.Takes.listVideos();
+                const a = all.find((v) => v.pair && v.pair.id === pairId && v.pair.view === 1);
+                const b = all.find((v) => v.pair && v.pair.id === pairId && v.pair.view === 2);
+                const take = a && a.takeId && (await DM.Takes.get(a.takeId));
+                let travel = 0;
+                if (take) for (let t = 0.5; t < take.duration - 0.2; t += 0.25) {
+                    const p = DM.Takes.sample(take, t), real = pose(t + (take.from || 0)).root;
+                    travel = Math.max(travel, Math.hypot(p.root[0] - real[0], p.root[2] - real[2]));
+                }
+                DM.Fusion.testDetectors = null;
+                return { waitingBefore, source: take && take.source, by: take && take.views && take.views.by, bDone: !!(b && b.takeId === (a && a.takeId)), travel, info: document.querySelector('p.hint.info') ? document.querySelector('p.hint.info').textContent : '' };
+            }''', clip_b64)
+            page.screenshot(path=os.path.join(OUT, f'{name}-done.png'))
+            print(f'{name}: waited for the second, take source, placed by, second marked, travel error ->', res['waitingBefore'], res['source'], res['by'], res['bDone'], round(res['travel'], 3), '|', res['info'][:90])
+            if res['waitingBefore'] != 1 or res['source'] != 'multi' or res['by'] != 'sheet' or not res['bDone'] or res['travel'] > 0.08:
+                problems.append(f'{name}: both views not put together: {res}')
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the studio, Games is there.
             st = page.evaluate('''async () => {

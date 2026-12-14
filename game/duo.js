@@ -75,10 +75,12 @@
     if (DM.App) DM.App.emit('takes');
     await lineUp(meta.pairId);
   }
+  const readyFns = [];
   // Line the two videos up by their sound (once both are saved; either may come first).
   async function lineUp(pairId) {
     const l = await DM.AudioAlign.pair(pairId);
     if (!l) return null;
+    readyFns.forEach((fn) => fn(pairId, l));
     status =
       l.by === 'sound'
         ? `Both videos are lined up by their sound (${Math.round(Math.abs(l.lag - (l.clockLag || 0)) * 1000)} ms from the clocks’ guess).`
@@ -253,6 +255,8 @@
     status: () => status,
     startOf: (pairId) => starts.get(pairId),
     lineUp,
+    fireReady: (pairId) => readyFns.forEach((fn) => fn(pairId, null)), // tests
+    onReady: (fn) => readyFns.push(fn), // fn(pairId, lineup) once both videos are here and lined up
     findSheet,
     calibration: () => calibration,
   };

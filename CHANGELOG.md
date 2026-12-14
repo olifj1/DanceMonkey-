@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.21.0 — 14 December 2026 (plan step G: both views into one dance)
+- **The whole two-phone workflow is automatic now:** record on the director; the camera phone records too and sends
+  its video; the two are lined up by sound; then both videos are tracked and **put together into one dance**, with no
+  taps in between. (If the second video hasn't come after 3 minutes, the director's video is processed on its own.)
+- **What putting them together does:** every body point is placed in 3D from where both cameras see it, so depth,
+  turns and side-on moves are much truer than from one camera; the dancer's **real travel and jumps** come from the 3D
+  hips and feet (no more guessing distance from body size). Where the second phone's tracker mixed up left and right,
+  the labelling that agrees with the first phone is used. A hand or foot only one phone can see is still placed, from
+  that phone.
+- The cameras come from the calibration sheet if you found it (step F), otherwise from the dancer's own body.
+- A second-camera video in the list offers *Put both views together* (or *Process this view only*). Takes made this
+  way are marked *2 cameras*.
+
 ## 0.20.0 — 14 December 2026 (plan step F: where the cameras are)
 - **A calibration sheet to print** (*Two phones* → *Print the sheet*, an A4 page): a QR code in a thick black frame,
   with a 10 cm line to check it printed at actual size.

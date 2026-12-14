@@ -704,9 +704,16 @@
     let id = videoId;
     try {
       if (!id) id = await DM.Takes.saveVideo(blob, name, { song, projectId: DM.Project.id(), pair });
-      // The second camera's video may already be here: line them up now.
-      if (pair && !videoId) DM.Duo.lineUp(pair.id).catch(() => {});
-      else {
+      // A two-phone recording: wait for the second camera's video, then put both views together.
+      if (pair && !videoId) {
+        waitForPair(pair.id, { name, clip, songInfo, blob, song, videoId: id });
+        busy = false;
+        proc.hidden = true;
+        syncButtons();
+        App.emit('takes');
+        DM.Duo.lineUp(pair.id).catch(() => {}); // it may already be here
+        return;
+      } else {
         const saved = (await DM.Takes.getVideo(id)) || {};
         if (!song) song = saved.song || null;
         if (!projectId) projectId = saved.projectId || null;
@@ -740,10 +747,68 @@
     App.emit('takes');
   }
 
+  // ---- Two phones: both views into one dance (game/fusion.js) -----------------------
+  const waiting = new Map(); // pairId -> { name, clip, songInfo, blob, song, videoId, timer }
+  const PAIR_WAIT_MS = 3 * 60 * 1000;
+  function waitForPair(pairId, job) {
+    recInfo.textContent = `Saved “${job.name}”. Waiting for the second camera’s video…`;
+    // If it never comes, process this phone's video on its own.
+    job.timer = setTimeout(() => {
+      if (!waiting.delete(pairId)) return;
+      recInfo.textContent = 'The second camera’s video didn’t come, so this phone’s video is processed on its own.';
+      processVideo(job.blob, job.name, { videoId: job.videoId, song: job.song, clip: job.clip, songInfo: job.songInfo });
+    }, PAIR_WAIT_MS);
+    waiting.set(pairId, job);
+  }
+  DM.Duo.onReady((pairId) => {
+    const job = waiting.get(pairId);
+    if (!job) return;
+    waiting.delete(pairId);
+    clearTimeout(job.timer);
+    processPair(pairId, job);
+  });
+  async function processPair(pairId, { name = 'Take', clip = null, songInfo = null } = {}) {
+    if (busy) return;
+    busy = true;
+    cancelProcessing = false;
+    proc.hidden = false;
+    let shown = -1;
+    const progress = (f, text) => {
+      const pc = Math.round(f * 100);
+      if (pc === shown && text === procLabel.dataset.text) return;
+      shown = pc;
+      procLabel.dataset.text = text;
+      procLabel.textContent = `${text}… ${pc}%`;
+      procFill.style.width = `${pc}%`;
+    };
+    progress(0, 'Tracking the first video');
+    syncButtons();
+    try {
+      const { take, videoA, videoB, by } = await DM.Fusion.run(pairId, { onProgress: progress, isCancelled: () => cancelProcessing, smoothing: settings.smoothing, skel: App.skel });
+      if (!clip && videoA.clip) clip = videoA.clip;
+      if (clip) take.clip = clip;
+      await DM.Takes.attachVideo(take, videoA.id);
+      await DM.Takes.updateVideo(videoB.id, { takeId: take.id });
+      const how = by === 'sheet' ? 'placed with the sheet' : 'placed from the dancer (no sheet)';
+      recInfo.textContent = `Both views put together into “${take.name}” (${time(take.duration)}, ${how}). Tap it below to watch it.`;
+      if (clip && take.song && songInfo && placeClip(take, clip, songInfo)) clipSaved(`Put in the routine at ${bars(clip.from, clip.to)}.`, clip.from, clip.to);
+    } catch (err) {
+      console.warn(err);
+      const kept = ' Both videos are kept: try again from the list, or process one on its own.';
+      if (err.message === 'cancelled') recInfo.textContent = `Stopped.${kept}`;
+      else if (/fetch|import|load|network|tracker/i.test(String(err.message))) recInfo.textContent = DM.Tracker.explain(err) + kept;
+      else recInfo.textContent = `Couldn’t put the two views together: ${err.message || err}.${kept}`;
+    }
+    busy = false;
+    proc.hidden = true;
+    syncButtons();
+    App.emit('takes');
+  }
+
   const mb = (bytes) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
   // ---- Takes list (editors/capture-takes.js) -------------------------------------
-  const takes = DM.CaptureTakes.init({ list: takesList, processVideo: (...a) => processVideo(...a), stopCamera: () => stopCamera() });
+  const takes = DM.CaptureTakes.init({ list: takesList, processVideo: (...a) => processVideo(...a), processPair: (...a) => processPair(...a), stopCamera: () => stopCamera() });
   const refreshTakes = () => takes.refresh();
 
   // ---- Wiring -----------------------------------------------------------
@@ -768,6 +833,8 @@
   // For the headless smoke test (no real camera there): pretend the camera runs and feed it frames.
   DM.CaptureEditor = {
     stopCamera: () => stopCamera(),
+    // As if a two-phone recording just stopped on this phone (the test can't record with two phones).
+    saveOwnPair: (blob, name, pair) => processVideo(blob, name, { pair }),
     facing: () => settings.facing,
     pretend() {
       running = true;

@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.20.0** (see `CHANGELOG.md`).
+Current version: **0.21.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -64,6 +64,7 @@ Current version: **0.20.0** (see `CHANGELOG.md`).
 | `game/link-files.js` | `DM.LinkFiles`: files over the link (`send`, `onFile`, `onProgress`, `pending`), receiver-driven ranges, resume |
 | `game/audio-align.js` | `DM.AudioAlign`: `envelope`, `lag` (two recordings slid against each other), `pair(pairId)` stores the line-up |
 | `game/calibrate.js` | `DM.Calibrate`: where a camera is — from the printed sheet (`fromImage`, `search`, `SHEET`) or from the body seen by both (`fromBodies`); `project` |
+| `game/fusion.js` | `DM.Fusion`: two views into one dance — `cameras`, `fuse` (triangulation, left / right fixes, one-view points), `level`, `toTake`, `run(pairId)` |
 | `game/duo.js` | `DM.Duo`: recording on both phones: clock `sync`, `start` / `stop` (director), the camera phone's recorder and preview |
 | `game/qr-scan.js` | `DM.QRScan`: `start(video, onText)` reads QR codes from the back camera; `fromCanvas` |
 | `game/travel.js` | `DM.Travel`: where the dancer is from the camera picture — sideways, towards / away, jumps |
@@ -110,6 +111,7 @@ Current version: **0.20.0** (see `CHANGELOG.md`).
 | `tools/test_link.js` | Pairing codes: a description packed, unpacked and rebuilt (mDNS, IPv6, outside addresses) |
 | `tools/test_audio_align.js` | Line-up by sound on made-up music: delays, levels, muffling, noise, sample rates; a metronome is ambiguous |
 | `tools/test_calibrate.js` | Camera placement from the sheet seen by made-up cameras (1080p), and from a body seen by two cameras |
+| `tools/test_fusion.js` | Two views into one dance: made-up readings from two cameras (lag, jitter, a lost wrist, left / right mix-ups); with the sheet's cameras and from the body; travel and a jump |
 | `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
 
 Scripts are plain globals under `window.DM`, loaded in order by `play.html` (engine → game → editors).
@@ -283,6 +285,20 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   and keeps `{ director, camera, distance, angle }`, saved into `pair.calib` of every two-phone recording.
   `fromBodies(frames)`: Horn's rotation between the two cameras' hip-centred world points (all frames at once), and the
   place from the hips' direction in the picture at the distance the shoulder–hip length says (median).
+- **Both views into one dance** (`game/fusion.js`): `run(pairId)` tracks both saved videos (`track` now also returns
+  `width` / `height`), then `cameras` (from `pair.calib`, focal = `fx` × the video's width, centred; or `fromBodies`, with
+  camera A's axes as the world until `level` turns it upright using the body's up and facing), then `fuse`: for each of
+  the first video's frames, the second video's frame at `t − lag`; per group (face, arms, legs) the second view's labels
+  are swapped if that triangulates at least 30% better; each point seen by both (visibility ≥ 0.5) is triangulated
+  (least squares, weighted) and kept if it reprojects within 5% of the picture width; a point only one view sees comes
+  from that view's own 3D (its world points turned by the camera's `R`) placed on the triangulated hips. `level` puts
+  the floor at the low tenth of the lowest foot point. `toTake` cleans like a video (`VideoProcess.clean` on absolute
+  points), retargets hip-centred points, root x / z = the hips × (our leg length ÷ the dancer's), and adds jumps when
+  the lowest foot is over 3 cm up. Source `'multi'`; `take.from` = where the take starts in the first video (added to
+  `song.start`); `take.views = { by, lineup, swaps }`. Capture: a two-phone recording saves its video and waits
+  (`waitForPair`, 3 min, then the video on its own); `DM.Duo.onReady(fn)` fires once both are lined up →
+  `processPair`, which attaches the take to the first video and marks the second (`takeId`). `DM.Fusion.testDetectors`,
+  `DM.Duo.fireReady` and `DM.CaptureEditor.saveOwnPair` exist for the smoke test.
 
 ## Moves and routines
 - **Moves** (`game/moves.js`) are `{ id, name, beats, colour, hold?, make(b) }`; `make` returns `{ root: [x, 0, z], rot, air }`
@@ -350,7 +366,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
-  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it. It saves screenshots (default `.screenshots/`,
+  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
 - `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js` for pairing) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking

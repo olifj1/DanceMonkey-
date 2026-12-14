@@ -102,7 +102,7 @@
       onProgress(1, 'Processing');
       // If the tracker refused most frames, say so (rather than "nobody could be seen").
       if (failed > count / 2) throw new Error(`The tracker couldn’t read this video (${failed} of ${count} frames failed). Try again, or close and reopen the app.`);
-      return { frames, aspect: video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 4 / 3 };
+      return { frames, aspect: video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 4 / 3, width: video.videoWidth, height: video.videoHeight };
     } finally {
       video.removeAttribute('src');
       video.load();

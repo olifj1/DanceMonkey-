@@ -38,6 +38,7 @@ const CORE_SHELL = [
   './game/link-files.js',
   './game/audio-align.js',
   './game/calibrate.js',
+  './game/fusion.js',
   './game/duo.js',
   './calibration-sheet.html',
   './editors/pair-editor.js',

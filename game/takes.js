@@ -33,6 +33,8 @@
     source: take.source,
     videoId: take.videoId || null,
     songId: (take.song && take.song.id) || null,
+    projectId: take.projectId || null,
+    clip: take.clip || null,
   });
 
   const Takes = {
@@ -72,6 +74,8 @@
     saveVideo(blob, name, extra = {}) {
       const v = {
         song: extra.song || null,
+        projectId: extra.projectId || null,
+        pair: extra.pair || null, // two-camera recordings: { id, view: 1 | 2 } (see game/link.js)
         id: `video-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         name,
         created: new Date().toISOString(),

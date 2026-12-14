@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.14.1** (see `CHANGELOG.md`).
+Current version: **0.15.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -70,6 +70,7 @@ Current version: **0.14.1** (see `CHANGELOG.md`).
 | `game/songs.js` | `DM.Songs`: built-in songs (`music/library.json`) plus imported ones; `list`, `get`, `url`, `importFile`, `update`, `resetBuiltIn`, `remove` |
 | `game/music.js` | `DM.Music`: one `<audio>` player (`load`, `play`, `pause`, `seek`, `time`, `setRate`, `setLoop`); event `blocked` |
 | `game/moves.js` | `DM.Moves`: the test moves (made in code), `pose(move, b)` (feet on the floor + `air`), `raw`, `grounded`, posing `helpers` |
+| `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
@@ -78,6 +79,7 @@ Current version: **0.14.1** (see `CHANGELOG.md`).
 | `editors/deck.js` | `DM.Deck` (screens per mode, the carousel and main button, accent, full screen) and `DM.Sheet` (details sliding in from the right) |
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, main?, bar?, render, flush?, enter?, leave?})`; the *Soon* screens |
 | `editors/avatar-editor.js` | Avatar editor |
+| `editors/capture-takes.js` | `DM.CaptureTakes`: Capture's takes list (this project's first) and the take / video sheets |
 | `editors/capture-editor.js` | Capture tab: camera, live copying, recording and the takes list; floating camera view and bar |
 | `editors/lighting-editor.js` | Lighting tab |
 | `editors/timeline.js` | `DM.Timeline`: the canvas strip (bar numbers, waveform, blocks, playhead) and its touch handling |
@@ -191,7 +193,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   1.5 m; it isn't run together with body tracking.
 - **Camera follow:** each frame the camera's target eases towards the hips (x and z), except in the Lighting tab
   or while a framing glide runs.
-- `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `songs`, `routines`, `light-select`, `playing`. `App.chooseSong(id | null)`. `App.chooseDance(id | 'test')` loads a take for Play.
+- `DM.App` events: `select`, `pose`, `mode`, `dance`, `takes`, `songs`, `routines`, `project`, `light-select`, `playing`. `App.chooseSong(id | null)`. `App.chooseDance(id | 'test')` loads a take for Play.
 
 ## Music
 - **Songs** (`game/songs.js`): built-in songs are files in `music/` listed in `music/library.json` (with `bpm`, `offset`
@@ -209,6 +211,13 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Range requests:** iPhone asks for media in byte ranges; `sw.js` (`rangeResponse`) answers them from the cached
   file with a 206. The smoke test server supports ranges too.
 - iPhone may block autoplay: `DM.Music.play` rejects and emits `blocked`; Play shows *Tap ▶ to start the music*.
+
+## Projects
+- A **project** is a routine (`game/routines.js`) plus its song; the active one is `DM.Routines.current()` (kept in
+  `dancemonkey.routines.v1` → `current`). `DM.Project` changes it and emits `project`; the Routine, Capture and Songs
+  screens listen. Takes and videos carry `projectId` (optional; older ones have none and list under *Other takes*).
+- Capture's *Music while recording* is `settings.music` = `'project'` (the project's song) or `'none'`.
+- `DM.Project.cursor = { beat, loop }` is written by the Routine screen (playhead, loop range) for recording from there.
 
 ## Moves and routines
 - **Moves** (`game/moves.js`) are `{ id, name, beats, colour, hold?, make(b) }`; `make` returns `{ root: [x, 0, z], rot, air }`

@@ -162,6 +162,17 @@
       return r;
     },
     demo,
+    // A copy of a routine (a new project to try things in), saved.
+    duplicate(id) {
+      const src = load().routines.find((r) => r.id === id);
+      if (!src) return null;
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = newId();
+      copy.name = `${src.name} (copy)`;
+      load().routines.push(copy);
+      save();
+      return copy;
+    },
     // The routine open in the Routines tab (the first if none was chosen).
     current() {
       const d = load();

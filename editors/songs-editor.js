@@ -135,8 +135,16 @@
     const my = ++renders;
     const songs = await DM.Songs.list();
     if (my !== renders || !DM.Editors.isOpen('songs')) return;
-    const list = el('div', 'list');
+    // The project's song first; the others can be swapped in.
+    const project = DM.Project.active();
+    const mine = project && project.songId;
+    const top = el('div', 'list');
+    const others = el('div', 'list');
+    body.append(section(project ? `${project.name}: its song` : 'Songs'), top);
+    if (project && !songs.some((x) => x.id === mine)) top.append(el('p', 'hint', 'This project has no song yet: choose one below.'));
+    if (songs.some((x) => x.id !== mine)) body.append(section(project ? 'Other songs' : ''), others);
     for (const s of songs) {
+      const list = s.id === mine ? top : others;
       const playing = previewing === s.id;
       const play = iconButton(playing ? 'stop' : 'play', playing ? `Stop ${s.name}` : `Play ${s.name}`, (e) => {
         e.stopPropagation();
@@ -145,19 +153,30 @@
           DM.Editors.render();
         } else startPreview(s.id);
       }, 'btn icon-only' + (playing ? ' on' : ''));
+      const trail = [play];
+      if (project && s.id !== mine) {
+        const use = button('Use', 'btn use-song', (e) => {
+          e.stopPropagation();
+          DM.Project.setSong(s.id);
+          message = `“${s.name}” is now ${project.name}’s song.`;
+          DM.Editors.render();
+        }, 'check');
+        use.setAttribute('aria-label', `Use ${s.name} for this project`);
+        trail.unshift(use);
+      }
       const r = row({
         icon: 'note',
         title: s.name,
-        meta: `${fmtBpm(s.bpm)} · ${time(s.duration || 0)}${s.builtIn ? ' · built in' : ''}`,
-        on: DM.Sheet.isOpen('song') && openId === s.id,
+        meta: `${fmtBpm(s.bpm)} · ${time(s.duration || 0)}${s.builtIn ? ' · built in' : ''}${s.id === mine ? ' · this project' : ''}`,
+        on: s.id === mine,
         onClick: () => openSong(s.id),
-        trail: [play],
+        trail,
       });
       r.dataset.song = s.id;
       list.append(r);
     }
-    body.append(list);
     if (message) body.append(el('p', 'hint info', message));
+    message = '';
     body.append(el('p', 'hint', 'Tap a song to check and fix its beat. Only add music you’re allowed to use: music from Pixabay is free to use in apps.'));
   }
 
@@ -298,6 +317,8 @@
       tick();
     }
   }
+
+  App.on((what) => what === 'project' && DM.Editors.isOpen('songs') && DM.Editors.render());
 
   DM.Editors.register({
     id: 'songs',

@@ -52,6 +52,7 @@
     onLoop(range) {
       loop.from = range.from;
       loop.to = range.to;
+      DM.Project.cursor.loop = loop.on ? { on: true, from: loop.from, to: loop.to } : null;
     },
     totalBeats,
     onSelect(block) {
@@ -83,6 +84,7 @@
   // ---- Playing ------------------------------------------------------------------
   function seek(beat) {
     App.state.beat = beat;
+    DM.Project.cursor.beat = beat;
     if (song) DM.Music.seek(Math.max(0, timeOf(beat)));
     tl.redraw();
   }
@@ -200,6 +202,7 @@
       if (beat < loop.from || beat >= loop.to) seek(loop.from);
       tl.reveal(loop.from);
     }
+    DM.Project.cursor.loop = loop.on ? { on: true, from: loop.from, to: loop.to } : null;
     DM.Editors.renderBar();
     tl.redraw();
   }
@@ -266,7 +269,11 @@
     stopPreview();
     routine = r;
     selected = null;
-    DM.Routines.setCurrent(r.id);
+    // Opening a routine makes it the active project (every screen follows).
+    if (DM.Project.id() !== r.id) {
+      DM.Routines.setCurrent(r.id);
+      App.emit('project');
+    }
     await App.chooseDance('routine:' + r.id);
     await App.chooseSong(r.songId || null);
     song = App.state.song;
@@ -446,55 +453,18 @@
   }
 
   // ---- The routine sheet -------------------------------------------------------------
+  // ---- The projects sheet: this project's options, and the library of projects ----
   async function openRoutineSheet() {
     const songs = await DM.Songs.list().catch(() => []);
     DM.Sheet.open({
       id: 'routine',
       title: routine.name,
-      sub: `${routine.blocks.length} moves · ${Math.ceil(DM.Routines.length(routine) / 4)} bars`,
+      sub: `The project you're working on · ${routine.blocks.length} moves · ${Math.ceil(DM.Routines.length(routine) / 4)} bars`,
       icon: 'blocks',
       render(b) {
-        const r = el('div', 'btn-row');
-        r.style.marginTop = '0';
-        r.append(
-          button('New', 'btn', () => {
-            const name = prompt('Name the new routine', `Routine ${DM.Routines.list().length + 1}`);
-            if (name && name.trim()) {
-              DM.Sheet.close();
-              App.emit('routines');
-              openRoutine(DM.Routines.create(name.trim(), routine.songId));
-            }
-          }, 'plus'),
-          button('New demo', 'btn', () => {
-            const n = DM.Routines.list().filter((x) => x.name.startsWith('Demo')).length + 1;
-            const made = DM.Routines.createDemo(`Demo ${n}`, routine.songId, totalBeats(), Math.floor(Math.random() * 10000));
-            DM.Sheet.close();
-            App.emit('routines');
-            openRoutine(made);
-          }, 'shuffle')
-        );
-        b.append(r);
-        b.append(section('Routines'));
-        const list = el('div', 'list');
-        for (const x of DM.Routines.list()) {
-          const item = row({
-            icon: 'blocks',
-            title: x.name,
-            meta: `${x.blocks.length} moves`,
-            on: x === routine,
-            onClick: () => {
-              DM.Sheet.close();
-              openRoutine(x);
-            },
-          });
-          item.dataset.routine = x.id;
-          list.append(item);
-        }
-        b.append(list);
         b.append(
-          chips('Music', [['', 'No music'], ...songs.map((s) => [s.id, s.name])], routine.songId || '', (v) => {
-            routine.songId = v || null;
-            changed();
+          chips('Song', [['', 'No music'], ...songs.map((s) => [s.id, s.name])], routine.songId || '', (v) => {
+            DM.Project.setSong(v || null);
             DM.Sheet.close();
             openRoutine(routine);
           })
@@ -510,7 +480,7 @@
         const r2 = el('div', 'btn-row');
         r2.append(
           button('Rename', 'btn', () => {
-            const name = prompt('Name this routine', routine.name);
+            const name = prompt('Name this project', routine.name);
             if (name && name.trim()) {
               routine.name = name.trim();
               changed();
@@ -519,18 +489,67 @@
               DM.Deck.renderMain();
             }
           }, 'pencil'),
+          button('Duplicate', 'btn', () => {
+            const copy = DM.Project.duplicate(routine.id);
+            DM.Sheet.close();
+            if (copy) openRoutine(copy);
+          }, 'copy'),
           button('Delete', 'btn danger', () => {
-            if (!confirm(`Delete “${routine.name}”?`)) return;
-            DM.Routines.remove(routine.id);
-            App.emit('routines');
+            if (!confirm(`Delete the project “${routine.name}”? Its takes are kept.`)) return;
+            DM.Project.remove(routine.id);
             DM.Sheet.close();
             openRoutine(ensureRoutine());
           }, 'trash')
         );
         b.append(r2);
+
+        b.append(section('Your projects'));
+        const r = el('div', 'btn-row');
+        r.style.marginTop = '0';
+        r.append(
+          button('New project', 'btn', () => {
+            const name = prompt('Name the new project', `Project ${DM.Routines.list().length + 1}`);
+            if (name && name.trim()) {
+              DM.Sheet.close();
+              openRoutine(DM.Project.create(name.trim(), routine.songId));
+            }
+          }, 'plus'),
+          button('New demo', 'btn', () => {
+            const n = DM.Routines.list().filter((x) => x.name.startsWith('Demo')).length + 1;
+            const made = DM.Routines.createDemo(`Demo ${n}`, routine.songId, totalBeats(), Math.floor(Math.random() * 10000));
+            DM.Sheet.close();
+            App.emit('routines');
+            openRoutine(made);
+          }, 'shuffle')
+        );
+        b.append(r);
+        const list = el('div', 'list');
+        list.style.marginTop = '10px';
+        for (const x of DM.Routines.list()) {
+          const item = row({
+            icon: 'blocks',
+            title: x.name,
+            meta: `${x.blocks.length} moves${x === routine ? ' · open now' : ''}`,
+            on: x === routine,
+            onClick: () => {
+              DM.Sheet.close();
+              openRoutine(x);
+            },
+          });
+          item.dataset.routine = x.id;
+          list.append(item);
+        }
+        b.append(list);
       },
     });
   }
+
+  // Another screen changed the project (or its song): show it.
+  App.on((what) => {
+    if (what !== 'project' || !active) return;
+    const p = DM.Project.active();
+    if (p && (p !== routine || (song ? song.id : null) !== (p.songId || null))) openRoutine(p);
+  });
 
   DM.Editors.register({
     id: 'routines',

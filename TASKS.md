@@ -127,10 +127,12 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **0.14.1 fixes:** record two or three videos in a row (*Video, then process*): every one processes. Landscape
   camera view: the drawn body lines up with her, including at the sides.
 
+- **0.15.0 projects:** the routine's name → project sheet: song, rename, duplicate, delete, *New project*, open another.
+  Capture: start the camera and record: the project's song plays. Its takes list this project's takes first. Songs:
+  the project's song is at the top; *Use* on another makes it the project's song (the Routine follows).
+
 ## Next
 The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
-- **A. Projects:** an active routine + song that every screen follows; a project library (new, open, rename,
-  duplicate, delete); Capture plays the project's song; Songs shows it at the top.
 - **B. Recording to the song:** *Free* (from the playhead, with count-in) and *Clip* (a range of bars, count-in,
   stops by itself, saved as a clip and put into the routine). Take blocks in routines.
 - **C. Pairing two phones with QR codes** (Director and Camera; direct over Wi-Fi).

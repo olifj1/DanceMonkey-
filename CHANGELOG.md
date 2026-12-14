@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.17.0 — 14 December 2026 (plan step C: pairing two phones)
+- **Two phones.** Capture → settings → *Two phones* links a second phone as a camera, directly over Wi-Fi (no server,
+  no account):
+  - the **director** phone shows a QR code; the **camera** phone scans it (in the app, or with the iPhone Camera app,
+    which opens the app's link) and shows its own code; the director scans that, and they're linked.
+  - The sheet then says *Linked* with how long messages take there and back; *Unlink* ends it. Codes can also be
+    copied and pasted (Messages, AirDrop) if scanning won't work.
+  - This step only links the phones; recording on both comes next (step D).
+- **Our own QR maker and reader** (`engine/qr.js`, `engine/qr-read.js`), written for the app (no outside files):
+  any size of code, error correction, reads codes that are turned, tilted, small, blurred or unevenly lit.
+- The pairing codes are short: only what a direct link needs is sent, and rebuilt on the other phone.
+
 ## 0.16.0 — 14 December 2026 (plan step B: recording to the song)
 - **Free and Clip recording.** With the camera on, Capture's bar has *Free* / *Clip*, and a line under it says where
   you'll record (‹ › move it).

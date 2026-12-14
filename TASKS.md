@@ -127,6 +127,15 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **0.14.1 fixes:** record two or three videos in a row (*Video, then process*): every one processes. Landscape
   camera view: the drawn body lines up with her, including at the sides.
 
+- **0.17.0 two phones** (both phones on the same Wi-Fi, the app updated on both):
+  1. Phone A: Capture → settings → *Two phones* → *Use another phone as a camera*: a QR code appears.
+  2. Phone B: open the iPhone Camera app and point it at the code: tap the link; Safari opens the app and shows
+     its own code (*Now let the director phone scan this*). Also try it from inside the app on B: Capture → settings →
+     *Two phones* → *Be the camera for another phone*, allow the camera, point at A's code.
+  3. Phone A: *Scan its answer*, allow the camera, point at B's code. Both sheets say *Linked* with a time in ms
+     (expect under 50 ms on home Wi-Fi). *Check again* updates it. *Unlink* on A.
+  4. Tell me: how easy were the scans (distance, light), and did it link first time? If it says the phones couldn't
+     reach each other, try both on the same Wi-Fi band, and tell me the Wi-Fi (home / hotspot).
 - **0.16.0 recording to the song** (with a project that has a song):
   1. Routine: put the playhead on bar 3, tap the loop button so bars 3–4 are looped. Capture → Start camera → *Clip*:
      the line says *Clip: bars 3–4*. Tap Record: the song starts a bar early with 4, 3, 2, 1 on the beats, records the
@@ -142,7 +151,6 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 ## Next
 The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
-- **C. Pairing two phones with QR codes** (Director and Camera; direct over Wi-Fi).
 - **D. Synced recording** on both phones and the Camera phone's video sent to the Director.
 - **E. Lining the videos up** by their sound, automatically.
 - **F. Calibration sheet** (printed marker on the floor), with the body as a back-up.

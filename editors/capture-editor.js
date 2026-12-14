@@ -194,6 +194,13 @@
       icon: 'settings',
       render(b) {
         b.append(
+          row({
+            icon: 'phone',
+            title: 'Two phones',
+            meta: DM.Link.state() === 'open' ? (DM.Link.role() === 'director' ? 'Linked to the camera phone' : 'Linked to the director phone') : 'Link a second phone as a camera',
+            on: DM.Link.state() === 'open',
+            onClick: () => DM.Pair.open(),
+          }),
           chips('Camera', [['user', 'Front'], ['environment', 'Back']], settings.facing, (v) => {
             settings.facing = v;
             saveSettings();
@@ -728,6 +735,7 @@
 
   // For the headless smoke test (no real camera there): pretend the camera runs and feed it frames.
   DM.CaptureEditor = {
+    stopCamera: () => stopCamera(),
     pretend() {
       running = true;
       setCapturing(true);

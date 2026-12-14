@@ -98,7 +98,8 @@ existing routines store; no new key beyond `projectId` on takes, migrated as "no
 - Needs **take blocks** in routines: `moveId: 'take:<id>'` with `from` / `to` take seconds, sampled from the take and
   mapped onto beats (stretched if the tempo differs). Shown on the timeline with their own colour and a camera icon.
 
-**C. Pairing two phones with QR codes.** The main phone (*Director*) shows a QR code; the second phone (*Camera*)
+**C. Pairing two phones with QR codes** (done in 0.17.0: our own QR maker and reader rather than vendored ones;
+copy / paste of codes as the fallback, no relay yet). The main phone (*Director*) shows a QR code; the second phone (*Camera*)
 scans it with its camera and shows its own code back; the main phone scans that — then they're connected directly
 over Wi-Fi (WebRTC data channel; no server, no account, works without internet on the same Wi-Fi). The two codes carry
 each phone's connection details. Small libraries vendored into the repo: a QR maker and a QR reader (both permissive

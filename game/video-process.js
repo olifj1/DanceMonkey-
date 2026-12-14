@@ -66,10 +66,14 @@
       onProgress(0, 'Loading the tracker… (needs the internet the first time)');
       const detect = detector || (await (async () => {
         const lm = await DM.Tracker.landmarker('pose', model);
-        return (v, ms) => lm.detectForVideo(v, ms);
+        // The landmarker is kept for the next video too, and its timestamps must keep
+        // rising: this video's times start a second after the last one it saw.
+        const base = (lm.lastStamp || 0) + 1000;
+        return (v, ms) => lm.detectForVideo(v, DM.Tracker.nextStamp(lm, base + ms));
       })());
 
       const frames = [];
+      let failed = 0;
       const count = Math.max(1, Math.floor(duration * FPS));
       for (let i = 0; i < count; i++) {
         if (isCancelled()) throw new Error('cancelled');
@@ -83,7 +87,8 @@
         try {
           res = detect(video, Math.round(t * 1000) + 1);
         } catch (err) {
-          console.warn('Frame failed', i, err);
+          failed++;
+          if (failed <= 3) console.warn('Frame failed', i, err);
         }
         if (res && res.worldLandmarks && res.worldLandmarks.length) {
           frames.push({ t, world: copy(res.worldLandmarks[0]), image: copy(res.landmarks[0]) });
@@ -95,6 +100,8 @@
         if (i % 6 === 5) await new Promise((r) => setTimeout(r, 0));
       }
       onProgress(1, 'Processing');
+      // If the tracker refused most frames, say so (rather than "nobody could be seen").
+      if (failed > count / 2) throw new Error(`The tracker couldn’t read this video (${failed} of ${count} frames failed). Try again, or close and reopen the app.`);
       return { frames, aspect: video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 4 / 3 };
     } finally {
       video.removeAttribute('src');

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.14.1 — 14 December 2026
+- **Fixed: the second video always failed** ("nobody could be seen"). The tracker is kept between videos, and it
+  refuses any frame whose time isn't later than the last one it saw; each video started again at 0. Times now keep
+  rising across videos (`DM.Tracker.nextStamp`). If the tracker does refuse most frames, the message now says so.
+- **Fixed: the body drawn over the camera view was out of line** in landscape (worse towards the sides). The picture is
+  letterboxed inside its box; the points are now placed on the picture, not the box.
+
 ## 0.14.0 — 13 December 2026
 - **New start screen** from the owner's *Dance Break* artwork (`art/start-dance-break.jpg`, cropped above its painted
   button): the artwork fills the screen, with a glowing neon **START** button (cyan to magenta, gently pulsing) that

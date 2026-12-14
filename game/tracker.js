@@ -53,6 +53,14 @@
     return api;
   }
 
+  // MediaPipe's VIDEO mode needs every timestamp a landmarker sees to be later than the
+  // last one, for its whole life (not just one video): each landmarker remembers its last.
+  function nextStamp(lm, wantedMs) {
+    const stamp = Math.max((lm.lastStamp || 0) + 1, Math.round(wantedMs));
+    lm.lastStamp = stamp;
+    return stamp;
+  }
+
   function landmarker(task, model) {
     const key = task === 'face' ? 'face' : `pose:${MODELS[model] ? model : 'lite'}`;
     if (!landmarkers[key]) {
@@ -126,7 +134,7 @@
       me.raf = requestAnimationFrame(tick);
       if (video.readyState < 2 || video.currentTime === lastVideoTime) return;
       lastVideoTime = video.currentTime;
-      const stamp = Math.max(lastStamp + 1, Math.round(performance.now()));
+      const stamp = nextStamp(lm, Math.max(lastStamp + 1, performance.now()));
       lastStamp = stamp;
       let res;
       try {
@@ -181,6 +189,7 @@
     stream: () => (run && run.stream) || null,
     // A landmarker for processing a video without the camera ('pose' or 'face').
     landmarker,
+    nextStamp,
     VERSION,
     BASE,
     MODELS,

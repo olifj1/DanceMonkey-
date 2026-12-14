@@ -136,5 +136,54 @@ check(diff(a, bm)[0] < 1e-6, 'a mirrored block is the mirror image');
 DM.Routines.save();
 check(JSON.parse(store[DM.Routines.KEY]).routines.length === 1, 'routines are saved');
 
+// ---- Takes in routines (clips) --------------------------------------------------------
+DM.DB = { tx: () => Promise.resolve(), req: () => Promise.resolve() };
+vm.runInContext(fs.readFileSync(path.join(root, 'game/takes.js'), 'utf8'), ctx, { filename: 'game/takes.js' });
+const rec = new DM.Takes.Recorder(skel);
+for (let i = 0; i <= 120; i++) rec.add(i / 30, DM.Moves.pose(DM.Moves.get('test.robot'), i / 15), []);
+const clip = rec.toTake('Clip A');
+clip.id = 'clipA';
+const clip2 = rec.toTake('Clip B');
+clip2.id = 'clipB';
+const song = { bpm: 120, offset: 0.5 };
+const R = { id: 'c', name: 'c', songId: 's', blocks: [
+  { moveId: 'test.twist', beat: 0, beats: 8, mirror: false },
+  { moveId: 'test.spin', beat: 8, beats: 16, mirror: false },
+] };
+// Put a 4-beat clip in at beats 12–16: the spin is cut into a bit before and a bit after.
+DM.Routines.placeTake(R, clip, 12, 16, { bpm: song.bpm, takeFrom: 0.25 });
+const shape = JSON.stringify(R.blocks.map((b) => [b.moveId, b.beat, b.beats]));
+check(shape === JSON.stringify([['test.twist', 0, 8], ['test.spin', 8, 4], ['take:clipA', 12, 4], ['test.spin', 16, 8]]), `a clip cuts the blocks around it: ${shape}`);
+// The take block plays the take from takeFrom, at the block's tempo.
+const tb = R.blocks[2];
+const want = DM.Takes.sample(clip, 0.25 + (13 - 12) * 0.5);
+const got = DM.Routines.sample(R, 13);
+check(diff(got, want)[0] < 1e-6 && Math.abs(got.root[1] - want.root[1]) < 1e-6, 'a take block plays its take at the right time');
+check(DM.Routines.info(tb).name === 'Clip A' && DM.Routines.info(tb).take, 'a take block is named after its take');
+// Joins into and out of the clip are smooth.
+prev = null;
+worst = 0;
+worstRoot = 0;
+for (let b = 10; b < 18; b += STEP) {
+  const p = DM.Routines.sample(R, b);
+  if (prev) {
+    const [m, rr] = diff(prev, p);
+    worst = Math.max(worst, m);
+    worstRoot = Math.max(worstRoot, rr);
+  }
+  prev = p;
+}
+check(worst < 0.15 && worstRoot < 0.02, `joins into and out of a clip are smooth (${worst.toFixed(3)} rad, ${worstRoot.toFixed(3)} m per step)`);
+// Recording the same bit again replaces it and keeps the earlier take to swap back.
+DM.Routines.placeTake(R, clip2, 12, 16, { bpm: song.bpm, takeFrom: 0 });
+const nb = R.blocks.find((b) => b.beat === 12);
+check(nb.moveId === 'take:clipB' && JSON.stringify(nb.alts) === '["clipA"]' && R.blocks.length === 4, `a new take of the same bit replaces it, the old one kept: ${JSON.stringify(nb)}`);
+DM.Routines.swapTake(nb, clip);
+check(nb.moveId === 'take:clipA' && JSON.stringify(nb.alts) === '["clipB"]', 'swapping back to the earlier take');
+// A clip across the middle of one long block keeps both ends.
+const R2 = { id: 'd', blocks: [{ moveId: 'test.march', beat: 0, beats: 32, mirror: false }] };
+DM.Routines.placeTake(R2, clip, 8, 16, { bpm: 120, takeFrom: 0 });
+check(JSON.stringify(R2.blocks.map((b) => [b.moveId, b.beat, b.beats])) === JSON.stringify([['test.march', 0, 8], ['take:clipA', 8, 8], ['test.march', 16, 16]]), 'a clip in the middle of a long block keeps both ends');
+
 console.log(failures ? `${failures} of ${checks} move checks failed` : `All ${checks} move checks passed`);
 process.exit(failures ? 1 : 0);

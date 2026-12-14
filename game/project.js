@@ -10,12 +10,29 @@
 //   DM.Project.create(name), duplicate(id), remove(id)
 //   DM.Project.cursor          { beat, loop: { on, from, to } | null }: where the Routine's playhead
 //                              and loop are, so Capture can record from there (kept in memory)
+//   DM.Project.range({ mode, bars })   what to record, in beats: { from, to } — 'free' from the bar
+//                              of the playhead (to = null); 'clip' the loop (bars 'loop' with the
+//                              loop on) or that many bars from the playhead's bar
+//   DM.Project.times(range, song)  in song seconds: { start, stop, countFrom } (a bar of count-in)
 (function () {
   const DM = (window.DM = window.DM || {});
   const emit = (what) => DM.App && DM.App.emit(what);
 
   const Project = {
     cursor: { beat: 0, loop: null },
+    range({ mode = 'free', bars = 4 } = {}, cursor = Project.cursor) {
+      const bar = Math.max(0, Math.floor((cursor.beat || 0) / 4 + 1e-6) * 4);
+      if (mode !== 'clip') return { from: bar, to: null };
+      const loop = cursor.loop;
+      if (loop && loop.on && loop.to > loop.from && (bars === 'loop' || !bars)) return { from: loop.from, to: loop.to };
+      const n = Number(bars) > 0 ? Number(bars) : 4;
+      return { from: bar, to: bar + n * 4 };
+    },
+    times(range, song) {
+      const spb = 60 / song.bpm;
+      const start = (song.offset || 0) + range.from * spb;
+      return { start, stop: range.to === null ? null : (song.offset || 0) + range.to * spb, countFrom: Math.max(0, start - 4 * spb) };
+    },
     active: () => (DM.Routines ? DM.Routines.current() : null),
     id() {
       const p = Project.active();

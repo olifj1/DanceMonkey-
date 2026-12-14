@@ -236,7 +236,7 @@
     foot.replaceChildren();
     if (!routine) return;
     if (selected && routine.blocks.includes(selected)) {
-      const move = DM.Moves.get(selected.moveId);
+      const move = DM.Routines.info(selected);
       const edit = button(`Edit ${move ? move.name : 'block'}`, 'btn routine-name', () => openBlock(selected), 'more');
       edit.id = 'edit-block';
       const done = button('Done', 'btn primary', () => {
@@ -274,6 +274,7 @@
       DM.Routines.setCurrent(r.id);
       App.emit('project');
     }
+    await DM.Routines.loadTakes(r);
     await App.chooseDance('routine:' + r.id);
     await App.chooseSong(r.songId || null);
     song = App.state.song;
@@ -342,7 +343,7 @@
 
   function openBlock(block) {
     selected = block;
-    const move = DM.Moves.get(block.moveId);
+    const move = DM.Routines.info(block);
     DM.Sheet.open({
       id: 'block',
       title: move ? move.name : 'Missing move',
@@ -385,10 +386,17 @@
         );
         b.append(r2);
         b.append(el('p', 'hint', 'Close this, then drag the block to move it, or drag its white handle to make it longer.'));
+        if (DM.Routines.isTake(block)) {
+          b.append(section('Its takes'));
+          b.append(takeList(block));
+        }
         b.append(section('Swap in another move'));
         b.append(
           moveTiles(block.moveId, (m) => {
             block.moveId = m.id;
+            delete block.takeFrom;
+            delete block.bpm;
+            delete block.alts;
             changed();
             openBlock(block);
           })
@@ -396,6 +404,31 @@
       },
     });
     tl.redraw();
+  }
+
+  // A clip's takes (this one and the earlier ones of the same bit): tap one to use it.
+  function takeList(block) {
+    const list = el('div', 'list take-alts');
+    const ids = [DM.Routines.takeId(block), ...(block.alts || [])];
+    ids.forEach((id, i) => {
+      const r = row({
+        icon: 'camera',
+        title: i === 0 ? 'This take (in use)' : `Earlier take ${i}`,
+        meta: id,
+        on: i === 0,
+        onClick: async () => {
+          if (i === 0) return;
+          const take = await DM.Takes.get(id);
+          if (!take) return;
+          DM.Routines.swapTake(block, take);
+          changed();
+          openBlock(block);
+        },
+      });
+      DM.Takes.get(id).then((t) => t && (r.querySelector('.row-meta').textContent = `${t.name} · ${DM.UI.time(t.duration)}`)).catch(() => {});
+      list.append(r);
+    });
+    return list;
   }
 
   function moveTiles(onId, pick) {
@@ -544,6 +577,11 @@
     });
   }
 
+  // New takes (clips put in by Capture): load them so their blocks dance.
+  App.on((what) => {
+    if (what === 'takes' && routine) DM.Routines.loadTakes(routine).then(() => tl.redraw());
+  });
+
   // Another screen changed the project (or its song): show it.
   App.on((what) => {
     if (what !== 'project' || !active) return;
@@ -568,5 +606,22 @@
   if (DM.Music) DM.Music.on((what) => what === 'ended' && active && pause());
 
   // For the headless test.
-  DM.RoutineEditor = { timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
+  // Loop a range (beats) — used by Capture to move a clip's range and to watch a clip just recorded.
+  function setLoop(from, to) {
+    loop.on = true;
+    loop.from = from;
+    loop.to = to;
+    DM.Project.cursor.loop = { on: true, from, to };
+    DM.Project.cursor.beat = from;
+    if (tl) tl.redraw();
+  }
+  async function showRange(from, to) {
+    setLoop(from, to);
+    if (routine) await DM.Routines.loadTakes(routine);
+    seek(from);
+    tl.reveal(from);
+    DM.Editors.renderBar();
+    if (!playing) play();
+  }
+  DM.RoutineEditor = { setLoop, showRange, openBlock, timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
 })();

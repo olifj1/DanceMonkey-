@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.15.0** (see `CHANGELOG.md`).
+Current version: **0.16.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -218,6 +218,14 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   screens listen. Takes and videos carry `projectId` (optional; older ones have none and list under *Other takes*).
 - Capture's *Music while recording* is `settings.music` = `'project'` (the project's song) or `'none'`.
 - `DM.Project.cursor = { beat, loop }` is written by the Routine screen (playhead, loop range) for recording from there.
+  `DM.Project.range({ mode, bars })` turns it into beats to record (`free`: from the playhead's bar, `to: null`; `clip`:
+  the loop, or n bars) and `times(range, song)` into song seconds (`start`, `stop`, `countFrom` = a bar earlier).
+- **Recording to the song** (Capture, `settings.recordMode` free / clip, `clipBars`, `putInRoutine`): the count-in is
+  the bar before `start`, played on the music and shown on `#countdown`; a requestAnimationFrame watch starts the
+  recorder at `start` and stops it at `stop` (or when the song ends). The first frame's song time is `take.song.start`;
+  a clip take keeps `clip = { from, to }` in beats. `placeClip` puts it into the project with `DM.Routines.placeTake`
+  (`takeFrom` = song time of `from` − `take.song.start`; may be slightly negative, the first pose holds). Video clips
+  are placed after processing. `DM.CaptureEditor` (pretend / frame / state) is only for the smoke test.
 
 ## Moves and routines
 - **Moves** (`game/moves.js`) are `{ id, name, beats, colour, hold?, make(b) }`; `make` returns `{ root: [x, 0, z], rot, air }`
@@ -229,7 +237,13 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Routines** (`game/routines.js`): `{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }`, positions in beats
   from the song's first downbeat. Blocks are kept sorted and apart by `tidy`; `insert` pushes later blocks along. A block
   longer than its move repeats it. `sample` blends from what played before over `BLEND` (half a beat), idle bounce in gaps.
-  Move ids starting `take:` are kept for moves cut from takes (not built yet).
+  **Take blocks** `{ moveId: 'take:<takeId>', beat, beats, takeFrom, bpm, alts? }` play a take from `takeFrom` seconds at
+  `bpm` (past its end the last pose holds); `alts` are earlier takes of the same bars. Takes must be loaded first
+  (`DM.Routines.loadTakes(routine)`, a cache kept while the page is open; Play and the Routine do it, and on `takes`).
+  Takes are already on the floor, so `sample` grounds the move side and blends with `Rig.blendPoses` around them.
+  `DM.Routines.info(block)` gives a block's name / colour / length for both kinds — use it, not `DM.Moves.get`.
+  `placeTake(routine, take, from, to, { bpm, takeFrom })` cuts back or splits what's there; a take block on exactly
+  that range is replaced (its take goes into `alts`); `swapTake(block, take)`.
 - **Play:** `App.chooseDance('routine:<id>')` sets `state.routine` (the stored object, so edits show at once) and its
   song; `poseNow` samples it at `state.beat`, which the music drives.
 - **Routine screen** (`main`, the long button): the deck's body (`flush`) is the timeline canvas (made once in JS,
@@ -278,7 +292,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   CMU sample imports and dances, a game round (a star at the hand scores, no mirroring), switching to Copy the face and scoring three faces, and video processing (walks `tools/fixtures/test-clip.webm`
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
-  100 BPM test file imported), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
+  100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
   block) and a routine dancing in Play. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
 - `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.

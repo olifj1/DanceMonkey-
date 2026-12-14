@@ -74,6 +74,7 @@ PAGES = [
     ('music-play', 'play.html?mode=play', 'music', (844, 390)),
     ('songs-tab', 'play.html?mode=make', 'songs', (844, 390)),
     ('songs-portrait', 'play.html?mode=make', 'songs', (390, 844)),
+    ('projects', 'play.html?mode=make', 'projects', (390, 844)),
     ('routines-landscape', 'play.html?mode=make', 'routines', (844, 390)),
     ('routines-portrait', 'play.html?mode=make', 'routines-look', (390, 844)),
     ('routine-play', 'play.html?mode=play', 'routine-play', (844, 390)),
@@ -419,7 +420,7 @@ with sync_playwright() as p:
                 # A new routine from the routine sheet; add a move from the moves sheet; it's saved.
                 page.click('#routine-name')
                 page.wait_for_timeout(300)
-                page.get_by_role('button', name='New', exact=True).click()
+                page.get_by_role('button', name='New project', exact=True).click()
                 page.wait_for_timeout(1200)
                 page.click('#add-move')
                 page.wait_for_timeout(300)
@@ -548,6 +549,30 @@ with sync_playwright() as p:
             print(f'{name}: drag on blocks (slid along, blocks unchanged, chosen, sheet) ->', slid)
             if slid != [True, True, False, False]:
                 problems.append(f'{name}: dragging across blocks should slide the view: {slid}')
+        if action == 'projects':
+            # A new project with no song: Songs says so; Use gives it a song; Capture records to it and lists its takes first.
+            page.wait_for_timeout(800)
+            page.evaluate("DM.Project.create('Second project', null); DM.Editors.open('songs')")
+            page.wait_for_timeout(800)
+            hint = page.locator('#deck-body').inner_text()
+            page.locator('.use-song').first.click()
+            page.wait_for_timeout(500)
+            song = page.evaluate("DM.Project.active().songId")
+            page.evaluate('''async () => {
+                const rec = new DM.Takes.Recorder(DM.App.skel);
+                for (let i = 0; i <= 40; i++) rec.add(i / 30, DM.TestPoses.testDance(i / 15), []);
+                const a = rec.toTake('Old take'); await DM.Takes.save(a);
+                const b = rec.toTake('Project take'); b.projectId = DM.Project.id(); await DM.Takes.save(b);
+                DM.Editors.open('capture');
+            }''')
+            page.wait_for_timeout(900)
+            order = page.evaluate("[...document.querySelectorAll('.takes > *')].map(n => n.classList.contains('section-title') ? '#' + n.textContent : (n.querySelector('.row-title') || {}).textContent)")
+            page.click('[aria-label="Camera settings"]')
+            page.wait_for_timeout(500)
+            music = page.locator('#sheet-body').inner_text()
+            print(f'{name}: no-song hint, song after Use, takes order, music choice ->', 'no song yet' in hint, song, order, 'Seize The Day' in music)
+            if 'no song yet' not in hint or song != 'builtin.seize-the-day' or order[:4] != ['#Second project', 'Project take', '#Other takes', 'Old take'] or 'Seize The Day' not in music:
+                problems.append(f'{name}: projects wrong: {song} {order}')
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the studio, Games is there.
             st = page.evaluate('''async () => {

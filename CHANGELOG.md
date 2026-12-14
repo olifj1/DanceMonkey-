@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.15.0 — 14 December 2026 (plan step A: projects)
+- **Projects.** A project is a routine and its song (and the takes recorded for it). One project is *active* and every
+  screen follows it. The routine's name (under the timeline) opens the project sheet: its song, practice speed and
+  mirror, rename, **duplicate**, delete, and **your projects** (new, new demo, open).
+- **Capture records to the project's song** (*Music while recording*: the project's song or none), so the music plays
+  when you record. New takes, imported videos and mocap are tagged with the project; the takes list shows this
+  project's takes first, then the others.
+- **Songs** shows the project's song at the top; the others have **Use** to make them the project's song.
+- The takes list and take sheets moved to `editors/capture-takes.js` (Capture's file was getting long).
+
 ## 0.14.1 — 14 December 2026
 - **Fixed: the second video always failed** ("nobody could be seen"). The tracker is kept between videos, and it
   refuses any frame whose time isn't later than the last one it saw; each video started again at 0. Times now keep

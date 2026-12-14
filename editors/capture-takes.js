@@ -40,7 +40,7 @@
           const r = row({
             icon: t.source === 'bvh' ? 'file' : t.source === 'video' || t.source === 'multi' ? 'film' : 'camera',
             title: t.name,
-            meta: `${kind} · ${time(t.duration)}${t.clip ? ` · bars ${Math.floor(t.clip.from / 4) + 1}–${Math.ceil(t.clip.to / 4)}` : ''}${t.songId ? ' · with music' : ''}${t.videoId && videoById.has(t.videoId) ? ' · video kept' : ''}`,
+            meta: `${kind} · ${time(t.duration)}${t.clip ? ` · bars ${Math.floor(t.clip.from / 4) + 1}–${Math.ceil(t.clip.to / 4)}` : ''}${t.songId ? ' · with music' : ''}${t.videoId && videoById.has(t.videoId) ? (videoById.get(t.videoId).pair ? ' · filmed by 2 phones' : ' · video kept') : ''}`,
             onClick: () => takeSheet(t),
             trail: [play],
           });
@@ -54,7 +54,7 @@
         const mine = rows.filter((t) => t.projectId && t.projectId === pid);
         const rest = rows.filter((t) => !(t.projectId && t.projectId === pid));
         const parts = waiting.map((v) => {
-          const r = row({ icon: 'film', title: v.name, meta: `Video · not processed · ${mb(v.size)}`, onClick: () => videoSheet(v), chevron: true });
+          const r = row({ icon: 'film', title: v.name, meta: `${v.pair && v.pair.view === 2 ? 'Second camera' : 'Video'} · not processed · ${mb(v.size)}`, onClick: () => videoSheet(v), chevron: true });
           r.classList.add('take-row', 'waiting');
           return r;
         });

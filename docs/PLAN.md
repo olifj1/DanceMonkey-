@@ -106,7 +106,7 @@ each phone's connection details. Small libraries vendored into the repo: a QR ma
 licences). Status in both decks: "Camera 2 connected", signal, battery-friendly keep-alive; reconnects by scanning
 again. *Fallback if two scans prove awkward:* a tiny free relay so one scan is enough (decide after testing).
 
-**D. Synced recording and sending the video.** The two clocks are matched over the link (several quick round trips;
+**D. Synced recording and sending the video** (done in 0.18.0). The two clocks are matched over the link (several quick round trips;
 typically within 10 ms). *Record* on the Director starts the count-in and the music on the Director and tells the
 Camera phone the exact moment to start; both record video **with sound**; *Stop* (or the clip's end) stops both. The
 Camera phone sends its video to the Director in pieces with a progress bar, picking up where it left off if the link

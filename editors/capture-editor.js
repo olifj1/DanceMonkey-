@@ -168,12 +168,12 @@
   function render(body) {
     if (running || starting) {
       const view = el('div', 'camera-view');
-      view.append(status, rangeRow, clipDone, preview, recInfo);
+      view.append(status, rangeRow, clipDone, preview, recInfo, duoInfo);
       showRange();
       body.append(view);
       return;
     }
-    body.append(status, proc, recInfo, clipDone);
+    body.append(status, proc, recInfo, duoInfo, clipDone);
     body.append(section('Takes'), takesList);
     const imports = el('div', 'btn-row');
     imports.append(
@@ -437,6 +437,13 @@
   }
 
   // After a clip: what happened, and a button to see it in the routine.
+  // Two phones: what the camera phone is doing (recording, sending its video).
+  const duoInfo = el('p', 'duo-info');
+  App.on((what) => {
+    if (what !== 'duo' || DM.Link.role() !== 'director') return;
+    const text = DM.Duo.status();
+    if (duoInfo.textContent !== text) duoInfo.textContent = text;
+  });
   const clipDone = el('div', 'clip-done');
   clipDone.hidden = true;
   function clipSaved(text, from, to) {
@@ -523,8 +530,9 @@
       stopMusic();
       return;
     }
-    if (settings.recordAs === 'video') {
-      startVideoRecording();
+    // Linked to a camera phone: always video (both phones film; the second view needs the first).
+    if (settings.recordAs === 'video' || DM.Duo.linked()) {
+      await startVideoRecording();
       return;
     }
     recorder = new DM.Takes.Recorder(App.skel, { model: settings.model, source: 'live' });
@@ -596,8 +604,18 @@
     return ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
   }
 
-  function startVideoRecording() {
-    const stream = DM.Tracker.stream();
+  async function startVideoRecording() {
+    let stream = DM.Tracker.stream();
+    const duo = DM.Duo.linked();
+    if (stream && duo) {
+      // Sound too, so the two phones' videos can be lined up by it.
+      try {
+        const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        stream = new MediaStream([...stream.getVideoTracks(), ...mic.getAudioTracks()]);
+      } catch (err) {
+        duoInfo.textContent = 'No microphone: the two videos will be lined up by the clocks only.';
+      }
+    }
     if (!stream || !window.MediaRecorder) {
       recInfo.textContent = 'This device can’t record video here. Choose “Live” instead.';
       return;
@@ -610,9 +628,15 @@
       recInfo.textContent = `Video recording couldn’t start: ${err.message || err}`;
       return;
     }
-    const rec = { mr, chunks: [], started: performance.now(), timer: 0, song: null, plan };
+    const rec = { mr, chunks: [], started: performance.now(), timer: 0, song: null, plan, pairId: null, own: stream !== DM.Tracker.stream() ? stream : null };
     mr.addEventListener('dataavailable', (e) => e.data && e.data.size && rec.chunks.push(e.data));
+    mr.addEventListener('start', () => (rec.started = performance.now()));
     mr.start(1000);
+    if (duo) {
+      rec.pairId = `pair-${Date.now().toString(36)}`;
+      rec.name = await takeName(plan);
+      DM.Duo.start({ pairId: rec.pairId, name: rec.name, song: recSong ? { id: recSong.id, start: DM.Music.time() } : null });
+    }
     // The video starts now: note where the music is.
     if (recSong) rec.song = { id: recSong.id, start: DM.Music.time() };
     rec.timer = setInterval(() => {
@@ -637,7 +661,9 @@
     } catch (err) {
       /* already stopped */
     }
+    if (rec.pairId) DM.Duo.stop(rec.pairId);
     await stopped;
+    if (rec.own) rec.own.getAudioTracks().forEach((t) => t.stop());
     const seconds = (performance.now() - rec.started) / 1000;
     const blob = new Blob(rec.chunks, { type: rec.mr.mimeType || rec.chunks[0]?.type || 'video/mp4' });
     if (seconds < 1 || !blob.size) {
@@ -646,16 +672,20 @@
     }
     // Free the phone for processing.
     stopCamera();
-    const count = (await DM.Takes.list()).length;
     const p = rec.plan;
     const clip = p && p.stop !== null ? { from: p.from, to: p.to } : null;
-    const name = clip ? `${DM.Project.active().name}: ${bars(clip.from, clip.to)}` : `Take ${count + 1}`;
-    processVideo(blob, name, { song: rec.song, clip, songInfo: p && p.song });
+    const name = rec.name || (await takeName(p));
+    const pair = rec.pairId ? { id: rec.pairId, view: 1, start: rec.started } : null;
+    processVideo(blob, name, { song: rec.song, clip, songInfo: p && p.song, pair });
+  }
+  async function takeName(p) {
+    if (p && p.stop !== null) return `${DM.Project.active().name}: ${bars(p.from, p.to)}`;
+    return `Take ${(await DM.Takes.list()).length + 1}`;
   }
 
   // Save the video first (so nothing filmed is lost), then process it into a take.
   // videoId: an already saved video to process again.
-  async function processVideo(blob, name, { videoId = null, song = null, projectId = null, clip = null, songInfo = null } = {}) {
+  async function processVideo(blob, name, { videoId = null, song = null, projectId = null, clip = null, songInfo = null, pair = null } = {}) {
     if (busy) return;
     busy = true;
     cancelProcessing = false;
@@ -673,7 +703,7 @@
     syncButtons();
     let id = videoId;
     try {
-      if (!id) id = await DM.Takes.saveVideo(blob, name, { song, projectId: DM.Project.id() });
+      if (!id) id = await DM.Takes.saveVideo(blob, name, { song, projectId: DM.Project.id(), pair });
       else {
         const saved = (await DM.Takes.getVideo(id)) || {};
         if (!song) song = saved.song || null;

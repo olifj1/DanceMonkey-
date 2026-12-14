@@ -36,6 +36,7 @@ const CORE_SHELL = [
   './game/link.js',
   './game/qr-scan.js',
   './game/link-files.js',
+  './game/audio-align.js',
   './game/duo.js',
   './editors/pair-editor.js',
   './game/tracker.js',

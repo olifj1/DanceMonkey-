@@ -79,6 +79,7 @@ PAGES = [
     ('clip-record', 'play.html?mode=make', 'clip-record', (390, 844)),
     ('pairing', 'play.html?mode=make', 'pairing', (390, 844)),
     ('duo', 'play.html?mode=make', 'duo', (390, 844)),
+    ('lineup', 'play.html?mode=make', 'lineup', (390, 844)),
     ('routines-landscape', 'play.html?mode=make', 'routines', (844, 390)),
     ('routines-portrait', 'play.html?mode=make', 'routines-look', (390, 844)),
     ('routine-play', 'play.html?mode=play', 'routine-play', (844, 390)),
@@ -739,6 +740,50 @@ with sync_playwright() as p:
             if not got or got['size'] != local or got['view'] != 2 or got['start'] is None or abs(offset - origins) > 30 or 'video' not in str(audio):
                 problems.append(f'{name}: two-phone recording wrong: offset {offset} vs {origins}, {got}, {local}, {audio}')
             cam.close()
+        if action == 'lineup':
+            # Two recordings of the same music, the second started later: saved as a two-phone pair with a clock guess
+            # 0.3 s out, the line-up by sound must find the real gap (taken from the recorders' start events).
+            res = page.evaluate('''async () => {
+                const song = await DM.Songs.get('builtin.seize-the-day');
+                const ac = new AudioContext();
+                const data = await (await fetch(DM.Songs.url ? await DM.Songs.url(song) : song.file)).arrayBuffer();
+                const buf = await ac.decodeAudioData(data);
+                const src = ac.createBufferSource(); src.buffer = buf;
+                const dest = ac.createMediaStreamDestination(); src.connect(dest);
+                const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 48;
+                const g = canvas.getContext('2d'); const paint = setInterval(() => { g.fillStyle = '#' + Math.floor(Math.random() * 4095).toString(16).padStart(3, '0'); g.fillRect(0, 0, 64, 48); }, 33);
+                const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+                src.start(0, 10);
+                const record = (ms) => new Promise((ok) => {
+                    const mr = new MediaRecorder(stream); const chunks = []; let started = 0;
+                    mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+                    mr.onstart = () => (started = performance.now());
+                    mr.onstop = () => ok({ blob: new Blob(chunks, { type: mr.mimeType }), started });
+                    mr.start(500); setTimeout(() => mr.stop(), ms);
+                });
+                const pa = record(7000);
+                await new Promise((r) => setTimeout(r, 900));
+                const pb = record(5500);
+                const [a, b] = await Promise.all([pa, pb]);
+                clearInterval(paint); src.stop(); ac.close();
+                const real = (b.started - a.started) / 1000;
+                await DM.Takes.saveVideo(a.blob, 'Line-up A', { pair: { id: 'pair-sound', view: 1, start: 0 } });
+                await DM.Takes.saveVideo(b.blob, 'Line-up B', { pair: { id: 'pair-sound', view: 2, start: (real + 0.3) * 1000, clock: { offset: 0 } } });
+                const l = await DM.AudioAlign.pair('pair-sound');
+                // A check that doesn't rely on the recorders' start events (they're only roughly right):
+                // where each recording sits in the song itself, found the same way against the clean song.
+                const A = DM.AudioAlign;
+                const songEnv = A.envelope(...(() => { const m = buf.getChannelData(0); return [m, buf.sampleRate]; })());
+                const at = async (blob) => { const d = await DM.Songs.decode(blob); return A.lag(songEnv, A.envelope(d.samples, d.rate), { hint: 11, window: 3 }).lag; };
+                const inSong = [await at(a.blob), await at(b.blob)];
+                return { real, l, inSong };
+            }''')
+            l = res['l'] or {}
+            print(f'{name}: real gap, found, by, score, margin ->', round(res['real'], 3), round(l.get('lag', 0), 3), l.get('by'), round(l.get('score', 0), 2), round(l.get('margin', 0), 2), l.get('why', ''))
+            gap = res['inSong'][1] - res['inSong'][0]
+            print(f'{name}: the two recordings in the song ->', [round(x, 3) for x in res['inSong']], 'gap', round(gap, 3))
+            if l.get('by') != 'sound' or abs(l.get('lag', 0) - gap) > 0.012 or abs(l.get('lag', 0) - res['real']) > 0.2:
+                problems.append(f'{name}: line-up by sound wrong: {res}')
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the studio, Games is there.
             st = page.evaluate('''async () => {

@@ -98,6 +98,16 @@
         (rows || []).map(({ blob, ...rest }) => rest).sort((a, b) => String(a.created).localeCompare(String(b.created)))
       );
     },
+    // Change some fields of a saved video (its blob is kept).
+    async updateVideo(id, patch) {
+      const v = await Takes.getVideo(id);
+      if (!v) return null;
+      Object.assign(v, patch);
+      await tx(['videos'], 'readwrite', (t) => {
+        t.objectStore('videos').put(v);
+      });
+      return v;
+    },
     // Link a processed take and its video both ways (replacing an older take of the same video).
     async attachVideo(take, videoId) {
       const v = await Takes.getVideo(videoId);

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.19.0 — 14 December 2026 (plan step E: lining the videos up by sound)
+- **The two phones' videos are lined up by their sound**, automatically, once both are on the director: both
+  microphones hear the music, so the moment they match is found to about 5 ms (the clocks alone are only right to a
+  tenth of a second or so, because each phone's recorder starts a little late). The director says *Both videos are
+  lined up by their sound*; the second camera's row says *lined up by sound*.
+- If the sound doesn't match clearly (no music, very noisy), the clocks' line-up is kept, and it says so.
+
 ## 0.18.0 — 14 December 2026 (plan step D: recording on both phones)
 - **Both phones record together.** Once linked, the camera phone shows its back camera (with sound) and waits; the
   screen stays on. When the director records (with two phones linked, recording is always video, with sound), the

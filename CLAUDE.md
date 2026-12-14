@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.18.0** (see `CHANGELOG.md`).
+Current version: **0.19.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -62,6 +62,7 @@ Current version: **0.18.0** (see `CHANGELOG.md`).
 | `game/bvh.js` | `DM.BVH`: `parse` BVH text, `pose` (forward kinematics), `toTake` (via the camera retargeting) |
 | `game/link.js` | `DM.Link`: two phones linked by WebRTC (`host`, `join`, `accept`, `send`, `sendBinary`, `on`, `state`, `role`, `rtt`), short pairing codes |
 | `game/link-files.js` | `DM.LinkFiles`: files over the link (`send`, `onFile`, `onProgress`, `pending`), receiver-driven ranges, resume |
+| `game/audio-align.js` | `DM.AudioAlign`: `envelope`, `lag` (two recordings slid against each other), `pair(pairId)` stores the line-up |
 | `game/duo.js` | `DM.Duo`: recording on both phones: clock `sync`, `start` / `stop` (director), the camera phone's recorder and preview |
 | `game/qr-scan.js` | `DM.QRScan`: `start(video, onText)` reads QR codes from the back camera; `fromCanvas` |
 | `game/travel.js` | `DM.Travel`: where the dancer is from the camera picture — sideways, towards / away, jumps |
@@ -105,6 +106,7 @@ Current version: **0.18.0** (see `CHANGELOG.md`).
 | `tools/test_moves.js` | Test moves and routines: valid poses, feet on the floor, clean loops, no jumps, smooth joins, editing |
 | `tools/test_qr.js` | QR codes: grid round trips (all levels, sizes, masks), Reed–Solomon, made-up camera pictures |
 | `tools/test_link.js` | Pairing codes: a description packed, unpacked and rebuilt (mDNS, IPv6, outside addresses) |
+| `tools/test_audio_align.js` | Line-up by sound on made-up music: delays, levels, muffling, noise, sample rates; a metronome is ambiguous |
 | `tools/test_bvh.js` | BVH import test on `tools/fixtures/cmu_60_01_start.bvh` (or a file given) |
 
 Scripts are plain globals under `window.DM`, loaded in order by `play.html` (engine → game → editors).
@@ -259,6 +261,12 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   phone (`cameraOn` on linking: back camera + sound, wake lock) records, answers `rec-started` with its clock, keeps a
   copy and sends the file. The director saves it with `pair: { id, view: 2, start, clock }`; its own video has
   `pair: { id, view: 1, start }` (`start` = director `performance.now()` when its recorder started). Event `duo`.
+- **Line-up by sound** (`game/audio-align.js`): both videos decoded (`DM.Songs.decode`), onset curves at 200 a second
+  (log loudness rises, normalised), correlated over ±0.75 s around the clocks' guess, refined with a parabola. Used
+  when score > 0.15 and margin > 0.08 (how much better than any place 40 ms or more away; a steady beat gives small
+  margins, hence the narrow window); else the clock. Stored on both videos as `pair.lineup = { lag, by, score, margin }`
+  (`lag`: seconds the second camera started after the first; first-video time = second-video time + lag). Run when the
+  second video arrives and when the director's own video is saved (whichever is last). `DM.Takes.updateVideo(id, patch)`.
 
 ## Moves and routines
 - **Moves** (`game/moves.js`) are `{ id, name, beats, colour, hold?, make(b) }`; `make` returns `{ root: [x, 0, z], rot, air }`
@@ -326,7 +334,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
-  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`). It saves screenshots (default `.screenshots/`,
+  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song). It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
 - `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js` for pairing) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking

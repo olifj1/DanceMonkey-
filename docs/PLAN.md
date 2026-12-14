@@ -113,7 +113,7 @@ Camera phone sends its video to the Director in pieces with a progress bar, pick
 drops; it keeps its own copy until the Director confirms. The Camera phone's screen meanwhile shows its view with a
 framing guide (whole body, sheet visible) so it can be placed well.
 
-**E. Lining the two videos up.** Fully automatic: the recorded **sound** from both phones is compared (the same music
+**E. Lining the two videos up** (done in 0.19.0). Fully automatic: the recorded **sound** from both phones is compared (the same music
 heard by both mics) to find the offset to about a hundredth of a second, double-checked against the start times from
 D. Shown as "Lined up (±0.01 s)".
 

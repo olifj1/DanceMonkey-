@@ -704,6 +704,8 @@
     let id = videoId;
     try {
       if (!id) id = await DM.Takes.saveVideo(blob, name, { song, projectId: DM.Project.id(), pair });
+      // The second camera's video may already be here: line them up now.
+      if (pair && !videoId) DM.Duo.lineUp(pair.id).catch(() => {});
       else {
         const saved = (await DM.Takes.getVideo(id)) || {};
         if (!song) song = saved.song || null;

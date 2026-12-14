@@ -675,7 +675,7 @@
     const p = rec.plan;
     const clip = p && p.stop !== null ? { from: p.from, to: p.to } : null;
     const name = rec.name || (await takeName(p));
-    const pair = rec.pairId ? { id: rec.pairId, view: 1, start: rec.started } : null;
+    const pair = rec.pairId ? { id: rec.pairId, view: 1, start: rec.started, calib: DM.Duo.calibration() } : null;
     processVideo(blob, name, { song: rec.song, clip, songInfo: p && p.song, pair });
   }
   async function takeName(p) {
@@ -768,6 +768,7 @@
   // For the headless smoke test (no real camera there): pretend the camera runs and feed it frames.
   DM.CaptureEditor = {
     stopCamera: () => stopCamera(),
+    facing: () => settings.facing,
     pretend() {
       running = true;
       setCapturing(true);

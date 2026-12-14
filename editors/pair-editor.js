@@ -199,7 +199,10 @@
         box.append(DM.Duo.cameraView());
         body.append(el('p', 'pair-step duo-state', DM.Duo.status() || 'Starting the camera…'), box);
         body.append(el('p', 'hint', 'Stand this phone where it sees the whole dancer from the side or the front corner. Keep this screen open.'));
-      } else if (DM.Duo.status()) body.append(el('p', 'pair-step', DM.Duo.status()));
+      } else {
+        if (DM.Duo.status()) body.append(el('p', 'pair-step duo-state', DM.Duo.status()));
+        body.append(...sheetSection());
+      }
       const test = button('Check again', 'btn', () => DM.Link.ping(), 'refresh');
       const off = button('Unlink', 'btn', () => {
         DM.Link.close();
@@ -212,6 +215,56 @@
     status.textContent = message;
     status.classList.toggle('empty', !message);
     body.append(status);
+  }
+
+  // Director: where the cameras are, from the printed sheet (game/calibrate.js).
+  let finding = null; // { stream } while looking
+  function sheetSection() {
+    const out = [section('Where the cameras are')];
+    const cal = DM.Duo.calibration();
+    if (cal)
+      out.push(
+        row({
+          icon: 'target',
+          title: 'Cameras found with the sheet',
+          meta: `${cal.distance.toFixed(1)} m apart, looking ${Math.round(cal.angle)}° apart. Find it again if a phone moves.`,
+          on: true,
+        })
+      );
+    out.push(el('p', 'hint', 'For the best two-camera dances: print the sheet at actual size, hold it up at chest height where the dancer will be, facing between the two phones (each within about 3 m), and tap Find the sheet. Without it, the dancer’s body is used instead (less exact).'));
+    if (finding) {
+      const box = el('div', 'duo-box');
+      box.append(finding.video);
+      out.push(box);
+    }
+    const print = button('Print the sheet', 'btn', () => window.open('calibration-sheet.html', '_blank'), 'file');
+    const find = button(finding ? 'Looking…' : 'Find the sheet', 'btn primary', () => findSheet(), 'target');
+    find.id = 'find-sheet';
+    find.disabled = !!finding;
+    out.push(btnRow([find, print]));
+    return out;
+  }
+  async function findSheet() {
+    if (finding) return;
+    if (DM.CaptureEditor) DM.CaptureEditor.stopCamera();
+    const video = el('video');
+    video.setAttribute('playsinline', '');
+    video.muted = true;
+    finding = { video, stream: null };
+    draw();
+    try {
+      const facing = DM.CaptureEditor ? DM.CaptureEditor.facing() : 'user';
+      // Big pictures (the sheet is small from a few metres), 4:3 like Capture's camera.
+      finding.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, aspectRatio: { ideal: 4 / 3 } }, audio: false });
+      video.srcObject = finding.stream;
+      await video.play().catch(() => {});
+      await DM.Duo.findSheet(video);
+    } catch (err) {
+      message = `Couldn’t look for the sheet: ${err.message || err}`;
+    }
+    if (finding.stream) finding.stream.getTracks().forEach((t) => t.stop());
+    finding = null;
+    draw();
   }
 
   function open(as, withCode) {

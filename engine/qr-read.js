@@ -7,7 +7,8 @@
 //   5. format and version words (closest valid word), unmask, de-interleave, Reed–Solomon correct, decode.
 //
 //   DM.QRRead.gray(imageData) → { w, h, data: Uint8Array }
-//   DM.QRRead.decode({ w, h, data }) → { text, bytes, version } or null
+//   DM.QRRead.decode({ w, h, data }) → { text, bytes, version, size, src, dst, mirrored } or null
+//        src / dst: four module positions (finder centres, the alignment square) and where they are in the picture
 //   DM.QRRead.decodeGrid(modules) → same, from a module grid (modules[y][x], true = dark) — used by tests
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -503,10 +504,12 @@
       }
       grid.push(row);
     }
+    // Where the code is in the picture: module positions (src) and where they were found (dst).
+    const geo = (res, mirrored) => res && Object.assign(res, { size, src, dst, mirrored });
     const res = decodeGrid(grid);
-    if (res) return res;
+    if (res) return geo(res, false);
     // A mirrored picture (a selfie camera showing a screen): read it transposed.
-    return decodeGrid(grid[0].map((_, x) => grid.map((r) => r[x])));
+    return geo(decodeGrid(grid[0].map((_, x) => grid.map((r) => r[x]))), true);
   }
 
   DM.QRRead = { gray, decode, decodeGrid, rsCorrect, binarise, findFinders };

@@ -68,7 +68,7 @@
     await DM.Takes.saveVideo(blob, name, {
       song: meta.song || null,
       projectId: meta.projectId || (DM.Project ? DM.Project.id() : null),
-      pair: { id: meta.pairId, view: 2, start, clock: { offset, rtt: syncRtt } },
+      pair: { id: meta.pairId, view: 2, start, clock: { offset, rtt: syncRtt }, calib: calibration },
     });
     status = `The second camera’s video arrived (${Math.max(1, Math.round(blob.size / 1e6))} MB). Lining them up…`;
     emit();
@@ -105,7 +105,7 @@
     if (stream) return;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
       view.srcObject = stream;
@@ -167,6 +167,40 @@
     DM.LinkFiles.send(blob, { pairId: r.pairId, name: r.name, song: r.song });
   }
 
+  // ---- Where the cameras are (the printed sheet, game/calibrate.js) ------------------------------------
+  let calibration = null; // { director, camera, distance, angle, at }
+  let calibWait = null;
+  // Director: both phones look for the sheet at once. `video`: this phone's camera, playing (big enough to read it).
+  async function findSheet(video) {
+    if (!isDirector()) throw new Error('Link the camera phone first.');
+    status = 'Both phones are looking for the sheet…';
+    emit();
+    const theirs = new Promise((ok) => {
+      calibWait = ok;
+      setTimeout(() => ok(null), 9000);
+    });
+    send({ t: 'calib-find' });
+    const [mine, other] = await Promise.all([DM.Calibrate.search(video, { seconds: 7 }), theirs]);
+    calibWait = null;
+    if (!mine || !other) {
+      status = !mine && !other ? 'Neither phone could see the sheet.' : !mine ? 'This phone couldn’t see the sheet.' : 'The camera phone couldn’t see the sheet.';
+      emit();
+      return null;
+    }
+    const { distance, angle } = DM.Calibrate.between(mine, other);
+    calibration = { director: mine, camera: other, distance, angle, at: Date.now() };
+    status = `Found: the phones are ${distance.toFixed(1)} m apart, looking ${Math.round(angle)}° apart.`;
+    emit();
+    return calibration;
+  }
+  async function cameraFind() {
+    if (!stream) await cameraOn();
+    setCam(camState, 'Looking for the sheet…');
+    const cam = await DM.Calibrate.search(view, { seconds: 7 });
+    send({ t: 'calib-result', cam });
+    setCam(camState, cam ? 'Found the sheet.' : 'Couldn’t see the sheet: is it facing this phone, within about 3 m?');
+  }
+
   // ---- Messages -------------------------------------------------------------------------------
   DM.Link.on((e) => {
     if (e.type === 'state') {
@@ -181,7 +215,9 @@
     else if (m.t === 'clock-r') {
       const ok = syncWaits.get(m.a);
       if (ok) ok(m);
-    } else if (m.t === 'rec-start' && isCamera()) startRec(m);
+    } else if (m.t === 'calib-find' && isCamera()) cameraFind();
+    else if (m.t === 'calib-result' && calibWait) calibWait(m.cam || null);
+    else if (m.t === 'rec-start' && isCamera()) startRec(m);
     else if (m.t === 'rec-stop' && isCamera()) stopRec(true);
     else if (m.t === 'rec-started') {
       starts.set(m.pairId, m.at - offset);
@@ -217,5 +253,7 @@
     status: () => status,
     startOf: (pairId) => starts.get(pairId),
     lineUp,
+    findSheet,
+    calibration: () => calibration,
   };
 })();

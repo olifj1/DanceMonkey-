@@ -127,6 +127,13 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 - **0.14.1 fixes:** record two or three videos in a row (*Video, then process*): every one processes. Landscape
   camera view: the drawn body lines up with her, including at the sides.
 
+- **0.20.0 calibration sheet** (two phones linked):
+  1. Director: *Two phones* → *Print the sheet* → print at actual size. Check the line measures 10 cm.
+  2. Put the phones where you'd film (each 2–3 m from the middle, up to about 90° apart). Hold the sheet up flat at
+     chest height in the middle, facing between them. Director: *Find the sheet* (the director's own camera shows in
+     the sheet). Within a few seconds it should say *Found: the phones are … m apart, looking …° apart*. Tell me if
+     those numbers look right (measure roughly).
+  3. If it says a phone couldn't see it: move that phone closer (under 3 m) or turn the sheet more towards it.
 - **0.19.0 line-up by sound:** record a two-phone take with the music on. After the second video arrives, the
   director says *Both videos are lined up by their sound (… ms from the clocks' guess)*. Tell me the number. Try once
   with *Music while recording: none* (it should say it used the clocks).
@@ -162,7 +169,6 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 ## Next
 The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
-- **F. Calibration sheet** (printed marker on the floor), with the body as a back-up.
 - **G. Combining two views** into one dance (3D from both, swaps caught, feet planted).
 - **H. Better retargeting** for every source (twist, foot locking, holding lost limbs).
 Then:

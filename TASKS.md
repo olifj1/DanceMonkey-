@@ -182,8 +182,18 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   the project's song is at the top; *Use* on another makes it the project's song (the Routine follows).
 
 ## Next
-The plan of works in `docs/PLAN.md` (agreed 14 Dec 2026), in order:
-Then:
+*Plan of works: layers, characters and wardrobe* in `docs/PLAN.md`, in order. Each step is its own PR:
+1. **I. The Dance layer:** song list, simple player, tidier studio. First a picture of both for the owner to approve.
+2. **J. Importing characters:** `.glb` files, textures, each character's own joints, SideScroll characters.
+3. **K. Smooth bending:** skinned bodies, in the drawing and the shadows.
+4. **L. The wardrobe:** rows, items, colours and hiding rules from SideScroll; stand-in clothes.
+5. **M. The dressing screen.**
+6. **N. Backup and export.**
+7. **O. Real content:** the finished dancer and clothes, three to five routines (needs the two-phone test first).
+8. **P. Looks:** lighting looks, stages, camera shots.
+9. **Q. Sharing by file**, then decide about a community.
+
+Other tasks, not in the plan's order:
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview
   looping); they appear in the moves sheet next to the test moves.
 - **Fonts:** the app uses the phone's own font (SF Pro / SF Pro Rounded on iPhone). For the app stores and other
@@ -193,8 +203,7 @@ Then:
 - **More body-controller games:** walls with a cut-out shape to match (hole in the wall), things to dodge (step
   or duck), lanes to step between, objects to punch or kick, feet hits.
 - **Camera follows the dancer** (optional in Play) for takes that travel, so they stay in frame.
-- **Clean-up tools for takes:** re-smooth from the raw landmarks, foot locking (feet planted while on the floor),
-  trim start and end, sideways travel from the image position, hand twist from the palm.
+- **Clean-up tools for takes:** re-smooth from the raw landmarks, trim start and end.
 - **Vendor the tracker files** into the repo (`vendor/mediapipe/…`) so nothing comes from outside hosts
   (needed for the app stores). The owner uploads them, or a session with network access fetches them.
 - **Rig editor:** move joints in 3D with a transform pad; saved rig with migration; avatar follows the edited rig.
@@ -205,8 +214,7 @@ Then:
 - **Lighting extras:** more than two lights, coloured backdrop washes, a "Shadow softness" setting, saved lighting looks.
 
 ## Later
-- Song sections (Intro / Verse / Chorus) and a waveform view; Learn mode.
+- Song sections (Intro / Verse / Chorus) marked on the song itself.
 - Puppet mode and gesture buttons for players in Play.
-- Project Backup (all `dancemonkey.` keys and the IndexedDB takes) and built-in content publishing.
-- Soft skin blending at joints; spring physics for ponytails and skirts.
-- Stages, rewards, Wardrobe for the player.
+- Spring physics for ponytails and skirts (needs extra bones).
+- Backing dancers. Rewards.

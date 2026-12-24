@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Plan:** steps I–Q added to `docs/PLAN.md`: the Dance, Remix, Create and Share layers, importing characters (including
+  SideScroll's), smooth bending, the wardrobe and dressing screen, backup, real content, looks and sharing. Characters may
+  now be made outside the app and imported. No change to the app itself.
 
 ## 0.22.0 — 14 December 2026 (plan step H: better retargeting)
 - **Twist:** upper arms and thighs now turn about their own length to match the way the elbow and knee bend (an arm

@@ -9,12 +9,12 @@ with simple gestures.
 ## Agreed decisions
 - **Framework like SideScroll:** offline PWA, plain HTML/JS/CSS, no build step, GitHub Pages, editors inside the app.
 - **Our own WebGL engine**, not three.js or another engine.
-- **Everything made on the phone.** No external 3D tools: our own 3D biped rig, and avatars built from simple
-  shapes (capsules, ellipsoids, rounded boxes, cones, lathe profiles) with colour pickers. A stylised,
-  geometric look, not sculpted detail.
+- **Dances are made on the phone**, on our own 3D biped rig. **Characters and clothes may be made elsewhere** and
+  imported as `.glb` files (changed 24 Dec 2026; before, avatars could only be built from simple shapes in the app).
+  The shape avatar stays as a choice. The look is stylised, not realistic.
 - **A neutral, simple default avatar** (slim, short hair, top and trousers); players change it in the Wardrobe.
 - **A cyclorama stage with two front spotlights and real shadows**, all editable.
-- **Standard bone names**, so a .glb or other motion data could still be mapped on later if wanted.
+- **Standard bone names**, so `.glb` characters and other motion data map onto the rig.
 - **One data model:** a routine is a song plus moves placed on a beat timeline. Learn, Create and the Routine
   editor all use it.
 - **Camera tracking runs on the device** (MediaPipe pose / hand models, Apache 2.0, free). No video leaves the phone.
@@ -26,7 +26,7 @@ with simple gestures.
 ## Content and editors
 | Content | What it holds | Editor |
 |---|---|---|
-| Avatar | Parts (shape, bone, size, position, colour), outfits, hair | **Avatar** (built: 0.1.0). The same screen later becomes the player's Wardrobe |
+| Characters | A body (simple shapes or an imported model), its joints, and its wardrobe of clothes and hair | **Avatar** (built for shapes: 0.1.0). Import and wardrobe: steps J–M below |
 | Rig | Joint positions of the biped | Rig editor (3D joints with a transform pad) |
 | Moves | A clip of poses, a whole number of beats long; name, icon, difficulty | **Moves**: record with the camera, pose by hand on keyframes, trim to the beat, clean up jitter, preview slow / mirrored |
 | Songs | Audio, BPM, first-beat offset, sections | **Songs**: tap along to set the beat, mark verses and choruses |
@@ -64,7 +64,7 @@ is gathered (short moves from CMU / Mixamo / one session with a dancer, assemble
    expressions), with Games tabs.
    Then *(0.7.0)* **record a video and process it afterwards**, and import videos (Heavy model, every frame, gaps
    filled, smoothing both ways).
-   **Next:** see *Plan of works* below — projects, clip recording, two-phone capture with a calibration sheet.
+   Then *(0.15.0–0.22.0)* projects, clip recording and two-phone capture (steps A–H below).
    **Was part 2:** import a video from Photos and process it frame by frame with the Accurate / heavy model;
    clean-up tools (smoothing strength on saved takes, foot locking, trimming, finding the beat).
    Tracking comes before the editors below because it decides how both players and the built-in routines are
@@ -76,8 +76,124 @@ is gathered (short moves from CMU / Mixamo / one session with a dancer, assemble
    **Next:** cutting moves from takes (step 1), then sections and practice looping.
 5. **Routines and Learn mode.** The shared beat timeline, section looping, countdown, blends between moves.
 6. **Create mode, Wardrobe and puppet mode** for the player, plus gesture buttons.
-7. **Polish:** stages, rewards, Project Backup, publishing built-in content, soft skin blending at elbows and
-   knees, swinging hair.
+7. **Polish:** stages, rewards, swinging hair.
+
+**What comes next** is *Plan of works: layers, characters and wardrobe* (steps I–Q) just below. It takes over from items
+5–7 here for Learn mode, the Wardrobe, smooth bending, Project Backup and publishing built-in content.
+
+## Plan of works: layers, characters and wardrobe (24 Dec 2026)
+Goal: anyone can open the app and be dancing in two taps, with a dancer worth looking at, and find the deeper tools
+only when they want them. Nine steps, each its own PR and usable on its own.
+
+### The layers
+One place that opens up as you go deeper, not separate modes. The scene and the dancer are the same throughout.
+
+| Layer | Who it's for | What they see |
+|---|---|---|
+| **1. Dance** | Everyone; a seven-year-old without help | A list of song cards. Tap one: it plays, fully staged, with four controls |
+| **2. Remix** | Someone who wants to change a dance | *Edit* brings up the timeline: move, swap, add and remove blocks |
+| **3. Create** | Someone making their own | Recording from *Add move*; ready-made looks for lights, scenery and cameras, with full controls one level down |
+| **4. Share** | Friends first, perhaps a community later | Send a routine or character as a file; open one you're sent |
+
+Rules that keep it simple:
+- Nothing from a deeper layer shows until it's asked for. The way in is one button; the way out is always Back.
+- Unfinished screens are not shown. No more *Soon* tabs.
+- Every setting has a good ready-made choice before it has sliders.
+- A built-in routine or character is never changed: editing makes your own copy.
+- **The test for layer 1:** a seven-year-old starts a dance, slows it down and starts another, without help.
+
+### I. The Dance layer
+- **START opens the song list** (it opened the studio before). Big cards: song, artist, length, difficulty and a picture
+  of the dancer. Built-in routines first, then *My routines*, then a *New routine* card that goes to the studio.
+- **The player:** the dancer fills the screen after a count-in. Controls: play / pause, slow (1× / ¾× / ½×), mirror, and
+  loop a part. Parts are the routine's sections if it has them, otherwise every 8 bars. Turning the camera by dragging
+  still works. *Edit* opens the same routine in the studio (a copy, if built in).
+- **The studio, tidied:** the Routine stays the main button; the carousel shows Songs, Capture, Avatar and Lighting. Moves,
+  Staging, Scenery and Dancers are hidden until each one works. The studio's Back goes to the list.
+- **Data:** built-in routines become files in the repo listed like the songs are (`music/library.json`), read-only in the app.
+  The card's difficulty and the sections are new optional fields on a routine (a migration step if the format changes).
+- *First:* a picture of the list and the player for the owner to approve, before the code.
+
+### J. Importing characters
+- **Read `.glb` files** using the reader from SideScroll (`models3d.js`, the owner's own code): shapes, colours, textures
+  and forgiving bone names (`thigh` = `upperLeg`, and so on). Files too large or compressed are refused with a plain message.
+- **Renderer additions:** textures, vertex colours, two-sided drawing. Lighting and shadows work as now.
+- **Each character has its own joints.** They come from the model (each part's origin is its joint, or its skeleton if it has
+  one). Dances are rotations, so any proportions can dance them.
+- **Dances stay stored for the standard skeleton.** The height of the hips is adjusted for the character's leg length when
+  drawn, then the feet are checked against the floor. One take works on every character, and no saved take changes.
+- **SideScroll characters come across.** Their bodies are already 3D, and began as Dance Monkey's; only SideScroll's
+  animation is side-on. The importer turns their hanging arms to our T-pose and maps their one-piece torso onto our
+  `spine` and `chest`. Left and right follow the names in the file (each character's own left and right); SideScroll's
+  engine swap isn't used. The moving ponytail becomes still hair on the head for now.
+- **Before importing**, a sheet lists every object and the bone it goes on; any can be changed or left out.
+- **Storage:** new `models` and `characters` stores in the `dancemonkey` database. The shape avatar becomes the first
+  character, unchanged; nothing saved is lost.
+
+### K. Smooth bending
+- **Skinned bodies:** up to 4 bones per point, on the 17 bones we have, in the main drawing and the shadows. Rigid characters
+  keep working; one character can mix both (a smooth body with rigid hair and shoes).
+- The hand's turn is spread along the forearm when drawn, so the wrist doesn't pinch.
+- Tap-to-select still works, using the moving joints.
+
+### L. The wardrobe
+- **Rules from SideScroll's `wardrobe.js`**, kept as pure code with its tests: rows (Hair, Hat, Glasses, Scarf, Top, Coat,
+  Bottoms, Shoes), items, colours, what an item hides, what it goes over, and the starting outfit.
+- Each piece of clothing is its own `.glb`, made over the body in the same scene, so it lines up by itself. Clothes can be
+  smooth or rigid.
+- **Stand-in clothes** made from simple shapes prove it all before any real clothes exist.
+- Authoring is in the Avatar screen's sheets: import into a row, name, colours, what it hides, starting outfit.
+
+### M. The dressing screen
+- Reached from the song list and the Avatar screen. The camera moves in; a picture for each row from head to feet, big arrows
+  either side of the dancer, colour dots, a dice for a surprise outfit, and a tick to finish. Pictures, not words.
+- The outfit is saved separately from the character, and only for the rows the player has touched.
+
+### N. Backup and export
+- **Project Backup:** everything made on the phone (routines, takes, characters, clothes, songs, settings) saved to one file
+  in Files, and restored from it. Videos are optional, because they're large.
+- **Export a routine** with its takes. This is also how a dance the owner records becomes a built-in one in the repo.
+- It comes before the real content so that good recordings are never only on one phone.
+
+### O. Real content
+- **The dancer:** a finished character and a first set of clothes, made to the avatar rig brief.
+- **Three to five full routines**, recorded with the capture tools, each with a song we're allowed to ship.
+- **Test moves** stay in the studio but no longer appear as a dance on the list.
+- *Needs first:* the two-phone workflow (A–H) tested on real phones, and any fixes from that.
+
+### P. Looks
+- **Ready-made lighting looks**, starting with a neon magenta and cyan one that matches the start screen.
+- **A few stages**, and **camera shots** that change on the beat. A routine remembers its look, stage and shots.
+- Choosing is a row of pictures. The Lighting screen's sliders stay one level down. Staging and Scenery return to the
+  carousel here, working. Backing dancers come later.
+
+### Q. Sharing with friends
+- **Send** a routine or character as a file (Messages, AirDrop, Files), and **open** one. It arrives as a copy.
+- The file holds the dance, never the video. Imported songs aren't included: the other person is asked for their own copy.
+- **Then decide about a community.** Public sharing needs accounts, a server, moderation, reporting and blocking, and extra
+  care because children use the app. That's a separate plan, with proper advice on the rules, once sharing by file has shown
+  people want it.
+
+### Order and testing
+- I comes first: it's the biggest improvement for the least risk. J to M follow in order. N can move earlier if useful.
+- The two-phone test can happen at any time and doesn't hold up I to N.
+- **Tested here:** dances on characters with different proportions (feet on the floor, no sinking), a SideScroll-style file with
+  arms down, wardrobe rules, backup and restore giving back exactly the same data, and pictures of every screen.
+- **Only on the phone:** speed with a detailed character and shadows, memory with several outfits, and whether a child can use it.
+
+### Risks
+- **Speed:** a detailed character is drawn up to three times a frame (twice for shadows). Aim for about 20,000 triangles
+  dressed, and textures up to 1024 px.
+- **Bending:** shoulders and hips are where smooth bodies pinch, and we have no shoulder-blade bones. Test the body with
+  star jumps and knee kicks before making many clothes for it.
+- **Clothes showing skin through:** handled by hiding the skin underneath, so bodies must be split into named regions.
+- **Content:** songs we can ship and good recordings will take longer than the code.
+
+### Decisions to make (the default is used unless the owner says otherwise)
+- **The dancer's style:** default, a stylised teenager like the figure on the start screen.
+- **Body shape:** default, players change hair, clothes and colours, not body shape. Different bodies are different characters.
+- **Swinging hair:** default, later. It needs extra bones and simple physics.
+- **The avatar's part sliders:** default, kept for the shape avatar, moved one level down.
 
 ## Plan of works: projects, clip recording and two-phone capture (agreed 14 Dec 2026)
 Goal: make data the owner can trust, easily — record a song bit by bit, from two phones at once, with the result
@@ -186,7 +302,8 @@ loop their move when longer (stretching is a later option), and placing is tap-a
 One layout for every screen: the dancer keeps the same share of the screen (top in portrait, left in landscape), and the
 deck takes the rest at the same size everywhere — a bar of the screen's main controls, its content, and the navigation:
 a carousel of every screen (unbuilt ones marked *Soon*) and one long button for the Routine, the show. Details slide in
-from the right over the deck, leaving a strip of the screen they came from (never over the dancer). A full-screen button
+from the right over the deck, leaving a strip of the screen they came from (never over the dancer). (Step I hides the
+*Soon* screens and puts a song list in front of the studio.) A full-screen button
 shows just the dancer. One studio (no Play / Make split, 12 Dec 2026); Games stay separate. Dark theme, system fonts,
 Lucide line icons, one accent colour per screen that also tints a ring on the stage floor. Future screens (Moves, Staging,
 Create mode) follow the same pattern: a bar, a content area (often a timeline), and sheets for details.
@@ -199,4 +316,3 @@ Create mode) follow the same pattern: a bar, a content area (often a timeline), 
 
 ## Open questions
 - Does the app need a different name before the app stores?
-- Where should a Project Backup live (same approach as SideScroll's)? Needed before there is much content.

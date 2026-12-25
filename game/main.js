@@ -1,4 +1,5 @@
-// The play page: one scene, two modes.
+// The play page: one scene, three modes.
+//   Dance (?mode=dance) the song list and the player (game/dance-ui.js); START opens it.
 //   The studio (?mode=make; ?mode=play opens it on the Routine): the routine,
 //                      the avatar, capture, songs, lighting … as screens of the deck.
 //   Games (?mode=game) the games.
@@ -36,7 +37,8 @@
   applyLighting();
 
   const state = {
-    mode: 'make', // 'make' (the studio) or 'game'
+    mode: 'make', // 'dance' (the song list and player), 'make' (the studio) or 'game'
+    covered: false, // the song list covers the scene: don't draw it
     playing: true,
     speed: 1,
     mirror: false,
@@ -128,7 +130,11 @@
     frame(view) {
       if (view === 'face') camera.glideTo({ yaw: 0, pitch: 0.04, dist: 1.25, fov: 0.5, target: [camera.target[0], 1.24, camera.target[2]] });
       else if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [camera.target[0], 1.0, camera.target[2]] });
-      else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
+      else if (view === 'show') {
+        // The player: the whole screen, with the controls over the bottom of it.
+        const wide = innerWidth > innerHeight;
+        camera.glideTo({ target: [camera.target[0], wide ? 0.5 : 0.45, camera.target[2]], yaw: 0.3, pitch: 0.1, dist: wide ? 3.3 : 4.2, fov: 0.75 });
+      } else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
       else camera.glideTo({ target: [camera.target[0], 0.68, camera.target[2]], yaw: 0.35, pitch: 0.12, dist: 3.6, fov: 0.75 });
     },
     selectLight(id) {
@@ -250,7 +256,9 @@
       emit('pose');
     },
     setMode(mode) {
-      state.mode = mode === 'game' ? 'game' : 'make';
+      state.mode = mode === 'game' || mode === 'dance' ? mode : 'make';
+      state.covered = false;
+      document.body.classList.toggle('dance', state.mode === 'dance');
       document.body.classList.toggle('studio', state.mode === 'make');
       document.body.classList.toggle('game', state.mode === 'game');
       const url = new URL(location.href);
@@ -288,6 +296,25 @@
       DM.AvatarData.save(parts);
       emit('select');
     },
+  };
+  // A picture of the dancer: draws one frame with its own pose, lighting and camera
+  // into a 2D canvas (the song list's cards). The scene must be covered meanwhile.
+  App.snapshot = (out, { pose, lighting: L, ring, view }) => {
+    canvas.width = renderer.width = out.width;
+    canvas.height = renderer.height = out.height;
+    renderer.setLighting(L);
+    stage.setLighting(L);
+    const ringBefore = stage.ringColour;
+    if (ring) stage.setAccent(ring);
+    const mats = DM.Rig.worldMatrices(skel, pose);
+    renderer.renderShadows(avatar.casters(mats));
+    renderer.begin(new DM.OrbitCamera(view).matrices(out.width / out.height));
+    stage.draw(null, 0);
+    avatar.draw(mats, null, 0, null);
+    out.getContext('2d').drawImage(canvas, 0, 0);
+    stage.ringColour = ringBefore;
+    renderer.width = 0; // back to the screen's size on the next frame
+    applyLighting();
   };
   DM.App = App;
 
@@ -377,6 +404,10 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    if (state.covered) {
+      requestAnimationFrame(frame);
+      return;
+    }
     camera.update(dt);
     if (state.playing && state.pose === 'dance') {
       if (musicDrives()) {

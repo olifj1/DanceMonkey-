@@ -1,13 +1,10 @@
 // The deck: the panel that shares the screen with the scene, the same size on
 // every screen (along the bottom in portrait, down the right in landscape).
-// Under it, the navigation: a sideways-scrolling carousel of the mode's screens
-// (screens not built yet show too, marked "Soon") and, in the studio, one long
-// button for the main screen (the Routine).
+// Under it, the navigation: a button for each of the mode's screens, all in view
+// (only screens that work are registered).
 //
 //   DM.Deck.register({ id, mode: 'make' | 'game', label, icon, accent, order?,
-//                      main?, soon?, bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
-//     main     shown as the long button instead of in the carousel
-//     soon     a screen still to be built: { about, items[] } shown as a card
+//                      bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
 //     bar      fills the deck's top bar (the screen's main controls); without it
 //              the bar shows the label
 //     render   fills the deck's body (call DM.Deck.render() to redraw)
@@ -33,7 +30,6 @@
   const barEl = $('deck-bar');
   const bodyEl = $('deck-body');
   const tabsEl = $('deck-tabs');
-  const mainEl = $('deck-main');
 
   const screens = [];
   const pickers = {};
@@ -56,37 +52,18 @@
   const ofMode = (mode) => screens.filter((s) => s.mode === mode).sort((a, b) => (a.order || 50) - (b.order || 50));
 
   function buildTabs() {
-    const list = ofMode(App.state.mode);
     tabsEl.replaceChildren(
-      ...list
-        .filter((s) => !s.main)
-        .map((s) => {
-          const b = el('button', 'deck-tab' + (s === current ? ' on' : '') + (s.soon ? ' soon' : ''));
-          b.type = 'button';
-          b.dataset.screen = s.id;
-          b.style.setProperty('--tab', s.accent || 'var(--accent)');
-          b.append(DM.Icons.el(s.icon || 'sparkles', 19), el('span', null, s.label));
-          if (s.soon) b.append(el('span', 'badge', 'Soon'));
-          b.addEventListener('click', () => open(s.id));
-          return b;
-        })
+      ...ofMode(App.state.mode).map((s) => {
+        const b = el('button', 'deck-tab' + (s === current ? ' on' : ''));
+        b.type = 'button';
+        b.dataset.screen = s.id;
+        b.style.setProperty('--tab', s.accent || 'var(--accent)');
+        b.append(DM.Icons.el(s.icon || 'sparkles', 22), el('span', null, s.label));
+        b.addEventListener('click', () => open(s.id));
+        return b;
+      })
     );
-    const main = list.find((s) => s.main);
-    mainEl.hidden = !main;
-    if (main) renderMain();
   }
-
-  // The long button: the main screen, with a line about what it holds.
-  function renderMain() {
-    const main = ofMode(App.state.mode).find((s) => s.main);
-    if (!main) return;
-    mainEl.dataset.screen = main.id;
-    mainEl.classList.toggle('on', main === current);
-    const sub = main.mainSub ? main.mainSub() : '';
-    mainEl.replaceChildren(DM.Icons.el(main.icon || 'play', 22), el('span', null, main.label));
-    if (sub) mainEl.append(el('small', null, sub));
-  }
-  mainEl.addEventListener('click', () => mainEl.dataset.screen && open(mainEl.dataset.screen));
 
   function setAccent(colour) {
     document.documentElement.style.setProperty('--accent', colour);
@@ -108,9 +85,7 @@
     }
     tabsEl.querySelectorAll('.deck-tab').forEach((b) => {
       b.classList.toggle('on', b.dataset.screen === id);
-      if (b.dataset.screen === id) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
-    renderMain();
     render();
   }
 
@@ -127,19 +102,7 @@
     bodyEl.replaceChildren();
     bodyEl.className = 'deck-body' + (current.flush ? ' flush' : '');
     bodyEl.scrollTop = 0;
-    if (current.soon) soonCard(bodyEl, current);
-    else current.render(bodyEl);
-  }
-
-  function soonCard(body, s) {
-    const card = el('div', 'soon-card');
-    card.append(el('h3', null, `${s.label}: coming soon`), el('p', null, s.soon.about));
-    if (s.soon.items) {
-      const ul = el('ul');
-      for (const i of s.soon.items) ul.append(el('li', null, i));
-      card.append(ul);
-    }
-    body.append(card);
+    current.render(bodyEl);
   }
 
   // A title (and a smaller line under it) for a bar.
@@ -288,7 +251,8 @@
     App.emit('view');
   }
   if (viewBtn) viewBtn.addEventListener('click', () => setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]));
-  App.on((what) => what === 'mode' && App.state.mode === 'game' && view === 'mini' && setView('deck'));
+  // The games have no mini view, and the Dance layer has no deck at all.
+  App.on((what) => what === 'mode' && (App.state.mode === 'dance' || (App.state.mode === 'game' && view === 'mini')) && view !== 'deck' && setView('deck'));
 
   DM.Sheet = Sheet;
   DM.Deck = {
@@ -298,7 +262,6 @@
     open,
     render,
     renderBar,
-    renderMain,
     titleBlock,
     pick(mode, fn) {
       pickers[mode] = fn;

@@ -54,6 +54,8 @@ base = f'http://127.0.0.1:{srv.server_port}/'
 PAGES = [
     ('home', 'index.html', 'home', (844, 390)),
     ('home-portrait', 'index.html', 'home', (390, 844)),
+    ('dance', 'play.html?mode=dance', 'dance', (390, 844)),
+    ('dance-landscape', 'play.html?mode=dance', 'dance', (844, 390)),
     ('play-landscape', 'play.html?mode=play', None, (844, 390)),
     ('make-landscape', 'play.html?mode=make', 'tap', (844, 390)),
     ('make-portrait', 'play.html?mode=make', None, (390, 844)),
@@ -347,7 +349,7 @@ with sync_playwright() as p:
             if page.evaluate("DM.Music.playing()"):
                 problems.append(f'{name}: closing the take should stop the music')
             # A routine set to No music plays without it.
-            page.locator('.deck-main').click()
+            page.locator('.deck-tab[data-screen="routines"]').click()
             page.wait_for_timeout(1200)
             page.click('#routine-name')
             page.wait_for_timeout(400)
@@ -909,8 +911,82 @@ with sync_playwright() as p:
             print(f'{name}: waited for the second, take source, placed by, second marked, travel error ->', res['waitingBefore'], res['source'], res['by'], res['bDone'], round(res['travel'], 3), '|', res['info'][:90])
             if res['waitingBefore'] != 1 or res['source'] != 'multi' or res['by'] != 'sheet' or not res['bDone'] or res['travel'] > 0.08:
                 problems.append(f'{name}: both views not put together: {res}')
+        if action == 'dance':
+            # The song list: a card per built-in dance with a picture, the player's own dances, no deck.
+            page.wait_for_timeout(1500)
+            st = page.evaluate('''() => {
+                const drawn = [...document.querySelectorAll('.dance-list canvas')].map((c) => {
+                    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                    const seen = new Set();
+                    for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4));
+                    return seen.size > 8;
+                });
+                return [document.querySelectorAll('.dance-card').length, document.querySelectorAll('.dance-own').length, drawn.length === 3 && drawn.every(Boolean),
+                        getComputedStyle(document.getElementById('deck')).display, DM.App.state.covered, document.querySelector('.dance-card b').textContent];
+            }''')
+            print(f'{name}: list (cards, own, pictures, deck, covered, level) ->', st)
+            if st != [2, 1, True, 'none', True, 'Easy, 1:40']:
+                problems.append(f'{name}: song list wrong: {st}')
+            page.screenshot(path=os.path.join(OUT, f'{name}-list.png'))
+            # A card: count-in, then she dances to the music, with the moves' names.
+            page.locator('.dance-card').first.click()
+            page.wait_for_timeout(500)
+            counting = page.evaluate("[DM.DanceUI.playState(), !document.getElementById('countdown').hidden]")
+            page.wait_for_timeout(3000)
+            st = page.evaluate('''() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
+                return [DM.DanceUI.playState(), DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5, s.covered, document.getElementById('stage').clientHeight === innerHeight,
+                        document.getElementById('player-now').textContent, document.getElementById('player-next').textContent,
+                        [...document.querySelectorAll('.player-move')].slice(0, 3).map((n) => n.textContent).join()]; }''')
+            print(f'{name}: count-in {counting}; playing (state, music, on the beat, covered, full, now, next, blocks) ->', st)
+            if counting != ['counting', True] or st != ['playing', True, True, False, True, 'Gentle sway', 'Next: Step touch and clap', 'Gentle sway,Step touch and clap,Clap up high']:
+                problems.append(f'{name}: the player did not start: {counting} {st}')
+            # Tap a named move: she goes to it. Repeat keeps to it. Slower and Mirror.
+            page.locator('.player-move').nth(2).click()
+            page.wait_for_timeout(700)
+            page.click('#player-repeat')
+            page.evaluate("DM.Music.seek(DM.App.state.song.offset + 23.6 * 0.5)")
+            page.wait_for_timeout(1500)
+            page.click('#player-slow')
+            page.click('#player-mirror')
+            page.wait_for_timeout(300)
+            st = page.evaluate('''() => { const s = DM.App.state, r = DM.DanceUI.repeat();
+                return [r && r.name, s.beat >= 16 && s.beat < 24, document.getElementById('player-now').textContent, document.getElementById('player-next').textContent, s.speed, s.mirror, document.querySelector('.player-move.on span').textContent]; }''')
+            print(f'{name}: repeating a move, slower, mirrored ->', st)
+            if st != ['Clap up high', True, 'Clap up high', 'Repeating', 0.75, True, 'Clap up high']:
+                problems.append(f'{name}: player controls wrong: {st}')
+            page.wait_for_timeout(500)
+            page.screenshot(path=os.path.join(OUT, f'{name}-player.png'))
+            page.click('#player-repeat')
+            # The end: she stops, ready to go again.
+            page.evaluate("DM.Music.seek(DM.App.state.song.offset + 197.5 * 0.5)")
+            page.wait_for_timeout(1500)
+            st = page.evaluate("[DM.DanceUI.playState(), DM.Music.playing(), DM.App.state.beat]")
+            print(f'{name}: at the end ->', st)
+            if st != ['stopped', False, 0]:
+                problems.append(f'{name}: did not finish: {st}')
+            # Edit: the player's own copy, in the studio; twice gives the same copy. Back to the list.
+            page.locator('.player-edit').click()
+            page.wait_for_timeout(1500)
+            st = page.evaluate('''() => [DM.App.state.mode, DM.Editors.isOpen('routines'), DM.RoutineEditor.routine().name, DM.RoutineEditor.routine().from, DM.App.state.speed, DM.App.state.mirror,
+                [...document.querySelectorAll('.deck-tab')].map((t) => t.textContent.trim()).join(), [...document.querySelectorAll('.deck-tab')].every((t) => t.scrollWidth <= t.clientWidth)]''')
+            print(f'{name}: edit opens a copy in the studio ->', st)
+            if st != ['make', True, 'Seize The Day (mine)', 'dance.seize-the-day.easy', 1, False, 'Routine,Avatar,Capture,Songs,Lighting', True]:
+                problems.append(f'{name}: edit wrong: {st}')
+            page.screenshot(path=os.path.join(OUT, f'{name}-studio.png'))
+            page.click('#scene-back')
+            page.wait_for_timeout(1200)
+            page.locator('.dance-card').first.click()
+            page.wait_for_timeout(300)
+            page.locator('.player-edit').click()
+            page.wait_for_timeout(1000)
+            page.click('#scene-back')
+            page.wait_for_timeout(1500)
+            st = page.evaluate("[DM.App.state.mode, document.querySelectorAll('.dance-own').length, DM.Routines.list().filter((r) => r.from).length, DM.Music.playing()]")
+            print(f'{name}: back on the list (mode, own dances, copies, music) ->', st)
+            if st != ['dance', 2, 1, False]:
+                problems.append(f'{name}: back to the list wrong: {st}')
         if action == 'home':
-            # The start screen: the artwork loaded, Start goes to the studio, Games is there.
+            # The start screen: the artwork loaded, Start goes to the song list, Games is there.
             st = page.evaluate('''async () => {
                 const img = new Image();
                 img.src = 'art/start-dance-break.jpg?v=1';
@@ -920,7 +996,7 @@ with sync_playwright() as p:
                         !!document.querySelector('.start-games'), start.bottom <= innerHeight && start.top >= 0 && start.width > 200];
             }''')
             print(f'{name}: start screen (art width, start link, games, start in view) ->', st)
-            if st != [941, 'play.html?mode=play', True, True]:
+            if st != [941, 'play.html?mode=dance', True, True]:
                 problems.append(f'{name}: start screen wrong: {st}')
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).

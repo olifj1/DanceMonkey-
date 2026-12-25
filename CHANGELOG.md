@@ -1,6 +1,21 @@
 # Changelog
 
 ## Unreleased
+
+## 0.23.0 — 25 December 2026 (plan step I: the Dance layer)
+- **START opens a song list:** a big card for each built-in dance (song, artist, difficulty, length and a picture of your
+  dancer), then *My dances*, then *Make a new dance*.
+- **A simple player:** the dancer fills the screen after a count of four. The name of the move she's doing shows large, with
+  the next one beside it, and every move of the dance is a **named block**: tap one to go to it. Slower (three speeds),
+  play / pause, **Repeat** (keeps to one move until you turn it off) and Mirror. The phone stays awake while it plays.
+- **Edit** opens the dance in the studio. A built-in dance becomes your own copy (one per dance, *… (mine)* in *My dances*);
+  the original never changes.
+- **Two built-in dances** to *Seize The Day*, easy and medium, made from the test moves until real ones are recorded.
+- **The studio, tidied:** five buttons that all fit (Routine, Avatar, Capture, Songs, Lighting) in place of the sliding row and
+  long button. The *Soon* screens are gone until they work. The button at the top left goes back to the dances.
+- **Neon lighting:** the stage starts in magenta and cyan, like the start screen. Lighting you've already saved is kept;
+  *Reset all lighting* brings in the neon. Built-in dances have their own look. The Avatar screen uses plain white light so
+  colours are seen as they are.
 - **Plan:** steps I–Q added to `docs/PLAN.md`: the Dance, Remix, Create and Share layers, importing characters (including
   SideScroll's), smooth bending, the wardrobe and dressing screen, backup, real content, looks and sharing. Characters may
   now be made outside the app and imported. No change to the app itself.

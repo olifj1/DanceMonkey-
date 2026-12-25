@@ -10,7 +10,7 @@
   <title>Dance Monkey</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon2-192.png">
-  <link rel="stylesheet" href="style.css?v=0.18.0">
+  <link rel="stylesheet" href="style.css?v=0.23.0">
 </head>
 <body class="studio">
   <canvas id="stage" aria-label="Dance floor"></canvas>
@@ -19,7 +19,7 @@
   <!-- Over the scene -->
   <div class="scene-ui" id="scene-ui">
     <div class="scene-top">
-      <a class="glass-btn" href="index.html" aria-label="Home"><i data-icon="home"></i></a>
+      <a class="glass-btn" id="scene-back" href="index.html" aria-label="Home"><i data-icon="home"></i></a>
       <div class="scene-right">
         <button type="button" class="glass-btn" id="theatre-toggle" aria-label="More room for the dancer"><i data-icon="full"></i></button>
       </div>
@@ -41,6 +41,9 @@
     <p id="game-status" class="game-status"></p>
   </div>
 
+  <!-- The song list and the player (game/dance-ui.js) -->
+  <section class="dance-ui" id="dance-ui" aria-label="Dances" hidden></section>
+
   <!-- The deck: the same size on every screen. Details slide in from the right
        over it, leaving a strip of the screen they came from to slide back to. -->
   <section class="deck" id="deck" aria-label="Controls">
@@ -61,7 +64,6 @@
     </div>
     <nav class="deck-nav" aria-label="Screens">
       <div class="deck-tabs" id="deck-tabs"></div>
-      <button type="button" class="deck-main" id="deck-main" hidden></button>
     </nav>
   </section>
 
@@ -127,12 +129,14 @@
   <script src="game/storage.js?v=0.1.0"></script>
   <script src="game/avatar-data.js?v=0.6.0"></script>
   <script src="game/avatar.js?v=0.6.0"></script>
-  <script src="game/lighting-data.js?v=0.10.0"></script>
+  <script src="game/looks.js?v=0.23.0"></script>
+  <script src="game/lighting-data.js?v=0.23.0"></script>
   <script src="game/stage.js?v=0.10.0"></script>
   <script src="game/test-poses.js?v=0.1.0"></script>
   <script src="game/retarget.js?v=0.22.0"></script>
   <script src="game/moves.js?v=0.9.0"></script>
   <script src="game/routines.js?v=0.16.0"></script>
+  <script src="game/dances.js?v=0.23.0"></script>
   <script src="game/tracker.js?v=0.14.1"></script>
   <script src="game/db.js?v=0.8.0"></script>
   <script src="game/takes.js?v=0.19.0"></script>
@@ -141,7 +145,7 @@
   <script src="game/foot-lock.js?v=0.22.0"></script>
   <script src="game/beat.js?v=0.8.0"></script>
   <script src="game/songs.js?v=0.9.0"></script>
-  <script src="game/music.js?v=0.8.0"></script>
+  <script src="game/music.js?v=0.23.0"></script>
   <script src="game/project.js?v=0.16.0"></script>
   <script src="game/link.js?v=0.17.0"></script>
   <script src="game/qr-scan.js?v=0.17.0"></script>
@@ -153,22 +157,23 @@
   <script src="game/travel.js?v=0.5.0"></script>
   <script src="game/live.js?v=0.5.0"></script>
   <script src="game/face.js?v=0.6.0"></script>
-  <script src="game/main.js?v=0.11.0"></script>
+  <script src="game/main.js?v=0.23.0"></script>
   <script src="editors/icons.js?v=0.17.0"></script>
   <script src="editors/ui-kit.js?v=0.10.0"></script>
-  <script src="editors/deck.js?v=0.13.0"></script>
-  <script src="editors/editor-shell.js?v=0.11.0"></script>
-  <script src="editors/avatar-editor.js?v=0.11.0"></script>
+  <script src="editors/deck.js?v=0.23.0"></script>
+  <script src="editors/editor-shell.js?v=0.23.0"></script>
+  <script src="editors/avatar-editor.js?v=0.23.0"></script>
   <script src="editors/capture-takes.js?v=0.21.0"></script>
   <script src="editors/pair-editor.js?v=0.20.0"></script>
   <script src="editors/capture-editor.js?v=0.21.0"></script>
   <script src="editors/songs-editor.js?v=0.15.0"></script>
   <script src="editors/timeline.js?v=0.16.0"></script>
-  <script src="editors/routine-editor.js?v=0.16.0"></script>
+  <script src="editors/routine-editor.js?v=0.23.0"></script>
   <script src="editors/lighting-editor.js?v=0.11.0"></script>
   <script src="game/games.js?v=0.11.0"></script>
   <script src="game/catch-game.js?v=0.10.0"></script>
   <script src="game/face-game.js?v=0.10.0"></script>
+  <script src="game/dance-ui.js?v=0.23.0"></script>
   <script src="register-sw.js?v=0.1.0"></script>
 </body>
 </html>

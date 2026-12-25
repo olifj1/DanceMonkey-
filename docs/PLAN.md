@@ -102,16 +102,18 @@ Rules that keep it simple:
 - A built-in routine or character is never changed: editing makes your own copy.
 - **The test for layer 1:** a seven-year-old starts a dance, slows it down and starts another, without help.
 
-### I. The Dance layer
+### I. The Dance layer (done in 0.23.0)
+*As built: the player shows every move as a named block, not numbered parts (the owner's choice), and Repeat keeps to one move.
+The neon look came forward from step P. Two built-in dances, easy and medium, to the one song we have.*
 - **START opens the song list** (it opened the studio before). Big cards: song, artist, length, difficulty and a picture
   of the dancer. Built-in routines first, then *My routines*, then a *New routine* card that goes to the studio.
 - **The player:** the dancer fills the screen after a count-in. Controls: play / pause, slow (1× / ¾× / ½×), mirror, and
-  loop a part. Parts are the routine's sections if it has them, otherwise every 8 bars. Turning the camera by dragging
+  repeat a move. Every move shows as a named block; tap one to go to it. Turning the camera by dragging
   still works. *Edit* opens the same routine in the studio (a copy, if built in).
 - **The studio, tidied:** the Routine stays the main button; the carousel shows Songs, Capture, Avatar and Lighting. Moves,
   Staging, Scenery and Dancers are hidden until each one works. The studio's Back goes to the list.
 - **Data:** built-in routines become files in the repo listed like the songs are (`music/library.json`), read-only in the app.
-  The card's difficulty and the sections are new optional fields on a routine (a migration step if the format changes).
+  The card's difficulty, look and picture are new optional fields on a routine (a migration step if the format changes).
 - *First:* a picture of the list and the player for the owner to approve, before the code.
 
 ### J. Importing characters
@@ -301,9 +303,9 @@ loop their move when longer (stretching is a later option), and placing is tap-a
 ## Interface (agreed 12 Dec 2026, built in 0.10.0, reworked in 0.11.0)
 One layout for every screen: the dancer keeps the same share of the screen (top in portrait, left in landscape), and the
 deck takes the rest at the same size everywhere — a bar of the screen's main controls, its content, and the navigation:
-a carousel of every screen (unbuilt ones marked *Soon*) and one long button for the Routine, the show. Details slide in
-from the right over the deck, leaving a strip of the screen they came from (never over the dancer). (Step I hides the
-*Soon* screens and puts a song list in front of the studio.) A full-screen button
+a button for each screen, all in view (0.23.0; before, a carousel and a long button). Details slide in
+from the right over the deck, leaving a strip of the screen they came from (never over the dancer). (Since 0.23.0 only
+screens that work are shown, and a song list comes before the studio.) A full-screen button
 shows just the dancer. One studio (no Play / Make split, 12 Dec 2026); Games stay separate. Dark theme, system fonts,
 Lucide line icons, one accent colour per screen that also tints a ring on the stage floor. Future screens (Moves, Staging,
 Create mode) follow the same pattern: a bar, a content area (often a timeline), and sheets for details.

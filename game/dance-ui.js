@@ -1,0 +1,462 @@
+// The Dance layer (mode 'dance'): what START opens. Two screens over the scene:
+//   the list    a card for every dance built in, then "My dances", then a new one
+//   the player  the dancer fills the screen; under her the name of the move she's
+//               doing, every move of the dance as a named block (tap one to go to
+//               it), and slower / play / repeat / mirror
+// Edit opens the dance in the studio (a built-in one as the player's own copy).
+// The music is the clock (game/main.js); this file only starts, stops and seeks it.
+(function () {
+  const DM = window.DM;
+  const App = DM && DM.App;
+  if (!App || !DM.Dances) return;
+  const { el, button, iconButton, setText } = DM.UI;
+  const root = document.getElementById('dance-ui');
+  const countEl = document.getElementById('countdown');
+  const ACCENT = '#35dcff';
+  const SPEEDS = [[1, 'Normal'], [0.75, 'Slower'], [0.5, 'Slowest']];
+  const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+  const COUNT_IN = 4; // beats
+
+  let open = false; // the Dance layer is showing
+  let dance = null; // the dance in the player (null: the list)
+  let song = null;
+  let playState = 'stopped'; // 'stopped' | 'counting' | 'playing'
+  let speed = 0;
+  let repeat = null; // the item being repeated
+  let items = []; // the dance's moves in order: { name, colour, beat, beats, node, fill }
+  let shown = {};
+  let raf = 0;
+  let countTimer = 0;
+  let wake = null;
+  let ticket = 0; // the latest thing opened, so slow loading can't land on another screen
+
+  const bpm = () => (song ? song.bpm : App.state.bpm);
+  const timeOf = (beat) => (song ? song.offset : 0) + (beat * 60) / bpm();
+  const endBeat = () => {
+    const last = DM.Routines.length(dance);
+    if (last) return last + 2;
+    return song ? ((song.duration - song.offset) * bpm()) / 60 : 64;
+  };
+  const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  // The dance's own look; one of the player's own dances uses their lighting.
+  const lookOf = (d) => (d.look && DM.Looks.get(d.look)) || null;
+
+  // ---- The list --------------------------------------------------------------------
+  const list = el('div', 'dance-list');
+  const head = el('div', 'dance-head');
+  const homeLink = el('a', 'dance-round');
+  homeLink.href = 'index.html';
+  homeLink.setAttribute('aria-label', 'Home');
+  homeLink.append(DM.Icons.el('home', 20));
+  head.append(el('h1', null, 'Pick a dance'), homeLink);
+  const cards = el('div', 'dance-cards');
+  const mineTitle = el('h2', null, 'My dances');
+  const mineEl = el('div', 'dance-mine');
+  const newBtn = button('Make a new dance', 'dance-new', newDance, 'plus');
+  list.append(head, cards, mineTitle, mineEl, newBtn);
+
+  async function showList() {
+    const mine = ++ticket;
+    stop();
+    dance = null;
+    App.useLighting(null);
+    App.setSpeed(1);
+    App.setMirror(false);
+    App.state.covered = true;
+    root.className = 'dance-ui listing';
+    root.replaceChildren(list);
+    const [built, songs] = await Promise.all([DM.Dances.list(), DM.Songs.list().catch(() => [])]);
+    if (mine !== ticket) return;
+    const songOf = (d) => songs.find((s) => s.id === d.songId) || null;
+    cards.replaceChildren(...built.map((d) => card(d, songOf(d))));
+    if (!built.length) cards.append(el('p', 'dance-none', 'The dances couldn’t be loaded. Check the internet and come back.'));
+    const own = DM.Routines.list();
+    mineTitle.hidden = !own.length;
+    mineEl.replaceChildren(...own.map((d) => ownRow(d, songOf(d))));
+    // Pictures last, one at a time, so the list shows at once.
+    for (const [d, node] of [...built.map((d, i) => [d, cards.children[i]]), ...own.map((d, i) => [d, mineEl.children[i]])]) {
+      await DM.Routines.loadTakes(d);
+      await new Promise((r) => setTimeout(r, 0));
+      if (mine !== ticket) return;
+      picture(d, node.querySelector('canvas'), node.classList.contains('dance-card'));
+    }
+  }
+
+  function card(d, s) {
+    const b = el('button', 'dance-card');
+    b.type = 'button';
+    b.dataset.dance = d.id;
+    const words = el('span', 'dance-card-words');
+    words.append(el('strong', null, d.name), el('span', null, s ? s.artist || s.name : ''));
+    words.append(el('b', null, [LEVELS[d.difficulty], s && minutes(s.duration)].filter(Boolean).join(', ')));
+    b.append(el('canvas'), words);
+    b.addEventListener('click', () => openDance(d));
+    return b;
+  }
+
+  function ownRow(d, s) {
+    const b = el('button', 'dance-own');
+    b.type = 'button';
+    b.dataset.dance = d.id;
+    const words = el('span', 'dance-own-words');
+    words.append(el('strong', null, d.name), el('span', null, s ? s.name : 'No music'));
+    b.append(el('canvas'), words, DM.Icons.el('play', 20));
+    b.addEventListener('click', () => openDance(d));
+    return b;
+  }
+
+  // The dancer, as she is dressed now, doing a move from the dance.
+  function picture(d, out, wide) {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    out.width = Math.max(2, Math.round(out.clientWidth * ratio));
+    out.height = Math.max(2, Math.round(out.clientHeight * ratio));
+    let pose;
+    if (d.picture) pose = DM.Moves.pose(DM.Moves.get(d.picture.moveId) || DM.Moves.IDLE, d.picture.beat);
+    else {
+      const b = d.blocks[Math.floor(d.blocks.length / 2)];
+      pose = b ? DM.Routines.sample(d, b.beat + Math.min(0.95, b.beats / 2)) : DM.TestPoses.stand();
+    }
+    const look = lookOf(d);
+    const yaw = 0.3;
+    // Beside the words: she stands to the right of the middle of a wide card.
+    const aside = wide ? -0.29 * (out.width / out.height) : 0;
+    App.snapshot(out, {
+      pose,
+      lighting: look ? DM.Looks.lighting(look.id) : App.lighting,
+      ring: look ? look.ring : ACCENT,
+      view: {
+        target: [pose.root[0] + aside * Math.cos(yaw), wide ? 0.98 : 1.02, pose.root[2] - aside * Math.sin(yaw)],
+        yaw, pitch: 0.06, dist: wide ? 1.8 : 1.5, fov: 0.75,
+      },
+    });
+  }
+
+  function newDance() {
+    const n = DM.Routines.list().filter((r) => r.name.startsWith('My dance')).length + 1;
+    const r = DM.Project.create(n > 1 ? `My dance ${n}` : 'My dance', 'builtin.seize-the-day');
+    toStudio(r);
+  }
+
+  function toStudio(r) {
+    DM.Project.open(r.id);
+    App.startedAs = 'play'; // the studio opens on the Routine
+    App.setMode('make');
+  }
+
+  // ---- The player --------------------------------------------------------------------
+  const player = el('div', 'dance-player');
+  const top = el('div', 'player-top');
+  const backBtn = iconButton('prev', 'Back to the dances', () => showList(), 'dance-round');
+  const titleEl = el('h1');
+  const editBtn = button('Edit', 'player-edit', edit, 'pencil');
+  top.append(backBtn, titleEl, editBtn);
+
+  const panel = el('div', 'player-panel');
+  const names = el('div', 'player-names');
+  const nowEl = el('strong');
+  nowEl.id = 'player-now';
+  const nextEl = el('span');
+  nextEl.id = 'player-next';
+  names.append(nowEl, nextEl);
+  const strip = el('div', 'player-strip');
+  strip.id = 'player-strip';
+  const controls = el('div', 'player-controls');
+  const control = (icon, text, fn, id) => {
+    const b = el('button', 'player-btn');
+    b.type = 'button';
+    b.id = id;
+    b.append(DM.Icons.el(icon, 26), el('span', null, text));
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const slowBtn = control('gauge', 'Normal', () => {
+    speed = (speed + 1) % SPEEDS.length;
+    App.setSpeed(SPEEDS[speed][0]);
+    renderControls();
+  }, 'player-slow');
+  const playBtn = iconButton('play', 'Play', () => (playState === 'stopped' ? start() : stop()), 'player-btn player-play');
+  playBtn.id = 'player-play';
+  const repeatBtn = control('loop', 'Repeat', () => {
+    repeat = repeat ? null : itemAt(App.state.beat) || nextItem(App.state.beat);
+    renderControls();
+  }, 'player-repeat');
+  const mirrorBtn = control('mirror', 'Mirror', () => {
+    App.setMirror(!App.state.mirror);
+    renderControls();
+  }, 'player-mirror');
+  controls.append(slowBtn, playBtn, repeatBtn, mirrorBtn);
+  panel.append(names, strip, controls);
+  player.append(top, panel);
+
+  function renderControls() {
+    const state = (b, on) => {
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    setText(slowBtn.querySelector('span'), SPEEDS[speed][1]);
+    state(slowBtn, speed > 0);
+    state(repeatBtn, !!repeat);
+    state(mirrorBtn, App.state.mirror);
+    const going = playState !== 'stopped';
+    playBtn.replaceChildren(DM.Icons.el(going ? 'pause' : 'play', 34));
+    playBtn.setAttribute('aria-label', going ? 'Pause' : 'Play');
+    shown = {};
+  }
+
+  const itemAt = (beat) => items.find((i) => beat >= i.beat && beat < i.beat + i.beats) || null;
+  const nextItem = (beat) => items.find((i) => i.beat > beat) || null;
+
+  function buildStrip() {
+    strip.replaceChildren();
+    items = [];
+    for (const b of dance.blocks) {
+      const info = DM.Routines.info(b);
+      if (!info) continue;
+      const node = el('button', 'player-move');
+      node.type = 'button';
+      node.style.setProperty('--move', info.colour);
+      node.style.minWidth = `${Math.round(56 + Math.min(16, b.beats) * 5)}px`;
+      const fill = el('i');
+      node.append(fill, el('span', null, info.name));
+      const item = { name: info.name, beat: b.beat, beats: b.beats, node, fill };
+      node.addEventListener('click', () => {
+        if (repeat) repeat = item;
+        goTo(item.beat);
+        renderControls();
+      });
+      items.push(item);
+      strip.append(node);
+    }
+    strip.hidden = !items.length;
+  }
+
+  async function openDance(d) {
+    const mine = ++ticket;
+    DM.Music.prime(); // inside the tap, so the music may start after the count-in
+    dance = d;
+    repeat = null;
+    speed = 0;
+    song = null;
+    setText(titleEl, d.name);
+    const look = lookOf(d);
+    App.useLighting(look ? () => DM.Looks.lighting(look.id) : null);
+    App.setAccent(look ? look.ring : ACCENT);
+    App.setSpeed(1);
+    App.setMirror(false);
+    App.state.routine = d;
+    App.state.dance = 'routine:' + d.id;
+    App.state.clip = null;
+    App.setPose('dance');
+    App.state.playing = false;
+    App.state.beat = 0;
+    App.state.covered = false;
+    App.frame('show');
+    root.className = 'dance-ui playing';
+    root.replaceChildren(player);
+    buildStrip();
+    strip.scrollLeft = 0;
+    renderControls();
+    cancelAnimationFrame(raf);
+    tick();
+    await Promise.all([DM.Routines.loadTakes(d), App.chooseSong(d.songId || null)]);
+    if (mine !== ticket) return;
+    song = App.state.song;
+    buildStrip(); // takes now have their names
+    renderControls();
+    start();
+  }
+
+  function goTo(beat) {
+    App.state.beat = beat;
+    if (playState === 'counting') {
+      stop();
+      return;
+    }
+    if (song) DM.Music.seek(Math.max(0, timeOf(beat)));
+  }
+
+  // From the top: a count of 4 first. From anywhere else: straight away.
+  function start() {
+    if (App.state.beat >= endBeat() - 0.5) App.state.beat = 0;
+    if (repeat && (App.state.beat < repeat.beat || App.state.beat >= repeat.beat + repeat.beats)) App.state.beat = repeat.beat;
+    App.setHint('');
+    if (App.state.beat > 0.01) {
+      run();
+      return;
+    }
+    DM.Music.prime();
+    playState = 'counting';
+    renderControls();
+    let n = COUNT_IN;
+    const count = () => {
+      if (n === 0) {
+        hideCount();
+        run();
+        return;
+      }
+      setText(countEl, String(n));
+      countEl.hidden = false;
+      n -= 1;
+      countTimer = setTimeout(count, 60000 / bpm() / SPEEDS[speed][0]);
+    };
+    count();
+  }
+  function hideCount() {
+    clearTimeout(countTimer);
+    countEl.hidden = true;
+  }
+
+  async function run() {
+    const mine = ticket;
+    playState = 'playing';
+    renderControls();
+    if (song) {
+      DM.Music.setRate(SPEEDS[speed][0]);
+      DM.Music.setLoop(false);
+      try {
+        await DM.Music.play(Math.max(0, timeOf(App.state.beat)));
+      } catch (err) {
+        if (mine !== ticket || playState !== 'playing') return;
+        stop();
+        App.setHint('Tap ▶ to start the music');
+        return;
+      }
+      if (mine !== ticket || playState !== 'playing') {
+        // Stopped, or another dance opened, while the music was starting.
+        if (playState !== 'playing') DM.Music.pause();
+        return;
+      }
+    }
+    App.state.playing = true;
+    keepAwake(true);
+  }
+
+  function stop() {
+    hideCount();
+    playState = 'stopped';
+    App.state.playing = false;
+    if (DM.Music) DM.Music.pause();
+    keepAwake(false);
+    renderControls();
+  }
+
+  function finish() {
+    stop();
+    App.state.beat = 0;
+    if (song) DM.Music.seek(0);
+    App.setHint('Well done! Tap ▶ to dance it again');
+  }
+
+  // A phone propped up to dance to shouldn't go to sleep.
+  async function keepAwake(on) {
+    try {
+      if (on && !wake && navigator.wakeLock) {
+        wake = await navigator.wakeLock.request('screen');
+        if (playState !== 'playing') keepAwake(false);
+      } else if (!on && wake) {
+        const w = wake;
+        wake = null;
+        await w.release();
+      }
+    } catch (err) {
+      wake = null;
+    }
+  }
+
+  // Every frame: repeat, the end, and the names. Writes only what changed.
+  function tick() {
+    raf = requestAnimationFrame(tick);
+    if (!dance) return;
+    let beat = App.state.beat;
+    if (playState === 'playing' && App.state.playing) {
+      if (repeat && beat >= repeat.beat + repeat.beats) {
+        goTo(repeat.beat);
+        beat = repeat.beat;
+      } else if (beat >= endBeat()) {
+        finish();
+        return;
+      }
+    }
+    const cur = itemAt(beat);
+    const next = nextItem(beat);
+    const now = cur ? cur.name : items.length ? 'Get ready' : 'No moves yet';
+    if (shown.now !== now) setText(nowEl, (shown.now = now));
+    const after = repeat ? 'Repeating' : next ? `Next: ${next.name}` : '';
+    if (shown.after !== after) setText(nextEl, (shown.after = after));
+    if (shown.cur !== cur) {
+      for (const i of items) {
+        i.node.classList.toggle('on', i === cur);
+        if (i !== cur) i.fill.style.transform = 'scaleX(0)';
+      }
+      shown.cur = cur;
+      shown.fill = -1;
+      const show = cur || next;
+      if (show) {
+        const left = show.node.offsetLeft - (strip.clientWidth - show.node.offsetWidth) / 2;
+        strip.scrollTo({ left, behavior: Math.abs(left - strip.scrollLeft) < 600 ? 'smooth' : 'auto' });
+      }
+    }
+    if (cur) {
+      const f = Math.round(((beat - cur.beat) / cur.beats) * 60) / 60;
+      if (shown.fill !== f) cur.fill.style.transform = `scaleX(${(shown.fill = f)})`;
+    }
+  }
+
+  function edit() {
+    const d = dance;
+    toStudio(d.builtIn ? DM.Dances.mine(d) : d);
+    if (d.builtIn) App.setHint('This is your own copy: change anything');
+    setTimeout(() => App.state.mode === 'make' && App.setHint(''), 4000);
+  }
+
+  // ---- Coming and going ----------------------------------------------------------------
+  function enter() {
+    open = true;
+    root.hidden = false;
+    document.documentElement.style.setProperty('--accent', ACCENT);
+    showList();
+  }
+  function leave() {
+    open = false;
+    ticket += 1;
+    stop();
+    cancelAnimationFrame(raf);
+    dance = null;
+    root.hidden = true;
+    App.setHint('');
+    App.setSpeed(1);
+    App.setMirror(false);
+    App.useLighting(null);
+  }
+  App.on((what) => {
+    if (what !== 'mode') return;
+    if (App.state.mode === 'dance') enter();
+    else if (open) leave();
+  });
+  DM.Music.on((what) => {
+    if (!open || playState !== 'playing' || !song) return;
+    if (what === 'ended') finish();
+    // Something else paused it (a phone call, the headphones pulled out).
+    else if (what === 'pause' && App.state.playing && DM.Music.time() < DM.Music.duration() - 0.2) stop();
+  });
+  document.addEventListener('visibilitychange', () => document.hidden && open && dance && playState !== 'stopped' && stop());
+  window.addEventListener('resize', () => open && dance && App.frame('show'));
+
+  // The button at the top left of the scene: the studio goes back to the dances, the games go home.
+  const sceneBack = document.getElementById('scene-back');
+  sceneBack.addEventListener('click', (e) => {
+    if (App.state.mode !== 'make') return;
+    e.preventDefault();
+    App.setMode('dance');
+  });
+  App.on((what) => {
+    if (what !== 'mode') return;
+    const studio = App.state.mode === 'make';
+    sceneBack.replaceChildren(DM.Icons.el(studio ? 'prev' : 'home', 20));
+    sceneBack.setAttribute('aria-label', studio ? 'Back to the dances' : 'Home');
+  });
+
+  // For the headless test.
+  DM.DanceUI = { openDance, showList, dance: () => dance, playState: () => playState, items: () => items, repeat: () => repeat };
+})();

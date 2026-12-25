@@ -1,5 +1,5 @@
 // The Routine: the show. Moves laid along a song on a beat timeline.
-// It's the studio's main screen (the long button under the tabs). The deck's
+// It's the studio's main screen. The deck's
 // bar holds play / pause, previous / next move, the time and the bar, loop and snapping; its body is
 // the timeline (editors/timeline.js) with, under it, the routine's name and
 // "Add move" — or, when a block is chosen, "Edit" and "Done".
@@ -277,6 +277,7 @@
     await DM.Routines.loadTakes(r);
     await App.chooseDance('routine:' + r.id);
     await App.chooseSong(r.songId || null);
+    if (!active || routine !== r) return; // left, or another one opened, while loading
     song = App.state.song;
     App.setPose('dance');
     App.state.playing = false;
@@ -290,7 +291,6 @@
         .catch((err) => console.warn('Waveform', err));
     }
     if (active) DM.Editors.render();
-    DM.Deck.renderMain();
   }
 
   function ensureRoutine() {
@@ -519,7 +519,6 @@
               changed();
               DM.Sheet.setTitle(routine.name, '');
               DM.Editors.render();
-              DM.Deck.renderMain();
             }
           }, 'pencil'),
           button('Duplicate', 'btn', () => {
@@ -593,9 +592,7 @@
     id: 'routines',
     label: 'Routine',
     order: 10,
-    main: true,
-    mainSub: () => ((routine || DM.Routines.current() || {}).name || ''),
-    icon: 'play',
+    icon: 'blocks',
     accent: '#60a5fa',
     flush: true,
     bar,

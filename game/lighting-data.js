@@ -8,21 +8,13 @@
 //          shadows (true / false) }
 // Left and right are as the audience sees the stage (the dancer's right is
 // the audience's left). The renderer draws up to two lights (Renderer.MAX_LIGHTS).
+// A new device starts with the 'neon' look (game/looks.js); saved lighting is kept.
 (function () {
   const DM = (window.DM = window.DM || {});
   const KEY = 'dancemonkey.lighting.v1';
 
   function defaults() {
-    return {
-      version: 1,
-      ambient: 0.5,
-      ambientColour: '#a9b0cc',
-      backdrop: '#3a3e4c',
-      lights: [
-        { id: 'spot.L', name: 'Spotlight (left)', pair: 'spot.R', on: true, colour: '#fff0dc', brightness: 0.8, pos: [-1.5, 3.2, 2.0], aim: [0, 0.75, 0], beam: 24, softness: 0.45, shadows: true },
-        { id: 'spot.R', name: 'Spotlight (right)', pair: 'spot.L', on: true, colour: '#dfe8ff', brightness: 0.8, pos: [1.5, 3.2, 2.0], aim: [0, 0.75, 0], beam: 24, softness: 0.45, shadows: true },
-      ],
-    };
+    return DM.Looks.lighting('neon');
   }
 
   function load() {

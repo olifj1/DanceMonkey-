@@ -4,6 +4,7 @@
 // DM.Music.load(song)       get a song ready (does nothing if it already is)
 // DM.Music.play(from?)      start, optionally from a time (seconds); returns a promise
 //                           that fails if the phone wants a tap first
+// DM.Music.prime()          call inside a tap so music may start a little later (a count-in)
 // DM.Music.pause(), seek(t), time(), playing(), setRate(r), song()
 // DM.Music.on(fn)           fn('play' | 'pause' | 'ended' | 'blocked')
 (function () {
@@ -58,6 +59,17 @@
     }
   }
 
+  // Call straight from a tap: the phone then lets music start a moment later too
+  // (after a count-in), not only from inside a tap.
+  let primed = false;
+  function prime() {
+    if (primed) return;
+    primed = true;
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => {});
+    audio.pause();
+  }
+
   function seek(t) {
     try {
       audio.currentTime = Math.max(0, t);
@@ -70,6 +82,7 @@
     load,
     unload,
     play,
+    prime,
     pause: () => audio.pause(),
     seek,
     time: () => audio.currentTime || 0,

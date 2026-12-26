@@ -1,12 +1,12 @@
-// The app's IndexedDB database ('dancemonkey'), shared by takes, videos and
-// songs. Raise VERSION when adding a store, and only ever add stores here:
+// The app's IndexedDB database ('dancemonkey'), shared by takes, videos,
+// songs and the dancer's pieces. Raise VERSION when adding a store, and only ever add stores here:
 // existing ones and their records are left untouched by an upgrade.
-//   1: takes, takeInfo   2: videos   3: songs
+//   1: takes, takeInfo   2: videos   3: songs   4: pieces
 (function () {
   const DM = (window.DM = window.DM || {});
   const NAME = 'dancemonkey';
-  const VERSION = 3;
-  const STORES = ['takes', 'takeInfo', 'videos', 'songs'];
+  const VERSION = 4;
+  const STORES = ['takes', 'takeInfo', 'videos', 'songs', 'pieces'];
 
   let opening = null;
   function open() {

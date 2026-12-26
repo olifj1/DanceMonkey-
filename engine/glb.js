@@ -5,8 +5,9 @@
 //         skin: { joints: [names], inverseBind: [mat4], extras } | null,
 //         nodes: [{ name, parent, translation }], images: [{ mime, bytes }] }
 //   DM.GLB.picture(image)  a promise of an <img> ready to upload
-// Handles what our own tools make (tools/rig_character.py): everything inside the
-// one file, no Draco or meshopt compression. Anything else fails with a plain message.
+// Handles one-file models without Draco or meshopt compression: what our own tools make
+// (tools/rig_character.py) and pieces from model makers. Meshes without a skin come out where
+// the file's nodes put them. Anything else fails with a plain message.
 (function () {
   const DM = (window.DM = window.DM || {});
   const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
@@ -51,6 +52,16 @@
     const nodes = (doc.nodes || []).map((n) => ({ name: n.name || '', parent: -1, translation: n.translation || [0, 0, 0] }));
     (doc.nodes || []).forEach((n, i) => (n.children || []).forEach((c) => (nodes[c].parent = i)));
 
+    // Where each node puts its mesh, through its parents.
+    const { m4 } = DM.Math;
+    const own = (n) => {
+      if (n.matrix) return n.matrix;
+      const m = m4.fromRT(n.rotation || [0, 0, 0, 1], n.translation || [0, 0, 0]);
+      const s = n.scale || [1, 1, 1];
+      return m.map((v, k) => (k < 12 ? v * s[k >> 2] : v));
+    };
+    const world = (i) => (nodes[i].parent < 0 ? own(doc.nodes[i]) : m4.mul(world(nodes[i].parent), own(doc.nodes[i])));
+
     const meshes = [];
     (doc.nodes || []).forEach((n, i) => {
       if (n.mesh === undefined) return;
@@ -62,10 +73,12 @@
         const positions = asFloats(read(at.POSITION));
         const indices = p.indices === undefined ? Uint32Array.from({ length: positions.length / 3 }, (_, k) => k) : read(p.indices).data;
         const tex = pbr.baseColorTexture;
+        const normals = at.NORMAL === undefined ? flatNormals(positions, indices) : asFloats(read(at.NORMAL));
+        if (n.skin === undefined) move(world(i), positions, normals, indices);
         meshes.push({
           name: n.name || mat.name || '',
           positions,
-          normals: at.NORMAL === undefined ? flatNormals(positions, indices) : asFloats(read(at.NORMAL)),
+          normals,
           uvs: at.TEXCOORD_0 === undefined ? null : asFloats(read(at.TEXCOORD_0)),
           joints: at.JOINTS_0 === undefined ? null : read(at.JOINTS_0).data,
           weights: at.WEIGHTS_0 === undefined ? null : asFloats(read(at.WEIGHTS_0)),
@@ -90,6 +103,25 @@
     return { meshes, skin, nodes, images };
   }
 
+  // Put a mesh where its node says, in place. A mirrored one has its triangles turned round again.
+  function move(m, P, N, I) {
+    if (m.every((v, k) => v === (k % 5 ? 0 : 1))) return;
+    const col = [0, 4, 8].map((k) => [m[k], m[k + 1], m[k + 2]]);
+    const size = col.map((c) => c[0] * c[0] + c[1] * c[1] + c[2] * c[2] || 1);
+    for (let i = 0; i < P.length; i += 3) {
+      const p = [P[i], P[i + 1], P[i + 2]];
+      const n = [N[i] / size[0], N[i + 1] / size[1], N[i + 2] / size[2]];
+      for (let k = 0; k < 3; k++) {
+        P[i + k] = col[0][k] * p[0] + col[1][k] * p[1] + col[2][k] * p[2] + m[12 + k];
+        N[i + k] = col[0][k] * n[0] + col[1][k] * n[1] + col[2][k] * n[2];
+      }
+      const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
+      for (let k = 0; k < 3; k++) N[i + k] /= l;
+    }
+    const { v3 } = DM.Math;
+    if (v3.dot(v3.cross(col[0], col[1]), col[2]) < 0) for (let t = 0; t < I.length; t += 3) [I[t], I[t + 1]] = [I[t + 1], I[t]];
+  }
+
   // Smooth normals for a mesh that has none.
   function flatNormals(P, I) {
     const N = new Float32Array(P.length);
@@ -99,6 +131,10 @@
       const v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
       const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
       for (const k of [a, b, c]) for (let x = 0; x < 3; x++) N[k + x] += n[x];
+    }
+    for (let i = 0; i < N.length; i += 3) {
+      const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
+      for (let x = 0; x < 3; x++) N[i + x] /= l;
     }
     return N;
   }

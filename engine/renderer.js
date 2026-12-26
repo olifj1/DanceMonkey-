@@ -321,9 +321,10 @@ void main() {
   };
 
   // A picture for a character's skin (sides a power of two, for smooth shrinking).
-  Renderer.prototype.texture = function (image) {
+  // Give a texture from before to change its picture.
+  Renderer.prototype.texture = function (image, tex = null) {
     const gl = this.gl;
-    const tex = gl.createTexture();
+    if (!tex) tex = gl.createTexture();
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
@@ -355,9 +356,19 @@ void main() {
     for (const i of [2, 3, 4]) gl.disableVertexAttribArray(i);
   };
 
+  // Give a mesh new positions and normals (the same points).
+  Renderer.prototype.reshape = function (gpu, positions, normals) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, gpu.pos);
+    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gpu.nor);
+    gl.bufferData(gl.ARRAY_BUFFER, normals, gl.STATIC_DRAW);
+  };
+
   Renderer.prototype.release = function (gpu) {
     if (!gpu) return;
     const gl = this.gl;
+    for (const extra of [gpu.uv, gpu.joint, gpu.weight]) if (extra) gl.deleteBuffer(extra);
     gl.deleteBuffer(gpu.pos);
     gl.deleteBuffer(gpu.nor);
     gl.deleteBuffer(gpu.idx);

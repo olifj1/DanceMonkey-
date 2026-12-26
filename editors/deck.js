@@ -3,7 +3,7 @@
 // Under it, the navigation: a button for each of the mode's screens, all in view
 // (only screens that work are registered).
 //
-//   DM.Deck.register({ id, mode: 'make' | 'game', label, icon, accent, order?,
+//   DM.Deck.register({ id, mode: 'make' | 'dancer' | 'game', label, icon, accent, order?,
 //                      bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
 //     bar      fills the deck's top bar (the screen's main controls); without it
 //              the bar shows the label
@@ -236,7 +236,7 @@
   // Views, cycled by the button over the scene: 'deck' (normal) → 'mini' (the
   // Routine's bar and timeline in a low strip, no tabs) → 'full' (just the dancer) → 'deck'.
   const viewBtn = $('theatre-toggle');
-  const VIEWS = ['deck', 'mini', 'full'];
+  const VIEWS = () => (App.state.mode === 'dancer' ? ['deck', 'full'] : ['deck', 'mini', 'full']);
   let view = 'deck';
   function setView(next) {
     view = next;
@@ -251,9 +251,9 @@
     if (view === 'mini' && App.state.mode === 'make' && !DM.Deck.isOpen('routines')) DM.Deck.open('routines');
     App.emit('view');
   }
-  if (viewBtn) viewBtn.addEventListener('click', () => setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]));
+  if (viewBtn) viewBtn.addEventListener('click', () => setView(VIEWS()[(VIEWS().indexOf(view) + 1) % VIEWS().length]));
   // The games have no mini view, and the Dance layer has no deck at all.
-  App.on((what) => what === 'mode' && (App.state.mode === 'dance' || (App.state.mode === 'game' && view === 'mini')) && view !== 'deck' && setView('deck'));
+  App.on((what) => what === 'mode' && (App.state.mode === 'dance' || (App.state.mode !== 'make' && view === 'mini')) && view !== 'deck' && setView('deck'));
 
   DM.Sheet = Sheet;
   DM.Deck = {

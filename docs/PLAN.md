@@ -141,7 +141,7 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
 - The hand's turn is spread along the forearm when drawn, so the wrist doesn't pinch.
 - Tap-to-select still works, using the moving joints.
 
-### L. The wardrobe
+### L. The wardrobe (part done in 0.26.0: colours, pieces added from the phone, fitting without rigging)
 - **Rules from SideScroll's `wardrobe.js`**, kept as pure code with its tests: rows (Hair, Hat, Glasses, Scarf, Top, Coat,
   Bottoms, Shoes), items, colours, what an item hides, what it goes over, and the starting outfit.
 - Each piece of clothing is its own `.glb`, made over the body in the same scene, so it lines up by itself. Clothes can be
@@ -149,7 +149,7 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
 - **Stand-in clothes** made from simple shapes prove it all before any real clothes exist.
 - Authoring is in the Avatar screen's sheets: import into a row, name, colours, what it hides, starting outfit.
 
-### M. The dressing screen
+### M. The dressing screen (part done in 0.26.0: her own place from the start screen and the dance list)
 - Reached from the song list and the Avatar screen. The camera moves in; a picture for each row from head to feet, big arrows
   either side of the dancer, colour dots, a dice for a surprise outfit, and a tick to finish. Pictures, not words.
 - The outfit is saved separately from the character, and only for the rows the player has touched.

@@ -47,7 +47,9 @@
   homeLink.href = 'index.html';
   homeLink.setAttribute('aria-label', 'Home');
   homeLink.append(DM.Icons.el('home', 20));
-  head.append(el('h1', null, 'Pick a dance'), homeLink);
+  // Her look is the same in every dance, so it is changed from here, not inside one.
+  const dancerBtn = button('Dancer', 'dance-dancer', () => App.setMode('dancer'), 'user');
+  head.append(el('h1', null, 'Pick a dance'), dancerBtn, homeLink);
   const cards = el('div', 'dance-cards');
   const mineTitle = el('h2', null, 'My dances');
   const mineEl = el('div', 'dance-mine');
@@ -446,16 +448,17 @@
 
   // The button at the top left of the scene: the studio goes back to the dances, the games go home.
   const sceneBack = document.getElementById('scene-back');
+  // The studio, and her dressing room when it was opened from the list, go back to the dances.
+  const toDances = () => App.state.mode === 'make' || (App.state.mode === 'dancer' && App.state.from === 'dance');
   sceneBack.addEventListener('click', (e) => {
-    if (App.state.mode !== 'make') return;
+    if (!toDances()) return;
     e.preventDefault();
     App.setMode('dance');
   });
   App.on((what) => {
     if (what !== 'mode') return;
-    const studio = App.state.mode === 'make';
-    sceneBack.replaceChildren(DM.Icons.el(studio ? 'prev' : 'home', 20));
-    sceneBack.setAttribute('aria-label', studio ? 'Back to the dances' : 'Home');
+    sceneBack.replaceChildren(DM.Icons.el(toDances() ? 'prev' : 'home', 20));
+    sceneBack.setAttribute('aria-label', toDances() ? 'Back to the dances' : 'Home');
   });
 
   // For the headless test.

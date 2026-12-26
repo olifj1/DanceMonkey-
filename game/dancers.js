@@ -43,8 +43,12 @@
       const all = await list();
       const entry = all.find((c) => c.id === want) || all[0];
       if (!entry) throw new Error('No dancers found.');
-      if (!loaded.has(entry.id)) loaded.set(entry.id, await DM.Character.load(renderer, entry.file));
-      if (chosen === want) current = loaded.get(entry.id);
+      if (!loaded.has(entry.id)) loaded.set(entry.id, await DM.Character.load(renderer, entry.file, entry.zones));
+      if (chosen === want) {
+        // In her own colours and clothes (game/wardrobe.js) before she is seen.
+        await DM.Wardrobe.dress(loaded.get(entry.id), entry.id);
+        if (chosen === want) current = loaded.get(entry.id);
+      }
     } catch (err) {
       console.warn('Dancer', err);
       if (chosen === want) current = shapes;

@@ -3,6 +3,8 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.28.1 stiff head:** play the mocap clip that showed the warping. Does her face keep its shape? Do her neck and chin look right when
+  she looks down or far to the side? (If she looks unchanged, close the app fully and open it again.)
 - **0.28.0 dance trousers:**
   1. **My dancer → Legs → Dance trousers.** Tap again to change *Colour* and *Trim*. Any lag?
   2. Do they sit at the right height now, and are the waistband and cuffs tidy close up?

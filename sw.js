@@ -33,7 +33,7 @@ const CORE_SHELL = [
   './game/wardrobe.js',
   './game/dancers.js',
   './characters/library.json',
-  './characters/dancer.glb?v=1',
+  './characters/dancer.glb?v=2',
   './characters/dancer.zones.png?v=1',
   './wardrobe/library.json',
   './wardrobe/dance-trousers.glb?v=1',

@@ -46,6 +46,24 @@ for (const entry of lib.characters) {
     ok(Math.abs(b.head[0] + r.head[0]) < 0.002 && Math.abs(b.head[1] - r.head[1]) < 0.002, `${entry.id}: ${b.name} matches the right side`);
   }
 
+  // The head is stiff: from the jaw up (hair and earrings too) only the head bone, or the face warps.
+  // The neck bends, and nothing of the chest reaches past it.
+  const at0 = JSON.parse(fs.readFileSync(path.join(root, entry.file.split('?')[0].replace('.glb', '.joints.json')))).joints;
+  const share = (i, name) => [0, 1, 2, 3].reduce((s, k) => s + (model.skin.joints[mesh.joints[i * 4 + k]] === name ? mesh.weights[i * 4 + k] : 0), 0);
+  let loose = 0;
+  let necks = 0;
+  let leaks = 0;
+  for (let i = 0; i < n; i++) {
+    const [y, z] = [mesh.positions[i * 3 + 1], mesh.positions[i * 3 + 2]];
+    const up = y > at0.head[1] + 0.035;
+    const chin = y > at0.neck[1] + 0.03 && z > 0.12;
+    if ((up || chin) && share(i, 'head') < 0.999) loose++;
+    if (share(i, 'neck') > 0.9) necks++;
+    if (y > at0.neck[1] + 0.03 && share(i, 'head') + share(i, 'neck') < 0.999) leaks++;
+  }
+  ok(loose === 0, `${entry.id}: the face and head follow only the head bone (${loose} points don't)`);
+  ok(necks > 20 && leaks === 0, `${entry.id}: the neck bends, and nothing else pulls on it (${necks} neck points, ${leaks} pulled)`);
+
   // Bend the whole skin as the phone does, and see where it ends up.
   const step = 7;
   const skinned = (pose) => {

@@ -166,7 +166,7 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
 - **Test moves** stay in the studio but no longer appear as a dance on the list.
 - *Needs first:* the two-phone workflow (A–H) tested on real phones, and any fixes from that.
 
-### P. Looks
+### P. Looks (begun in 0.25.0: each dance has its own look and lighting, chosen in Lighting)
 - **Ready-made lighting looks**, starting with a neon magenta and cyan one that matches the start screen.
 - **A few stages**, and **camera shots** that change on the beat. A routine remembers its look, stage and shots.
 - Choosing is a row of pictures. The Lighting screen's sliders stay one level down. Staging and Scenery return to the

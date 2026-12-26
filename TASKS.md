@@ -3,6 +3,12 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.25.0 the same stage in the studio:**
+  1. Play a dance, tap **Edit**: same lighting, ring colour and angle. Try the orange one too.
+  2. **Lighting → Look:** tap through the looks. Go back and play the dance: it has the look you chose. Other dances don't change.
+  3. Move a lamp, then play the dance: the change is there. The reset button at the top puts the look back.
+  4. *My old lighting* is offered if you'd changed the lighting before.
+  5. Full screen, mini view and turning the phone: she stays a good size.
 - **0.24.0 the native dancer:**
   1. The song list, player and studio show the new dancer. How long is she missing the first time, and after that?
   2. **Smoothness:** play a whole dance full screen. Any stutter, or a warm phone? Compare with Avatar → *Shapes*.
@@ -24,8 +30,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   7. **Edit** → your own copy in the studio. Change it, tap ‹ : it's in *My dances* and plays with your changes; the original is
      unchanged. *Make a new dance* opens an empty one.
   8. **Studio:** the five buttons all fit and are easy to hit. Avatar screen is in white light.
-  9. **Lighting:** if yours is the old grey, Lighting → *Reset all lighting* gives the neon.
-  10. **The real test:** can your daughter start a dance, slow it down and start another without help?
+  9. **The real test:** can your daughter start a dance, slow it down and start another without help?
 - **0.1.0 first look** (if not done yet):
   1. Add to Home Screen from Safari and open from the icon: start page with Play and Make.
   2. **Play:** she dances; drag to turn, pinch to zoom; pause, ½× ¾× 1× and Mirror work; portrait and landscape.

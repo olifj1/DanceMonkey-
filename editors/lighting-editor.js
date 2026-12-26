@@ -6,20 +6,37 @@
   const DM = window.DM;
   const App = DM.App;
   if (!App || !DM.Editors) return; // the scene failed to start
-  const { el, button, iconButton, row, section, slider, toggle, colourField } = DM.UI;
+  const { el, button, iconButton, row, section, slider, toggle, colourField, chips } = DM.UI;
   const { m, pc, deg2 } = DM.UI.show;
 
   function bar(barEl) {
     barEl.append(
-      DM.Deck.titleBlock('Lighting', 'Tap a lamp to change it'),
-      iconButton('reset', 'Reset all lighting', () => {
-        if (confirm('Put all the lighting back to how it started?')) App.resetLighting();
+      DM.Deck.titleBlock('Lighting', 'For this dance'),
+      iconButton('reset', 'Undo my lighting changes', () => {
+        if (!setup().changed || !confirm('Put this dance’s lighting back to its look?')) return;
+        App.resetLighting();
+        DM.Editors.render();
       })
     );
   }
 
+  const setup = () => DM.StageSetup.of(DM.Project.active());
+
   function render(body) {
     const L = App.lighting;
+    // A look to start from; the lamps below change it for this dance.
+    const now = setup();
+    body.append(
+      section('Look'),
+      chips(null, DM.StageSetup.choices(), now.look, (id) => {
+        if (setup().changed && !confirm('Change the look? Your own changes to this dance’s lighting will go.')) {
+          DM.Editors.render();
+          return;
+        }
+        App.chooseLook(id);
+        DM.Editors.render();
+      })
+    );
     body.append(section('Spotlights'));
     const list = el('div', 'list');
     for (const light of L.lights) {

@@ -40,7 +40,7 @@
     "dancemonkey.lighting.v1": {
       "store": "localStorage",
       "scope": "content",
-      "what": "Stage lighting: spotlights (colour, brightness, beam, soft edge, position, aim, shadows), fill light and backdrop colour.",
+      "what": "The one stage lighting used for every dance before 0.25.0. Only read now, offered as the look 'My old lighting'; each dance keeps its own (routines: look, lighting).",
       "writtenBy": "game/lighting-data.js"
     },
     "dancemonkey.games.best.v1": {
@@ -70,7 +70,7 @@
     "dancemonkey.routines.v1": {
       "store": "localStorage",
       "scope": "content",
-      "what": "Routines: { version, seeded, current, routines: [{ id, name, songId, from?, blocks: [{ moveId, beat, beats, mirror }] }] }. from: the built-in dance it was copied from. Beats count from the song's first downbeat.",
+      "what": "Routines: { version, seeded, current, routines: [{ id, name, songId, from?, look?, lighting?, blocks: [{ moveId, beat, beats, mirror }] }] }. from: the built-in dance it was copied from. look, lighting: its stage (game/stage-setup.js). Beats count from the song's first downbeat.",
       "writtenBy": "game/routines.js"
     },
     "dancemonkey.play.v1": {

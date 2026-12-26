@@ -67,7 +67,8 @@
 
   function setAccent(colour) {
     document.documentElement.style.setProperty('--accent', colour);
-    if (App.setAccent) App.setAccent(colour);
+    // In the studio the floor ring is the dance's (game/stage-setup.js), not the screen's.
+    if (App.state.mode === 'game') App.setAccent(colour);
   }
 
   function open(id) {

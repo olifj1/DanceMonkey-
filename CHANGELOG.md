@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.25.0 — 26 December 2026
+- **The studio shows the same stage as the player:** the dance's own lighting, floor ring and camera angle, so you edit what
+  you'll see. It fills the space above the timeline a little better too.
+- **Lighting belongs to each dance.** Changes made in Lighting show when that dance is played, on its card and in the studio, and
+  leave your other dances alone. An edited copy keeps the look of the dance it came from.
+- **Lighting → Look:** Neon, Sunset, Ocean or Violet in one tap. Lighting you'd saved before is there as *My old lighting*.
+- Dances of your own without a look now start in neon, not the old shared lighting.
+- The Avatar screen keeps the dance's stage too, except with *Shapes*, where white light helps with choosing colours.
+
 ## 0.24.0 — 26 December 2026 (plan steps J and K, first part: the native dancer)
 - **A real dancer:** a modelled girl with space buns takes the place of the block figure everywhere: the song list, the
   player, the studio, recording and Catch the stars. She bends smoothly, with twists shared along her arms.

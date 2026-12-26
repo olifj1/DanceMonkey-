@@ -33,6 +33,7 @@ const CORE_SHELL = [
   './characters/dancer.glb?v=1',
   './game/looks.js',
   './game/lighting-data.js',
+  './game/stage-setup.js',
   './game/stage.js',
   './game/test-poses.js',
   './game/retarget.js',

@@ -34,7 +34,7 @@
   const camera = new DM.OrbitCamera();
   camera.attach(canvas);
 
-  const lighting = DM.LightingData.load();
+  const lighting = DM.StageSetup.of(null).lighting; // the open dance's (see useSetup); editors change this object
   const stage = new DM.Stage(renderer);
   let lightingOverride = null; // a game's own lighting, while it runs
   function applyLighting() {
@@ -43,6 +43,14 @@
     stage.setLighting(L);
   }
   applyLighting();
+  // Set the stage as the open dance has it: the same as when it's played (game/dance-ui.js).
+  function useSetup() {
+    const setup = DM.StageSetup.of(DM.Project && DM.Project.active());
+    Object.keys(lighting).forEach((k) => delete lighting[k]);
+    Object.assign(lighting, setup.lighting);
+    if (state.mode === 'make') stage.setAccent(setup.ring);
+    applyLighting();
+  }
 
   const state = {
     mode: 'make', // 'dance' (the song list and player), 'make' (the studio) or 'game'
@@ -118,6 +126,7 @@
     lighting,
     renderer,
     emit,
+    ringColour: () => stage.ringColour.slice(),
     lightById: (id) => lighting.lights.find((l) => l.id === id) || null,
     // The light and, when editing both together, its pair.
     lightTargets(light) {
@@ -144,7 +153,13 @@
         const wide = innerWidth > innerHeight;
         camera.glideTo({ target: [camera.target[0], wide ? 0.5 : 0.45, camera.target[2]], yaw: 0.3, pitch: 0.1, dist: wide ? 3.3 : 4.2, fov: 0.75 });
       } else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
-      else camera.glideTo({ target: [camera.target[0], 0.68, camera.target[2]], yaw: 0.35, pitch: 0.12, dist: 3.6, fov: 0.75 });
+      else {
+        // The studio: the player's angle ('show'), close enough to fill the space above the
+        // deck. 'fit' only changes the distance (a new shape of space), not where you look from.
+        const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
+        const goal = { target: [camera.target[0], 0.74, camera.target[2]], dist: Math.max(3.1, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
+        camera.glideTo(view === 'fit' ? goal : Object.assign(goal, { yaw: 0.3, pitch: 0.1 }));
+      }
     },
     selectLight(id) {
       if (state.selectedLight === id) return;
@@ -159,13 +174,19 @@
     },
     lightingChanged() {
       applyLighting();
-      DM.LightingData.save(lighting);
+      const dance = DM.Project && DM.Project.active();
+      if (dance) DM.StageSetup.keep(dance, lighting);
     },
     resetLighting() {
-      const fresh = DM.LightingData.reset();
-      Object.keys(lighting).forEach((k) => delete lighting[k]);
-      Object.assign(lighting, fresh);
-      applyLighting();
+      const dance = DM.Project && DM.Project.active();
+      if (dance) App.chooseLook(DM.StageSetup.of(dance).look);
+    },
+    // Light the open dance with a ready-made look.
+    chooseLook(id) {
+      const dance = DM.Project && DM.Project.active();
+      if (!dance) return;
+      DM.StageSetup.choose(dance, id);
+      useSetup();
       state.selectedLight = null;
       emit('light-select');
     },
@@ -327,6 +348,11 @@
     applyLighting();
   };
   DM.App = App;
+  App.on((what) => (what === 'project' || (what === 'mode' && state.mode === 'make')) && useSetup());
+  // The space above the deck changed shape (another view, or the phone turned): stay close, same angle.
+  const refit = () => state.mode === 'make' && !(DM.Editors && DM.Editors.isOpen('lighting')) && App.frame('fit');
+  App.on((what) => what === 'view' && requestAnimationFrame(refit));
+  window.addEventListener('resize', () => requestAnimationFrame(refit));
 
   // ---- Playing (the Play screens in game/play-screens.js show these) ---------
   const hintEl = $('play-hint');

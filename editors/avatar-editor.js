@@ -167,6 +167,9 @@
     });
   }
 
+  // Choosing colours for the shape avatar needs plain white light; otherwise the dance's stage stays.
+  const light = () => App.useLighting(DM.Dancers.isShapes() ? () => DM.Looks.plain() : null);
+
   DM.Editors.register({
     id: 'avatar',
     order: 20,
@@ -175,8 +178,7 @@
     accent: '#a78bfa',
     bar,
     render,
-    // Plain white light, so colours are seen as they are.
-    enter: () => App.useLighting(() => DM.Looks.plain()),
+    enter: light,
     leave() {
       App.useLighting(null);
       App.select(null);
@@ -186,6 +188,7 @@
   App.on((what) => {
     if (!DM.Editors.isOpen('avatar')) return;
     if (what === 'dancer') {
+      light();
       App.select(null);
       DM.Editors.render();
     }

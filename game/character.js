@@ -73,7 +73,7 @@
       }
     }
     c.shape = DM.PieceFit.body({
-      positions: m.positions, normals: m.normals, joints: m.joints, weights: m.weights, names: model.skin.joints,
+      positions: m.positions, normals: m.normals, joints: m.joints, weights: m.weights, indices: m.indices, names: model.skin.joints,
     });
     return c;
   };

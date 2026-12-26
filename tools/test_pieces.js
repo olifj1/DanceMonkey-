@@ -131,6 +131,25 @@ check('thick soles reach below her feet', fitted.boots.box.lo[1] < -0.03);
   }
   check('she is pulled in where she stood out of them, but not above the waistband or below the cuffs', above === 0 && below === 0 && most > 0.0065 && most <= 0.0451, `above ${above}, below ${below}, most ${(most * 100).toFixed(1)} cm`);
 }
+// Real tops: every sleeve hem goes with its arm, and the hem at her waist doesn't.
+for (const [name, sleeve] of [['varsity-jacket', 0.36], ['flash-tee', 0.2]]) {
+  const mesh = F.join(read(`wardrobe/${name}.glb`).meshes);
+  const w = F.weights(body, mesh, mesh.positions, 'top');
+  const arm = (i) => [0, 1, 2, 3].reduce((s, k) => s + (/Arm|hand/.test(body.names[w.joints[i * 4 + k]]) ? w.weights[i * 4 + k] : 0), 0);
+  let least = 1;
+  let waist = 0;
+  for (let i = 0; i < mesh.positions.length / 3; i++) {
+    const x = Math.abs(mesh.positions[i * 3]);
+    if (x > sleeve) least = Math.min(least, arm(i));
+    if (x < 0.06 && mesh.positions[i * 3 + 1] < 1) waist = Math.max(waist, arm(i));
+  }
+  check(`${name}: sleeves go with her arms, the waist with her body`, least > 0.8 && waist < 0.1, `${least.toFixed(2)}, ${waist.toFixed(2)}`);
+}
+{
+  const lib = JSON.parse(fs.readFileSync(path.join(root, 'wardrobe/library.json'), 'utf8')).pieces;
+  const wrong = lib.filter((p) => F.join(read(p.file.split('?')[0]).meshes).indices.length / 3 !== p.triangles);
+  check('the library lists every piece’s size rightly', wrong.length === 0, wrong.map((p) => p.id).join());
+}
 // Cloth and trim are told apart.
 check('greys are cloth, colours are trim', DM.Paint.colourful(40, 38, 44) === 1 && DM.Paint.colourful(5, 2, 9) === 1 && DM.Paint.colourful(240, 238, 245) === 1 && DM.Paint.colourful(160, 75, 220) === 2);
 const grown = F.boxOf(F.shape(fitted.skirt.mesh, fitted.skirt.start, { size: 1.5, y: 0.1 }).positions);

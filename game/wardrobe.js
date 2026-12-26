@@ -136,10 +136,12 @@
     const { colour, trim } = coloursOf(item);
     const plain = colour ? DM.Renderer.hex(colour) : null;
     b.parts.forEach((p) => (p.colour = (p.texture || !plain ? screen(p.own) : plain).map((v, k) => v * room[k])));
-    const key = `${colour || ''}|${trim || ''}`;
-    if (key === (b.painted || '|')) return;
+    // Scalp between braids is her own skin colour.
+    const skin = item.paint && item.paint.skin ? look().colours.skin || W.usual('skin') : '';
+    const key = `${colour || ''}|${trim || ''}|${skin}`;
+    if (key === (b.painted || '||')) return;
     b.painted = key;
-    b.paints.forEach((p, i) => p && who.renderer.texture(p.colours(colour, trim), b.textures[i]));
+    b.paints.forEach((p, i) => p && who.renderer.texture(p.colours(colour, trim, skin || null), b.textures[i]));
   }
 
   // Work out where the piece sits and which bones it follows; quick: only where it sits.
@@ -177,7 +179,10 @@
   function paintHer() {
     const l = look();
     const long = wearing().map((id) => [items.get(id), built.get(id)]).find(([i, b]) => i && i.slot === 'legs' && b && b.parts && DM.PieceFit.boxOf(b.positions).lo[1] < 0.25);
-    who.colours(long ? { ...l.colours, legs: long[0].colour || W.paintOf(long[0].id).main } : l.colours);
+    // Under a closed top her vest takes its colour, for the same reason.
+    const top = wearing().map((id) => [items.get(id), built.get(id)]).find(([i, b]) => i && i.closed && b && b.parts);
+    const own = top ? { ...l.colours, top: top[0].colour || W.paintOf(top[0].id).main } : l.colours;
+    who.colours(long ? { ...own, legs: long[0].colour || W.paintOf(long[0].id).main } : own);
   }
 
   // ---- Dressing her -----------------------------------------------------------------------
@@ -202,12 +207,14 @@
       }
     }
     if (mine !== turn || her !== who) return;
-    // Trouser cuffs go inside high shoes.
+    // Trouser cuffs go inside high shoes, and the waistband under a top.
     const legs = worn.find((b) => b.slot === 'legs');
-    const shoes = worn.find((b) => b.slot === 'shoes');
-    if (legs && (shoes || legs.tucked)) {
-      const s = shoes ? DM.PieceFit.under({ positions: legs.positions, normals: legs.normals, main: [] }, [shoes]) : legs;
-      legs.tucked = !!shoes;
+    const over = worn.filter((b) => b.slot === 'shoes' || b.slot === 'top');
+    if (legs && (over.length || legs.tucked)) {
+      const s = over.length ? DM.PieceFit.under({ positions: legs.positions, normals: legs.normals, indices: legs.mesh.indices, main: [], under: true }, over) : legs;
+      legs.tucked = over.length > 0;
+      // Her skin goes inside them where they are now.
+      if (over.length) worn[worn.indexOf(legs)] = { ...legs, positions: s.positions, normals: s.normals };
       legs.parts.forEach((p) => her.renderer.reshape(p.gpu, DM.PieceFit.pick(s.positions, p.points, 3), DM.PieceFit.pick(s.normals, p.points, 3)));
     }
     paintHer();
@@ -246,7 +253,7 @@
       save();
       if (!who) return;
       paintHer();
-      if (zone === 'hair' || zone === 'ties') for (const [id, b] of built) if (b.parts && items.get(id).slot === 'hair') tint(items.get(id), b);
+      if (zone === 'hair' || zone === 'ties' || zone === 'skin') for (const [id, b] of built) if (b.parts && items.get(id).slot === 'hair') tint(items.get(id), b);
     },
     async list(slot) {
       await load();

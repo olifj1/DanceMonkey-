@@ -1,8 +1,12 @@
 {
-  "_note": "Built-in clothes, hair, shoes and extras (game/wardrobe.js). Cut from whole figures with tools/extract_piece.py and made small with tools/clean_piece.py. slot: hair, top, legs, shoes or extras. usual: worn unless another is chosen (hair). placed: already in her size and place, so the app leaves it there. paint: how to tell cloth from trim (DM.Paint.piece). A changed file needs a new ?v= here and in sw.js.",
+  "_note": "Built-in clothes, hair, shoes and extras (game/wardrobe.js). Cut from whole figures with tools/extract_piece.py and made small with tools/clean_piece.py. slot: hair, top, legs, shoes or extras. usual: worn unless another is chosen (hair). closed: a top that hides her vest. placed: already in her size and place, so the app leaves it there. paint: how to tell cloth from trim (DM.Paint.piece). A changed file needs a new ?v= here and in sw.js.",
   "pieces": [
-    { "id": "builtin.space-buns", "name": "Space buns", "slot": "hair", "usual": true, "file": "wardrobe/space-buns.glb?v=1", "triangles": 9007, "placed": true, "paint": { "trim": "#7a2fd0" } },
+    { "id": "builtin.space-buns", "name": "Space buns", "slot": "hair", "usual": true, "file": "wardrobe/space-buns.glb?v=2", "triangles": 9004, "placed": true, "paint": {"trim": "#7a2fd0"} },
+    { "id": "builtin.braided-ponytail", "name": "Braided ponytail", "slot": "hair", "file": "wardrobe/braided-ponytail.glb?v=1", "triangles": 7376, "placed": true, "paint": {"trim": "#7a2fd0", "skin": true} },
+    { "id": "builtin.varsity-jacket", "name": "Varsity jacket", "slot": "top", "file": "wardrobe/varsity-jacket.glb?v=1", "triangles": 6934, "placed": true, "paint": {"trim": "#0f7f87", "keepWhite": true} },
+    { "id": "builtin.flash-tee", "name": "Flash tee", "slot": "top", "closed": true, "file": "wardrobe/flash-tee.glb?v=1", "triangles": 4425, "placed": true, "paint": {"trim": "#ff1080", "keepWhite": true} },
     { "id": "builtin.dance-trousers", "name": "Dance trousers", "slot": "legs", "file": "wardrobe/dance-trousers.glb?v=2", "triangles": 5970, "placed": true },
-    { "id": "builtin.high-tops", "name": "High-tops", "slot": "shoes", "file": "wardrobe/high-tops.glb?v=1", "triangles": 4748, "placed": true, "paint": { "trim": "#16b3b0", "keepWhite": true } }
+    { "id": "builtin.cargo-trousers", "name": "Cargo trousers", "slot": "legs", "file": "wardrobe/cargo-trousers.glb?v=1", "triangles": 8132, "placed": true },
+    { "id": "builtin.high-tops", "name": "High-tops", "slot": "shoes", "file": "wardrobe/high-tops.glb?v=1", "triangles": 4748, "placed": true, "paint": {"trim": "#16b3b0", "keepWhite": true} }
   ]
 }

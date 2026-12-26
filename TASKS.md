@@ -3,6 +3,12 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.30.0 jacket, tee, cargo trousers, ponytail:**
+  1. **My dancer → Top:** put on *Varsity jacket*, then *Flash tee*. Tap each again to change *Colour* and *Trim*. Any lag?
+  2. **Legs → Cargo trousers** and **Hair → Braided ponytail**, with the high-tops. Change her skin colour: the partings follow.
+  3. Dance in each top with big arm moves and a mocap clip. Armpits, sleeve hems and waist tidy? Does the ponytail go through the
+     jacket's hood or her shoulder too much (it doesn't swing yet)?
+  4. A whole dance with everything on: still smooth?
 - **0.29.0 new base, hair and trainers:**
   1. Open the app: she still has her space buns, and any trousers and colours you'd chosen. The new face: do you like it?
   2. **My dancer → Hair:** change *Hair colour* and *Hair ties*; try *No hair*, then *Space buns* again.

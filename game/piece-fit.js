@@ -13,7 +13,9 @@
 (function () {
   const DM = (window.DM = window.DM || {});
   const CELL = 0.03;
-  const PULL = 0.007; // how far skin is pulled in under clothes
+  const PULL = 0.007; // how far skin is pulled in under clothes, at least
+  const BESIDE = 0.016;
+  const DEEP = 0.045; // and at most, where she would stand out of them
   // Which bones a piece may follow: a skirt mustn't catch on the hands beside it.
   const FOLLOWS = {
     legs: /^(hips|spine|upperLeg|lowerLeg|foot)/,
@@ -95,9 +97,36 @@
     };
   }
 
+  // Clothes cut from another figure can sit in front of or behind her. Compare the middles, slice
+  // by slice up the body, and move the piece by the usual difference (none if it's near enough).
+  const NEAR = 0.015;
+  function seat(who, mesh, slot) {
+    if (slot !== 'legs' && slot !== 'top') return [0, 0, 0];
+    const bones = slot === 'legs' ? /^(hips|upperLeg|lowerLeg)/ : /^(hips|spine|chest)/;
+    const reach = slot === 'legs' ? 1 : 0.16; // a top's sleeves don't count
+    const H = who.positions;
+    const M = mesh.positions;
+    const { lo, hi } = boxOf(M);
+    const off = [[], []];
+    const mine = (P, y, more) => boxOf(P, (i) => Math.abs(P[i * 3 + 1] - y) < 0.02 && Math.abs(P[i * 3]) < reach && more(i));
+    for (let k = 1; k < 16; k++) {
+      const y = lo[1] + ((hi[1] - lo[1]) * k) / 16;
+      const a = mine(H, y, (i) => bones.test(who.main[i]) && !who.hairy(i));
+      const b = mine(M, y, () => true);
+      if (!(a.size[0] > 0.05) || !(b.size[0] > 0.05)) continue;
+      off[0].push(a.mid[0] - b.mid[0]);
+      off[1].push(a.mid[2] - b.mid[2]);
+    }
+    const middle = (l) => (l.length ? l.sort((x, y) => x - y)[l.length >> 1] : 0);
+    const [x, z] = off.map(middle).map((v) => (Math.abs(v) > NEAR ? v : 0));
+    return [x, 0, z];
+  }
+
   // Where a piece goes to start with: where it was made, if that is about the right place and
   // size; otherwise a guess that puts it over the right part of her.
-  function place(who, mesh, slot) {
+  // placed: it was already put in her size and place (tools/extract_trousers.py).
+  function place(who, mesh, slot, placed = false) {
+    if (placed) return { scale: 1, shift: [0, 0, 0], guessed: false };
     const b = boxOf(mesh.positions);
     const goal = who.box[slot] || who.box.all;
     const big = (s) => Math.max(...s);
@@ -110,7 +139,7 @@
       const scale = (0.6 * big(head.size)) / big(b.size);
       return { scale, shift: [head.mid[0] - b.mid[0] * scale, head.hi[1] - b.mid[1] * scale, head.mid[2] - b.mid[2] * scale], guessed: true };
     }
-    if (far < 0.22 * Math.max(1, big(goal.size)) + 0.05 && ratio > 0.25 && ratio < 2.8) return { scale: 1, shift: [0, 0, 0], guessed: false };
+    if (far < 0.22 * Math.max(1, big(goal.size)) + 0.05 && ratio > 0.25 && ratio < 2.8) return { scale: 1, shift: seat(who, mesh, slot), guessed: false };
     // Tops and leggings by height, hair and shoes by width.
     const by = slot === 'top' || slot === 'legs' ? 1 : 0;
     const scale = (1.06 * goal.size[by]) / Math.max(1e-6, b.size[by]);
@@ -262,12 +291,37 @@
       const g = grid(p.positions);
       for (let i = 0; i < n; i++) {
         if (who.hairy(i) || /^(hand|head)/.test(who.main[i])) continue;
+        const at = [0, 1, 2].map((k) => who.positions[i * 3 + k]);
+        const out = [0, 1, 2].map((k) => who.normals[i * 3 + k]);
         let best = Infinity;
-        g.near(who.positions[i * 3], who.positions[i * 3 + 1], who.positions[i * 3 + 2], 1, (j, d) => {
+        // How far she stands out of the cloth: over the cloth facing the same way as her, nearest first.
+        let sum = 0;
+        let total = 0;
+        let rim = -Infinity; // how high the cloth reaches just here
+        let hem = Infinity; // and how low
+        g.near(at[0], at[1], at[2], 2, (j, d) => {
+          if (p.positions[j * 3 + 1] > rim) rim = p.positions[j * 3 + 1];
+          if (p.positions[j * 3 + 1] < hem) hem = p.positions[j * 3 + 1];
+          if (d > DEEP) return;
+          let facing = 0;
+          let above = 0;
+          for (let k = 0; k < 3; k++) {
+            facing += p.normals[j * 3 + k] * out[k];
+            above += (at[k] - p.positions[j * 3 + k]) * p.normals[j * 3 + k];
+          }
+          // Only where the cloth is over her: not beside it, past a waistband or a cuff.
+          if (facing < 0.4 || Math.sqrt(Math.max(0, d * d - above * above)) > BESIDE) return;
           if (d < best) best = d;
+          const w = facing / (d * d + 1e-5);
+          sum += w * above;
+          total += w;
         });
-        if (best > CELL) continue;
-        for (let k = 0; k < 3; k++) P[i * 3 + k] = who.positions[i * 3 + k] - who.normals[i * 3 + k] * PULL;
+        // Trousers and skirts leave everything above their waistband and below their hem alone.
+        if (p.slot === 'legs' && (at[1] > rim - 0.008 || at[1] < hem)) continue;
+        const pull = Math.min(DEEP, Math.max(best < CELL ? PULL : 0, total ? sum / total + PULL : 0));
+        // Of two pieces, the one that needs her furthest in decides.
+        const now = [0, 1, 2].reduce((v, k) => v + (at[k] - P[i * 3 + k]) * out[k], 0);
+        if (pull > now) for (let k = 0; k < 3; k++) P[i * 3 + k] = at[k] - out[k] * pull;
       }
     }
     return { positions: P, normals: N };

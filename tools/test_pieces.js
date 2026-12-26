@@ -88,6 +88,32 @@ check('thick soles reach below her feet', fitted.boots.box.lo[1] < -0.03);
   }
   check('her body is drawn in a little under a top, and only there', moved > 300 && moved < m.positions.length / 6 && most < 0.008, `${moved} points`);
 }
+// Real trousers (tools/extract_trousers.py), and the same ones standing 7 cm further back.
+{
+  const mesh = F.join(read('wardrobe/dance-trousers.glb').meshes);
+  const back = { ...mesh, positions: mesh.positions.map((v, i) => (i % 3 === 2 ? v - 0.07 : v)) };
+  const moved = F.place(body, back, 'legs');
+  check('trousers cut from another figure are lined up with her', !moved.guessed && Math.abs(moved.shift[2] - 0.07) < 0.02 && moved.shift[0] === 0 && moved.shift[1] === 0, moved.shift.map((v) => v.toFixed(3)));
+  const start = F.place(body, mesh, 'legs', true);
+  check('ones already in place are left there', start.scale === 1 && start.shift.every((v) => v === 0));
+  const at = F.boxOf(mesh.positions);
+  check('the waistband sits at her hips, below her waist', at.hi[1] > 0.92 && at.hi[1] < 0.96 && at.lo[1] > 0.1 && at.lo[1] < 0.13, `${at.lo[1].toFixed(2)} to ${at.hi[1].toFixed(2)} m`);
+  const s = F.shape(mesh, start, {});
+  const u = F.under(body, [{ ...s, slot: 'legs' }], false);
+  const { lo, hi } = F.boxOf(s.positions);
+  let above = 0;
+  let below = 0;
+  let most = 0;
+  for (let i = 0; i < u.positions.length; i += 3) {
+    const d = Math.hypot(u.positions[i] - m.positions[i], u.positions[i + 1] - m.positions[i + 1], u.positions[i + 2] - m.positions[i + 2]);
+    if (d > 1e-6 && m.positions[i + 1] > hi[1] - 0.005) above++;
+    if (d > 1e-6 && m.positions[i + 1] < lo[1] - 0.01) below++;
+    most = Math.max(most, d);
+  }
+  check('she is pulled in where she stood out of them, but not above the waistband or below the cuffs', above === 0 && below === 0 && most > 0.0065 && most <= 0.0451, `above ${above}, below ${below}, most ${(most * 100).toFixed(1)} cm`);
+}
+// Cloth and trim are told apart.
+check('greys are cloth, colours are trim', DM.Paint.colourful(40, 38, 44) === 1 && DM.Paint.colourful(5, 2, 9) === 1 && DM.Paint.colourful(240, 238, 245) === 1 && DM.Paint.colourful(160, 75, 220) === 2);
 const grown = F.boxOf(F.shape(fitted.skirt.mesh, fitted.skirt.start, { size: 1.5, y: 0.1 }).positions);
 check('size and moves work about the piece’s middle', Math.abs(grown.size[0] / fitted.skirt.box.size[0] - 1.5) < 0.01 && Math.abs(grown.mid[1] - fitted.skirt.box.mid[1] - 0.1) < 1e-3);
 {

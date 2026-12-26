@@ -57,7 +57,7 @@ white = (sat < 0.2) & (light > 0.6)
 skin = (light > 0.62) & (R > B * 1.15) & ~white
 zone = np.where(purple, 2, np.where(skin, 3, 1)).astype('u1')
 zone[~head & ~purple] = 3
-zone[white & ~head] = np.where(Y > 1.0, 4, 5)[white & ~head]
+zone[white & ~head] = np.where(Y > 0.965, 4, 5)[white & ~head]
 # Tan strands in the buns look like skin, but there is no skin that far from the skull.
 far = np.sqrt((X / 0.128) ** 2 + ((Y - 1.42) / 0.152) ** 2 + ((Z + 0.018) / 0.138) ** 2)
 forehead = (Z > 0.05) & (abs(X) < 0.125) & (Y < 1.53)
@@ -70,7 +70,7 @@ lips = head & face & (abs(X) < 0.035) & (Y > 1.268) & (Y < 1.298)
 zone[eyes & ~((zone == 3) & (light > 0.8) & (sat > 0.35))] = 0
 zone[lips & (G < 0.56)] = 0
 zone[head & white & (zone != 2)] = 0
-zone[white & (Y > 1.0) & (Y < 1.27) & (zone != 2)] = 4  # the straps
+zone[white & (Y > 0.965) & (Y < 1.27) & (zone != 2)] = 4  # the straps
 Image.fromarray(zone * 40, 'L').save(sys.argv[2], optimize=True)
 print(sys.argv[2], {k: round(float((zone[~empty] == k).mean()), 3) for k in range(6)})
 if len(sys.argv) > 3:

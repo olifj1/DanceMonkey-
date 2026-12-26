@@ -134,7 +134,9 @@
         const start = W.start(id);
         if (start && start.guessed) b.append(el('p', 'hint', 'It wasn’t made in her place or size, so this is a guess. Move it until it fits.'));
         if (item.triangles > 40000) b.append(el('p', 'hint warn', 'It’s very detailed, so dances may stutter. Under 15,000 triangles is best.'));
-        b.append(swatches('Colour', '#ffffff', CLOTHES, item.colour, (hex) => W.recolourPiece(id, hex)));
+        const paint = W.paintOf(id);
+        b.append(swatches('Colour', paint.main, CLOTHES, item.colour, (hex) => W.recolourPiece(id, 'colour', hex)));
+        if (paint.trim) b.append(swatches('Trim', paint.trim, CLOTHES, item.trim, (hex) => W.recolourPiece(id, 'trim', hex)));
         if (item.slot === 'hair') b.append(toggle('Tuck her own hair in', item.tuck !== false, (on) => W.update(id, { tuck: on })));
         b.append(section('Fit'));
         const f = item.fit;
@@ -153,7 +155,10 @@
           button('Take it off', 'btn', async () => {
             DM.Sheet.close();
             await W.wear(id, false);
-          }, 'close'),
+          }, 'close')
+        );
+        // Built-in pieces stay as they are; your own can be renamed and deleted.
+        if (!item.builtIn) r.append(
           button('Rename', 'btn', async () => {
             const name = (prompt('Name', item.name) || '').trim();
             if (!name) return;

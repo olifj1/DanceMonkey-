@@ -1,8 +1,10 @@
 // How a character looks: the colours chosen for her, and the pieces she wears. The same in
-// every dance. Pieces are .glb models added from the phone (kept in IndexedDB, store 'pieces');
-// game/piece-fit.js makes them move with her.
+// every dance. Pieces are .glb models: built in (wardrobe/library.json) or added from the phone (kept
+// in IndexedDB, store 'pieces'); game/piece-fit.js makes them move with her.
 //
-//   piece   { id, name, slot, blob, size, created, triangles, colour, tuck, fit: { size, x, y, z, loose } }
+//   piece   { id, name, slot, blob, size, created, triangles, colour, trim, tuck,
+//             fit: { size, x, y, z, loose } }; a built-in one has builtIn and file instead of blob,
+//             and only the player's changes to it are stored
 //   look    { colours: { hair, ties, skin, top, legs }, wear: [piece ids] }  one per character,
 //           in 'dancemonkey.look.v1' as { version, looks: { [characterId]: look } }
 //
@@ -53,8 +55,16 @@
 
   function load() {
     if (!loading) {
-      loading = tx(['pieces'], 'readonly', (t) => req(t.objectStore('pieces').getAll()))
-        .then((rows) => rows.forEach((r) => items.set(r.id, r)))
+      const stored = tx(['pieces'], 'readonly', (t) => req(t.objectStore('pieces').getAll())).catch((err) => (warn(err), []));
+      const library = fetch('wardrobe/library.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('wardrobe/library.json is missing'))));
+      loading = Promise.all([library.catch((err) => (warn(err), { pieces: [] })), stored])
+        .then(([lib, rows]) => {
+          for (const p of lib.pieces) items.set(p.id, { created: '', colour: null, trim: null, fit: {}, ...p, builtIn: true });
+          for (const r of rows) {
+            if (!r.builtIn) items.set(r.id, r);
+            else if (items.has(r.id)) Object.assign(items.get(r.id), { colour: r.colour, trim: r.trim, fit: r.fit || {}, tuck: r.tuck });
+          }
+        })
         .catch((err) => {
           loading = null;
           warn(err);
@@ -62,7 +72,14 @@
     }
     return loading;
   }
-  const put = (item) => tx(['pieces'], 'readwrite', (t) => void t.objectStore('pieces').put(item));
+  const changes = ({ id, colour, trim, fit, tuck }) => ({ id, builtIn: true, colour, trim, fit, tuck });
+  const put = (item) => tx(['pieces'], 'readwrite', (t) => void t.objectStore('pieces').put(item.builtIn ? changes(item) : item));
+  async function bytes(item) {
+    if (!item.builtIn) return item.blob.arrayBuffer();
+    const res = await fetch(item.file);
+    if (!res.ok) throw new Error(`${item.name} couldn’t be loaded (${res.status}).`);
+    return res.arrayBuffer();
+  }
 
   // ---- From a file to something that can be worn -----------------------------------------
   function readModel(buffer) {
@@ -88,9 +105,13 @@
 
   async function build(item) {
     if (built.has(item.id)) return built.get(item.id);
-    const { model, mesh } = readModel(await item.blob.arrayBuffer());
-    const textures = await Promise.all(model.images.map(async (im) => who.renderer.texture(await smaller(await DM.GLB.picture(im)))));
-    const b = { mesh, textures, parts: null, start: null };
+    const { model, mesh } = readModel(await bytes(item));
+    const pictures = await Promise.all(model.images.map(async (im) => smaller(await DM.GLB.picture(im))));
+    const paints = pictures.map((p, i) => {
+      const used = mesh.groups.filter((g) => g.image === i).flatMap((g) => Array.from(mesh.indices.subarray(g.from, g.to)));
+      return used.length ? DM.Paint.piece(p, mesh.uvs, used) : null;
+    });
+    const b = { mesh, paints, textures: pictures.map((p) => who.renderer.texture(p)), painted: '', parts: null, start: null };
     built.set(item.id, b);
     return b;
   }
@@ -98,18 +119,24 @@
   // A colour in a file is light energy; ours are screen colours.
   const screen = (c) => c.map((v) => Math.max(0, Math.min(1, v)) ** (1 / 2.2));
   function tint(item, b) {
-    const by = item.colour ? DM.Renderer.hex(item.colour) : [1, 1, 1];
     const room = who.meshes[0].colour; // she is drawn a little darker, to leave room for stage light
-    b.parts.forEach((p) => (p.colour = screen(p.own).map((v, k) => v * by[k] * room[k])));
+    // With a picture, its cloth and trim are repainted; without, the chosen colour is the colour.
+    const plain = item.colour ? DM.Renderer.hex(item.colour) : null;
+    b.parts.forEach((p) => (p.colour = (p.texture || !plain ? screen(p.own) : plain).map((v, k) => v * room[k])));
+    const key = `${item.colour || ''}|${item.trim || ''}`;
+    if (key === (b.painted || '|')) return;
+    b.painted = key;
+    b.paints.forEach((p, i) => p && who.renderer.texture(p.colours(item.colour, item.trim), b.textures[i]));
   }
 
   // Work out where the piece sits and which bones it follows; quick: only where it sits.
   function fit(item, b, quick) {
     const F = DM.PieceFit;
     const r = who.renderer;
-    if (!b.start) b.start = F.place(who.shape, b.mesh, item.slot);
+    if (!b.start) b.start = F.place(who.shape, b.mesh, item.slot, item.placed);
     const s = F.shape(b.mesh, b.start, item.fit);
     b.positions = s.positions;
+    b.normals = s.normals;
     if (!quick || !b.parts) {
       const w = F.weights(who.shape, b.mesh, s.positions, item.slot);
       if (b.parts) b.parts.forEach((p) => r.release(p.gpu));
@@ -127,8 +154,17 @@
       }
     } else b.parts.forEach((p) => r.reshape(p.gpu, F.pick(s.positions, p.points, 3), F.pick(s.normals, p.points, 3)));
     tint(item, b);
+    b.slot = item.slot;
     b.close = item.slot === 'top' || item.slot === 'legs' || item.slot === 'shoes';
     b.drop = item.slot === 'shoes' ? Math.max(0, -F.boxOf(s.positions).lo[1]) * who.scale : 0;
+  }
+
+  // Her own colours. Under long trousers her leggings take the trousers' colour, so nothing
+  // light shows where two folds part.
+  function paintHer() {
+    const l = look();
+    const long = l.wear.map((id) => [items.get(id), built.get(id)]).find(([i, b]) => i && i.slot === 'legs' && b && b.parts && DM.PieceFit.boxOf(b.positions).lo[1] < 0.25);
+    who.colours(long ? { ...l.colours, legs: long[0].colour || W.paintOf(long[0].id).main } : l.colours);
   }
 
   // ---- Dressing her -----------------------------------------------------------------------
@@ -138,7 +174,7 @@
     const mine = ++turn;
     const her = who;
     const l = look();
-    her.colours(l.colours);
+    if (!l.wear.length) paintHer();
     if (l.wear.length) await load();
     const worn = [];
     let tuck = false;
@@ -155,7 +191,9 @@
         warn(err);
       }
     }
-    if (mine === turn && her === who) her.wear(worn, tuck);
+    if (mine !== turn || her !== who) return;
+    paintHer();
+    her.wear(worn, tuck);
   }
 
   const W = {
@@ -177,7 +215,7 @@
       if (hex) l.colours[zone] = hex;
       else delete l.colours[zone];
       save();
-      if (who) who.colours(l.colours);
+      if (who) paintHer();
     },
     async list(slot) {
       await load();
@@ -253,15 +291,28 @@
         apply();
       }, 250));
     },
-    recolourPiece(id, colour) {
+    // A worn piece's own colours: { main, trim } (trim: null if it has none).
+    paintOf(id) {
+      const b = built.get(id);
+      const p = b && b.paints.find(Boolean);
+      if (p) return p;
+      const own = b ? screen(b.mesh.groups[0].colour) : [1, 1, 1];
+      return { main: `#${own.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`, trim: null };
+    },
+    // part: 'colour' (the cloth) or 'trim'
+    recolourPiece(id, part, colour) {
       const item = items.get(id);
       const b = built.get(id);
       if (!item) return;
-      item.colour = colour;
-      if (b && b.parts) tint(item, b);
+      item[part] = colour;
+      if (b && b.parts) {
+        tint(item, b);
+        if (W.wears(id)) paintHer();
+      }
       put(item).catch(warn);
     },
     async remove(id) {
+      if (!items.has(id) || items.get(id).builtIn) return;
       await tx(['pieces'], 'readwrite', (t) => void t.objectStore('pieces').delete(id));
       const b = built.get(id);
       const l = look();

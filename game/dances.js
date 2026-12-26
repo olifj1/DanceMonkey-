@@ -13,6 +13,13 @@
       library = fetch('content/dances.json')
         .then((r) => (r.ok ? r.json() : { dances: [] }))
         .then((j) => (j.dances || []).filter((d) => d && d.id && Array.isArray(d.blocks)).map((d) => DM.Routines.tidy(Object.assign({ builtIn: true }, d))))
+        .then((all) => {
+          // Copies made before 0.25.0 didn't take the dance's look with them.
+          const bare = DM.Routines.list().filter((r) => r.from && !r.look && !r.lighting);
+          for (const r of bare) r.look = (all.find((d) => d.id === r.from) || {}).look;
+          if (bare.length) DM.Routines.save();
+          return all;
+        })
         .catch(() => {
           library = null; // offline the very first time: try again next time
           return [];
@@ -26,6 +33,7 @@
     if (had) return had;
     const r = DM.Routines.create(`${dance.name} (mine)`, dance.songId);
     r.from = dance.id;
+    r.look = dance.look; // the same stage
     r.blocks = JSON.parse(JSON.stringify(dance.blocks));
     DM.Routines.save();
     return r;

@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.24.0** (see `CHANGELOG.md`).
+Current version: **0.25.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -57,7 +57,8 @@ Current version: **0.24.0** (see `CHANGELOG.md`).
 | `game/avatar.js` | `DM.Avatar`: builds a mesh per part, draws it on its bone, shadow `casters`, tap picking |
 | `game/character.js` | `DM.Character`: a skinned model that dances (`load`, `fit(pose)`, `update`, `draw`, `casters`) |
 | `game/dancers.js` | `DM.Dancers`: who dances — a character from `characters/library.json` or the shape avatar; `body`, `ready`, `choose` |
-| `game/lighting-data.js` | `DM.LightingData`: default lighting, load/save (`dancemonkey.lighting.v1`) |
+| `game/lighting-data.js` | `DM.LightingData`: `complete` a lighting object; `saved`: the one shared lighting from before 0.25.0 (read only) |
+| `game/stage-setup.js` | `DM.StageSetup`: how a dance's stage is set (`of`, `choose`, `keep`, `choices`): its look, lighting and ring |
 | `game/looks.js` | `DM.Looks`: ready-made lighting (`neon`, `sunset`, `ocean`, `violet`); `lighting(id)`, `plain()` |
 | `game/dances.js` | `DM.Dances`: built-in dances (`content/dances.json`); `list`, `mine(dance)` = the player's own copy |
 | `game/dance-ui.js` | `DM.DanceUI`: the Dance layer — song list, player, `scene-back` button |
@@ -172,7 +173,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   the dancer **shadows herself** (the owner asked for this: keep it). 16 smoothed samples on a character, 9 elsewhere. Only the
   dancer and game things cast shadows; the cyclorama and lamps don't. Lamps don't receive shadows.
 - **Skin in coloured light:** the skinned shader keeps 30% of the light uncoloured, so skin doesn't turn green.
-- Changing lighting: edit the object, then `App.lightingChanged()` (re-applies and saves). The Lighting tab glides
+- Changing lighting: edit `App.lighting` (the open dance's), then `App.lightingChanged()` (re-applies and saves it with the dance). The Lighting tab glides
   the camera to the 'rig' framing (`App.frame`) and back to 'dancer' when left.
 
 ## Camera tracking
@@ -382,8 +383,11 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   (4 beats, only from the top), `playing`. `DM.Music.prime()` runs inside the tap so iPhone allows the music after the
   count-in. Moves are always shown by **name**, as blocks (the owner's rule), never as numbers. `repeat` is one block. Built-in
   dances are read-only: *Edit* → `DM.Dances.mine` (a routine with `from`), then the studio. `ticket` guards slow loading.
-- **Lighting looks:** `LightingData.defaults()` is the `neon` look; a built-in dance's `look` goes through `App.useLighting` (never
-  saved); the player's own dances use the saved lighting; the Avatar screen uses `Looks.plain()`.
+- **One stage per dance, the same everywhere** (the owner's rule: the studio and the player must match). `DM.StageSetup.of(dance)` gives
+  its lighting and ring from `dance.look` (default `neon`) or `dance.lighting` (the player's own changes). The player, the cards and the
+  studio (`useSetup` in `game/main.js`, on `project` and entering the studio) all use it; never light a screen another way. The
+  studio's `dancer` framing has the player's (`show`) angle; `fit` changes only the distance. Exceptions: games set their own
+  lighting with `App.useLighting`, and the Avatar screen uses `Looks.plain()` for the shape avatar only.
 - **Deck** (`editors/deck.js`): a stack (`.deck-pane`: `bar` + body; the sheet) over the navigation (`.deck-nav`): a button per
   screen of the mode, by `order`, all in view. Only register screens that work (no *Soon* tabs). A screen has `bar` (one row
   of its main controls), `render`, optional `flush`, `enter` / `leave` (also on mode changes). The last screen per mode is
@@ -392,8 +396,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   over the deck (`.deck.detail`), leaving `--peek` of the screen showing (`#peek-back`: tap to go back); ✕, a swipe
   right on its header or body (not on sliders / chips), or changing screen closes it (runs `onClose`). It never covers
   the scene. Lists open sheets rather than new pages; keep long settings out of the deck body.
-- **Look:** dark tokens at the top of `style.css`; `--accent` is set per screen (`accent` in `register`), which also
-  colours the stage's floor ring (`App.setAccent` → `Stage.setAccent`). Colours: lighter greys with clear borders
+- **Look:** dark tokens at the top of `style.css`; `--accent` is set per screen (`accent` in `register`); in the games it also
+  colours the stage's floor ring (`App.setAccent`), elsewhere the ring is the dance's. Colours: lighter greys with clear borders
   (`--surface` … `--surface-4`, `--line-2`), `--nav` for the navigation band. Fonts: the system font (`--font`,
   `--font-round` for headings). Icons: only from `editors/icons.js` (add more from Lucide, ISC). Build panels with
   `DM.UI` pieces so everything matches; no emoji or text symbols as icons.
@@ -408,7 +412,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
-  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and choosing Shapes. The `dance` pages check the song list, player, repeat, the end, and *Edit* giving one copy. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
+  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and choosing Shapes. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
 - `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking

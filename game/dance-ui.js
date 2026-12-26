@@ -39,8 +39,6 @@
   };
   const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-  // The dance's own look; one of the player's own dances uses their lighting.
-  const lookOf = (d) => (d.look && DM.Looks.get(d.look)) || null;
 
   // ---- The list --------------------------------------------------------------------
   const list = el('div', 'dance-list');
@@ -119,14 +117,14 @@
       const b = d.blocks[Math.floor(d.blocks.length / 2)];
       pose = b ? DM.Routines.sample(d, b.beat + Math.min(0.95, b.beats / 2)) : DM.TestPoses.stand();
     }
-    const look = lookOf(d);
+    const setup = DM.StageSetup.of(d);
     const yaw = 0.3;
     // Beside the words: she stands to the right of the middle of a wide card.
     const aside = wide ? -0.29 * (out.width / out.height) : 0;
     App.snapshot(out, {
       pose,
-      lighting: look ? DM.Looks.lighting(look.id) : App.lighting,
-      ring: look ? look.ring : ACCENT,
+      lighting: setup.lighting,
+      ring: setup.ring,
       view: {
         target: [pose.root[0] + aside * Math.cos(yaw), wide ? 0.98 : 1.02, pose.root[2] - aside * Math.sin(yaw)],
         yaw, pitch: 0.06, dist: wide ? 1.8 : 1.5, fov: 0.75,
@@ -241,9 +239,10 @@
     speed = 0;
     song = null;
     setText(titleEl, d.name);
-    const look = lookOf(d);
-    App.useLighting(look ? () => DM.Looks.lighting(look.id) : null);
-    App.setAccent(look ? look.ring : ACCENT);
+    // The dance's own stage, the same as the studio shows it.
+    const setup = DM.StageSetup.of(d);
+    App.useLighting(() => setup.lighting);
+    App.setAccent(setup.ring);
     App.setSpeed(1);
     App.setMirror(false);
     App.state.routine = d;

@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.28.0** (see `CHANGELOG.md`).
+Current version: **0.28.1** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -168,6 +168,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Skin:** up to 4 bones a point, `MAX_BONES` 24, sent as 3 rows each. The file's inverse bind matrices turn the model's A-pose to our
   T-pose. Four extra joints `twist.upperArm.*` (doesn't twist at the shoulder) and `twist.lowerArm.*` (twists with the hand) are
   worked out in `Character.update`, not stored in dances.
+- **The head is stiff** (the owner's rule): from the jaw up, only the head bone; the neck alone blends (`neck` in the joints file, `rig_character.py`).
 - **Making one:** `python3 tools/rig_character.py SOURCE.glb characters/x.joints.json characters/x.glb`. The source model isn't in the repo.
 
 - **Look:** one per character, the same in every dance. `Dancers.load` awaits `Wardrobe.dress` so she's never seen undressed. Recolouring

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.28.1 — 26 December 2026
+- **Her face no longer warps as she moves.** Her head, with her hair and earrings, now follows the head bone and nothing else; before,
+  the chest was pulling on her chin and cheeks. Her neck bends by itself, so her head also turns and nods as far as the dance says.
+
 ## 0.28.0 — 26 December 2026 (the first real clothes)
 - **Dance trousers**, built in: *My dancer* → Legs. Dark with purple piping; the cloth and the trim each take any colour.
   They sit on her hips, with turned-in edges at the waistband and cuffs.

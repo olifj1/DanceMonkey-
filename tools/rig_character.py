@@ -4,14 +4,15 @@
 SOURCE  one closed mesh in an A- or T-pose, facing +Z, feet on y = 0, with a colour
         texture (as model makers such as Meshy give it). Not kept in the repo: it's big.
 JOINTS  where the joints are in the source: { "scale", "texture" (pixels), "tint" (below 1 leaves
-        room for bright stage light on white clothes), "soft", "joints":
+        room for bright stage light on white clothes), "soft", "neck" (heights where it starts and
+        where the jaw is, the jaw line's slope, the neck's radius), "joints":
         { bone: [x, y] or [x, y, z], "tip.head", "tip.hand.L", "tip.foot.L" … } }. The left
         side is mirrored for the right; without z a joint sits in the middle of the body there.
 OUT     a small .glb: the mesh as it was, a skin on our 17 bones (engine/rig.js) plus
         four twist bones (game/character.js), and the colour texture as a JPEG.
 
 Weights: every point starts on its nearest bone, then spreads over the surface by heat
-diffusion, so bends are smooth. The skin's bind matrices turn the A-pose to our T-pose.
+diffusion, so bends are smooth; the head is stiff and only the neck bends ("neck" in the joints file). The skin's bind matrices turn the A-pose to our T-pose.
 Needs numpy, scipy and Pillow (a maker's tool: the app never runs it).
 """
 import io, json, struct, sys
@@ -81,6 +82,7 @@ for b in BONES:
     d = np.linalg.norm(U - J[b] - t[:, None] * ab, axis=1)
     D.append(np.maximum(0.004, d - 0.05) if b in ('hips', 'spine', 'chest') else d)  # the torso is thick
 D = np.array(D).T
+D[:, [BONES.index('neck'), BONES.index('head')]] = 9  # these two are set by hand below
 near, dist = D.argmin(1), D.min(1)
 ii, jj, vv = [], [], []
 for k in range(3):
@@ -97,6 +99,23 @@ for k in range(3):
 H = area / np.maximum(dist, 0.008) ** 2 / SOFT
 lu = splu((L + sp.diags(H)).tocsc())
 W = np.stack([lu.solve(H * (near == k)) for k in range(len(BONES))], 1).clip(0)
+
+# The head is stiff: everything from the jaw up, with the hair and earrings, follows the head bone and
+# nothing else, or the face warps. Only the neck bends: chest to neck, then neck to head below the jaw.
+# The jaw line slopes (the chin hangs lower than the back of the skull), and what is out past the neck's
+# own radius up there (chin, curls, earrings) is head too.
+nk = cfg['neck']
+ramp = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+lift_ = U[:, 1] + nk['slope'] * np.maximum(U[:, 2] - J['head'][2], -0.02)
+headness = ramp(lift_, *nk['jaw'])
+out_ = np.hypot(U[:, 0], U[:, 2] - J['neck'][2]) > nk['radius']
+headness[out_ & (U[:, 1] > nk['base'][1] - 0.015)] = 1
+headness[U[:, 1] < nk['base'][0]] = 0
+neckness = np.maximum(ramp(U[:, 1], *nk['base']), headness)
+W /= W.sum(1, keepdims=True)
+W *= 1 - neckness[:, None]
+W[:, BONES.index('neck')] = neckness - headness
+W[:, BONES.index('head')] = headness
 
 # Twist bones share an arm's weight along its length: the shoulder end of the upper arm
 # doesn't twist with the elbow, the wrist end of the forearm twists with the hand.

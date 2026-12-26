@@ -133,7 +133,7 @@
   function fit(item, b, quick) {
     const F = DM.PieceFit;
     const r = who.renderer;
-    if (!b.start) b.start = F.place(who.shape, b.mesh, item.slot);
+    if (!b.start) b.start = F.place(who.shape, b.mesh, item.slot, item.placed);
     const s = F.shape(b.mesh, b.start, item.fit);
     b.positions = s.positions;
     b.normals = s.normals;

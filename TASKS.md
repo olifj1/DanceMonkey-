@@ -5,8 +5,9 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 ## Needs iPhone testing
 - **0.28.0 dance trousers:**
   1. **My dancer → Legs → Dance trousers.** Tap again to change *Colour* and *Trim*. Any lag?
-  2. Watch her in *Dance* and in a whole dance, from the front, back and sides. Does anything show through?
-  3. The dance cards show them. Close and reopen the app: kept.
+  2. Do they sit at the right height now, and are the waistband and cuffs tidy close up?
+  3. Watch her in *Dance* and in a whole dance, from the front, back and sides. Does anything show through?
+  4. The dance cards show them. Close and reopen the app: kept.
 - **0.27.0 Capture and Library** (older steps below that say *takes list* or *Songs tab* now mean the Library):
   1. All your old clips, videos and songs are in **Library**.
   2. **Capture → Live:** record. The clip appears with Watch, Add to routine, Retake and Keep; is there enough camera view left?

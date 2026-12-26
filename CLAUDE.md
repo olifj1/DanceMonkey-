@@ -117,6 +117,7 @@ Current version: **0.28.0** (see `CHANGELOG.md`).
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/rig_character.py` | Makes a dancer: big source model + joints → small rigged `.glb` (numpy, scipy, Pillow) |
+| `tools/extract_trousers.py` | Cuts trousers off a whole dressed figure, scaled and placed by matching its grey body to the dancer's (figures come scaled to one height, so a bald one is ~5% too big). Then `clean_piece.py`; list with `placed: true` |
 | `tools/clean_piece.py` | Makes a piece small enough to ship (one shrunk picture, only the paint it uses) |
 | `tools/paint_zones.py` | Makes `characters/x.zones.png`: which paint is hair, skin … |
 | `tools/make_test_pieces.py`, `tools/test_pieces.js` | Made-up pieces (`tools/fixtures/pieces`) and the checks of paint and fitting |
@@ -174,7 +175,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Pieces** are unskinned `.glb` files in the **source model's** space (A-pose, feet on y = 0), which is also the body mesh's own space, so
   they share her bones and bind matrices. `weights` blends the nearest body points allowed for the slot (`FOLLOWS`: a skirt never
   follows a hand), then smooths them over the cloth; hair and extras are rigid. `place` keeps a piece where it was made, but `seat` moves tops and legs onto her if their middles
-  are over 1.5 cm out. `under` pulls skin in beneath clothes (7 mm, more where she stands out of them, only where covered) and lays
+  are over 1.5 cm out (not if the library says `placed`). `under` pulls skin in beneath clothes (7 mm, more where she stands out of them, only where covered) and lays
   hair on `SKULL` under a hair piece. Fit changes: positions at once, weights 250 ms after the finger stops.
 - **A piece's colours:** `Paint.piece` splits its picture into plain cloth and colourful trim (`item.colour`, `item.trim`). `paintHer` gives her
   leggings the colour of long trousers over them. Built-in pieces (`builtIn`, `file`) store only the player's changes.

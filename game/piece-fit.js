@@ -124,7 +124,9 @@
 
   // Where a piece goes to start with: where it was made, if that is about the right place and
   // size; otherwise a guess that puts it over the right part of her.
-  function place(who, mesh, slot) {
+  // placed: it was already put in her size and place (tools/extract_trousers.py).
+  function place(who, mesh, slot, placed = false) {
+    if (placed) return { scale: 1, shift: [0, 0, 0], guessed: false };
     const b = boxOf(mesh.positions);
     const goal = who.box[slot] || who.box.all;
     const big = (s) => Math.max(...s);

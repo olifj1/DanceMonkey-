@@ -1037,7 +1037,7 @@ with sync_playwright() as p:
             print(f'{name}: cards redrawn {[a != b for a, b in zip(before, after)]}; kept after reload ->', kept)
             if len(after) != 3 or any(a == b for a, b in zip(before, after)) or kept != ['dance', '#dcae5c', 'skirt', 1.2, True, 1]:
                 problems.append(f'{name}: her look was not kept or shown: {kept}')
-            # The built-in trousers: lined up by themselves, two colours, kept, and they can't be deleted.
+            # The built-in trousers: already in place, two colours, kept, and they can't be deleted.
             page.evaluate("DM.App.setMode('dancer')")
             page.wait_for_timeout(400)
             page.locator('.slots').get_by_role('button', name='Legs').click()
@@ -1055,8 +1055,8 @@ with sync_playwright() as p:
             page.reload()
             page.evaluate("DM.Dancers.ready()")
             page.wait_for_timeout(1500)
-            tr = page.evaluate('''() => { const i = DM.Wardrobe.get('builtin.dance-trousers'); return [i.colour, i.trim, DM.App.body().pieces.length, DM.Wardrobe.start(i.id).shift[2] > 0.05]; }''')
-            print(f'{name}: trousers (colour, trim, worn, lined up), delete ->', tr, can_delete)
+            tr = page.evaluate('''() => { const i = DM.Wardrobe.get('builtin.dance-trousers'); return [i.colour, i.trim, DM.App.body().pieces.length, DM.Wardrobe.start(i.id).shift[2] === 0]; }''')
+            print(f'{name}: trousers (colour, trim, worn, left in place), delete ->', tr, can_delete)
             if tr != ['#ff6fae', '#ffc53d', 1, True] or can_delete:
                 problems.append(f'{name}: built-in trousers wrong: {tr} {can_delete}')
             # The same screen in the studio; then take everything off and delete the piece.

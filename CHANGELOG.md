@@ -4,6 +4,7 @@
 
 ## 0.28.0 — 26 December 2026 (the first real clothes)
 - **Dance trousers**, built in: *My dancer* → Legs. Dark with purple piping; the cloth and the trim each take any colour.
+  They sit on her hips, with turned-in edges at the waistband and cuffs.
 - **Pieces line themselves up:** a top or trousers cut from a figure standing a little in front or behind is moved onto her.
 - **Better hiding of what's underneath:** her body is pulled in just as far as it stood out of the clothes, only where they cover
   her. Under long trousers her leggings take the trousers' colour, so nothing light shows between folds.

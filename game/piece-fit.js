@@ -2,7 +2,7 @@
 // without being rigged. Works in the character's own model space: the A-pose she was made in,
 // so a piece made over that model is already in the right place.
 //
-//   const body = DM.PieceFit.body({ positions, normals, joints, weights, names })
+//   const body = DM.PieceFit.body({ positions, normals, joints, weights, names, indices })
 //   DM.PieceFit.place(body, mesh, slot)       { scale, shift, guessed } where it goes to start with
 //   DM.PieceFit.shape(mesh, start, fit)       { positions, normals } with the player's own changes
 //   DM.PieceFit.weights(body, mesh, positions, slot)   { joints, weights }
@@ -61,7 +61,7 @@
     return { lo, hi, mid: lo.map((v, k) => (v + hi[k]) / 2), size: lo.map((v, k) => hi[k] - v) };
   }
 
-  function body({ positions, normals, joints, weights, names }) {
+  function body({ positions, normals, joints, weights, names, indices = null }) {
     const n = positions.length / 3;
     const main = Array.from({ length: n }, (_, i) => {
       let b = 0;
@@ -77,7 +77,7 @@
     };
     const grids = {};
     return {
-      positions, normals, joints, weights, names, main, box,
+      positions, normals, joints, weights, names, main, box, indices,
       grid(slot) {
         const follows = FOLLOWS[slot];
         const id = follows ? slot : 'any';
@@ -162,6 +162,56 @@
     return { of, count: ids.size };
   }
 
+  // The last RIM of cloth before an opening (a hem, a cuff, a neck) is turned in and faces the wrong way, so by
+  // itself it would follow whatever is across from it. It follows the cloth it's sewn to instead.
+  const RIM = 0.03;
+  function followRim(mesh, P, of, count, W, bones) {
+    const I = mesh.indices;
+    const at = new Int32Array(count);
+    for (let i = 0; i < of.length; i++) at[of[i]] = i;
+    const sides = new Map();
+    for (let t = 0; t < I.length; t += 3) {
+      for (let k = 0; k < 3; k++) {
+        const a = of[I[t + k]];
+        const b = of[I[t + ((k + 1) % 3)]];
+        const key = Math.min(a, b) * count + Math.max(a, b);
+        sides.set(key, (sides.get(key) || 0) + 1);
+      }
+    }
+    const edges = [];
+    const depth = new Float32Array(count).fill(Infinity);
+    for (const [key, uses] of sides) {
+      const a = Math.floor(key / count);
+      const b = key % count;
+      const i = at[a] * 3;
+      const j = at[b] * 3;
+      edges.push([a, b, Math.hypot(P[i] - P[j], P[i + 1] - P[j + 1], P[i + 2] - P[j + 2])]);
+      if (uses === 1) depth[a] = depth[b] = 0;
+    }
+    // Shortest ways over the cloth, going round the edges until nothing gets shorter.
+    const spread = (far, from) => {
+      for (let round = 0, more = true; more && round < 60; round++) {
+        more = false;
+        for (const [a, b, d] of edges) {
+          if (far[a] + d < far[b] - 1e-6) { far[b] = far[a] + d; if (from) from[b] = from[a]; more = true; }
+          if (far[b] + d < far[a] - 1e-6) { far[a] = far[b] + d; if (from) from[a] = from[b]; more = true; }
+        }
+      }
+    };
+    spread(depth);
+    const far = new Float32Array(count);
+    const from = new Int32Array(count);
+    for (let i = 0; i < count; i++) {
+      from[i] = i;
+      if (depth[i] < RIM) far[i] = Infinity;
+    }
+    spread(far, from);
+    const before = W.slice();
+    for (let i = 0; i < count; i++) {
+      if (from[i] !== i) W.set(before.subarray(from[i] * bones, from[i] * bones + bones), i * bones);
+    }
+  }
+
   function weights(who, mesh, P, slot) {
     const n = P.length / 3;
     const joints = new Uint8Array(n * 4);
@@ -184,14 +234,24 @@
       if (done[of[i]]) continue;
       done[of[i]] = 1;
       const row = of[i] * bones;
+      let facing = slot === 'top';
       for (let reach = 1; reach <= 24; reach = reach < 3 ? reach + 1 : reach * 2) {
         hits.length = 0;
         let best = Infinity;
         g.near(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], reach, (j, d) => {
+          // Cloth follows the skin that faces the way it does: the side of a jacket goes with her ribs, not
+          // with the arm hanging beside it.
+          if (facing && who.normals[j * 3] * mesh.normals[i * 3] + who.normals[j * 3 + 1] * mesh.normals[i * 3 + 1] + who.normals[j * 3 + 2] * mesh.normals[i * 3 + 2] < 0.1) return;
           hits.push(j, d);
           if (d < best) best = d;
         });
         // Anything nearer than the boxes looked in is certain to have been seen.
+        if (facing && best > 0.09 && reach >= 3) {
+          // Nothing near faces that way (a lining, a hood): the nearest skin will do.
+          facing = false;
+          reach = 0;
+          continue;
+        }
         if (best > reach * CELL && reach < 24) continue;
         let total = 0;
         for (let h = 0; h < hits.length; h += 2) {
@@ -205,6 +265,7 @@
         break;
       }
     }
+    if (slot === 'top') followRim(mesh, P, of, count, W, bones);
     if (slot === 'extras') {
       // A hat or an earring doesn't bend: all of it follows one bone.
       const sum = new Float32Array(bones);
@@ -218,7 +279,7 @@
     }
     // Shared with the neighbours a few times, so cloth between the legs doesn't tear.
     const I = mesh.indices;
-    for (let pass = 0; pass < (slot === 'legs' ? 10 : 4); pass++) {
+    for (let pass = 0; pass < (slot === 'legs' ? 10 : slot === 'top' ? 8 : 4); pass++) {
       const next = W.slice();
       const by = new Float32Array(count).fill(1);
       for (let t = 0; t < I.length; t += 3) {
@@ -260,9 +321,11 @@
     const P = Float32Array.from(who.positions);
     const N = Float32Array.from(who.normals);
     const n = P.length / 3;
+    const pulls = new Float32Array(n);
+    const topPulls = new Float32Array(n);
     for (const p of pieces) {
       // Her face and ears aren't soft: under hair only a little gives way.
-      const deep = p.slot === 'hair' ? 0.012 : DEEP;
+      const deep = p.slot === 'hair' ? 0.012 : p.slot === 'top' ? (who.under ? 0.025 : 0.02) : DEEP;
       const g = grid(p.positions);
       for (let i = 0; i < n; i++) {
         // Hair covers only her head, and clothes everything but her head and hands.
@@ -294,10 +357,57 @@
         });
         // Trousers, skirts and shoes leave everything above their top and below their hem alone.
         if ((p.slot === 'legs' || p.slot === 'shoes') && (at[1] > rim - 0.008 || at[1] < hem)) continue;
-        const pull = Math.min(deep, Math.max(best < CELL ? PULL : 0, total ? sum / total + PULL : 0));
+        // Trousers under a top: nothing below its hem, and gently at first.
+        const under = who.under ? Math.max(0, Math.min(1, (at[1] - hem - 0.004) / 0.03)) : 1;
+        const pull = under * Math.min(deep, Math.max(best < CELL ? PULL : 0, total ? sum / total + PULL : 0));
         // Of two pieces, the one that needs her furthest in decides.
-        const now = [0, 1, 2].reduce((v, k) => v + (at[k] - P[i * 3 + k]) * out[k], 0);
-        if (pull > now) for (let k = 0; k < 3; k++) P[i * 3 + k] = at[k] - out[k] * pull;
+        if (pull > pulls[i]) pulls[i] = pull;
+        if (p.slot === 'top') topPulls[i] = Math.max(topPulls[i], pull);
+      }
+    }
+    // Past the edge of an open jacket she comes back out gradually, with no crease.
+    if (who.indices && !who.under && pieces.some((p) => p.slot === 'top')) {
+      if (!who.weld) who.weld = welded(who);
+      const { of, count } = who.weld;
+      let at = new Float32Array(count);
+      for (let i = 0; i < n; i++) at[of[i]] = Math.max(at[of[i]], topPulls[i]);
+      for (let pass = 0; pass < 4; pass++) {
+        const sum = new Float32Array(count);
+        const by = new Float32Array(count);
+        const I = who.indices;
+        for (let t = 0; t < I.length; t += 3)
+          for (let k = 0; k < 3; k++) {
+            const a = of[I[t + k]];
+            const b = of[I[t + ((k + 1) % 3)]];
+            sum[a] += at[b];
+            sum[b] += at[a];
+            by[a] += 1;
+            by[b] += 1;
+          }
+        const next = at.slice();
+        for (let i = 0; i < count; i++) if (by[i]) next[i] = Math.max(at[i], (sum[i] / by[i]) * 0.9);
+        at = next;
+      }
+      for (let i = 0; i < n; i++) if (!/^(hand|head)/.test(who.main[i] || '')) pulls[i] = Math.max(pulls[i], at[of[i]]);
+    }
+    for (let i = 0; i < n * 3; i++) P[i] -= who.normals[i] * pulls[(i / 3) | 0];
+    // Trousers going under a top or into shoes: the turned-in edge inside goes with the cloth beside it.
+    if (who.under) {
+      const moved = grid(who.positions, (i) => pulls[i] > 0.001);
+      for (let i = 0; i < n; i++) {
+        if (pulls[i] > 0.001) continue;
+        let total = 0;
+        let best = Infinity;
+        const by = [0, 0, 0];
+        moved.near(who.positions[i * 3], who.positions[i * 3 + 1], who.positions[i * 3 + 2], 1, (j, d) => {
+          if (d > CELL) return;
+          const w = 1 / (d * d + 1e-6);
+          best = Math.min(best, d);
+          total += w;
+          for (let k = 0; k < 3; k++) by[k] -= w * who.normals[j * 3 + k] * pulls[j];
+        });
+        const share = Math.min(1, (CELL - best) / 0.015);
+        if (total) for (let k = 0; k < 3; k++) P[i * 3 + k] += (by[k] / total) * share;
       }
     }
     return { positions: P, normals: N };

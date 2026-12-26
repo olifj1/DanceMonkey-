@@ -10,9 +10,10 @@
 // are told apart by how colourful the paint is.
 //   const p = DM.Paint.piece(canvas, uvs, indices, { trim: '#7a2fd0', keepWhite: true })
 //                                           trim: its trim is this hue, not any colour (brown hair with
-//                                           purple ties); keepWhite: white parts stay white (soles)
+//                                           purple ties); keepWhite: white and cream parts stay so (soles);
+//                                           skin: greys are her skin between the strands
 //   p.main, p.trim                          their usual colours (trim: null if it has none)
-//   p.colours(main, trim)                   a canvas; null leaves that one as it was
+//   p.colours(main, trim, skin)             a canvas; null leaves that one as it was
 (function () {
   const DM = (window.DM = window.DM || {});
   const ZONES = ['', 'hair', 'ties', 'skin', 'top', 'legs']; // the picture's values ÷ 40
@@ -119,11 +120,13 @@
     const d = hi - Math.min(r, g, b) || 1;
     return 60 * (hi === r ? (g - b) / d : hi === g ? 2 + (b - r) / d : 4 + (r - g) / d);
   };
-  // 0: left alone, 1 and 2: cloth and trim.
-  function sorter({ trim = null, keepWhite = false } = {}) {
+  // 0: left alone, 1 and 2: cloth and trim, 3: skin.
+  function sorter({ trim = null, keepWhite = false, skin = false } = {}) {
     const hue = trim ? hueOf(rgbOf(trim)) : 0;
     return (r, g, b) => {
-      if (keepWhite && Math.min(r, g, b) > 110 && Math.max(r, g, b) - Math.min(r, g, b) < 45) return 0;
+      if (keepWhite && Math.min(r, g, b) > 110 && Math.max(r, g, b) - Math.min(r, g, b) < 60) return 0;
+      const spread = Math.max(r, g, b) - Math.min(r, g, b);
+      if (skin && ((Math.min(r, g, b) > 70 && spread < 25) || (Math.min(r, g, b) > 130 && spread < 70))) return 3;
       const c = colourful(r, g, b);
       if (!trim || c === 1) return c;
       const off = Math.abs(((hueOf([r, g, b]) - hue + 540) % 360) - 180);
@@ -137,7 +140,7 @@
     const base = pixels(canvas, w, h, true);
     const from = base.data.data;
     // What the piece itself uses: the paint at each triangle's middle.
-    const sum = [0, 1, 2].map(() => [0, 0, 0, 0]);
+    const sum = [0, 1, 2, 3].map(() => [0, 0, 0, 0]);
     const wrap = (v) => v - Math.floor(v);
     for (let t = 0; t < indices.length; t += 3) {
       const [a, b, c] = [indices[t] * 2, indices[t + 1] * 2, indices[t + 2] * 2];
@@ -151,19 +154,20 @@
     const usual = sum.map((s) => s.slice(0, 3).map((v) => v / Math.max(1, s[3])));
     const main = options || sum[1][3] >= sum[2][3] ? 1 : 2;
     const other = 3 - main;
-    // A few odd specks aren't a trim: then all of it is one cloth.
-    const hasTrim = sum[other][3] > 0.03 * (sum[1][3] + sum[2][3]);
+    // A few odd specks aren't a trim: then all of it is one cloth. A trim the library names may be small (a print).
+    const hasTrim = sum[other][3] > (options && options.trim ? 0.008 : 0.03) * (sum[1][3] + sum[2][3]);
     const zones = new Uint8Array(w * h).fill(main);
-    if (hasTrim) for (let i = 0, j = 0; i < zones.length; i++, j += 4) zones[i] = sort(from[j], from[j + 1], from[j + 2]);
+    const several = hasTrim || !!(options && (options.skin || options.keepWhite));
+    if (several) for (let i = 0, j = 0; i < zones.length; i++, j += 4) zones[i] = sort(from[j], from[j + 1], from[j + 2]);
     // Dark cloth's folds would blow up on a light colour, so they are drawn in.
-    const softness = usual.map((c) => (Math.max(...c) < 90 ? 0.5 : 1));
+    const softness = usual.map((c, z) => (z === 3 ? 0.4 : Math.max(...c) < 90 ? 0.5 : 1));
     let out = null;
     return {
       main: hexOf(usual[main]),
       trim: hasTrim ? hexOf(usual[other]) : null,
-      colours(wantMain, wantTrim) {
+      colours(wantMain, wantTrim, wantSkin = null) {
         if (!out) out = base.context.createImageData(w, h);
-        const want = [null, null, null];
+        const want = [null, null, null, wantSkin ? rgbOf(wantSkin) : null];
         if (wantMain) want[main] = rgbOf(wantMain);
         if (wantTrim && hasTrim) want[other] = rgbOf(wantTrim);
         repaint(from, out.data, zones, usual, want, softness, true);

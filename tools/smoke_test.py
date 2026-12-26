@@ -1078,6 +1078,21 @@ with sync_playwright() as p:
             page.locator('.piece', has_text='Space buns').click()
             page.wait_for_timeout(500)
             hair.append(page.evaluate("DM.Wardrobe.wears('builtin.space-buns')"))
+            # Tops take each other's place, and a small print still has a colour of its own.
+            page.locator('.slots').get_by_role('button', name='Top').click()
+            page.wait_for_timeout(300)
+            for top in ('Varsity jacket', 'Flash tee'):
+                page.locator('.piece', has_text=top).click()
+                page.wait_for_timeout(1500)
+            tops = page.evaluate("[DM.Wardrobe.wears('builtin.varsity-jacket'), DM.Wardrobe.wears('builtin.flash-tee'), DM.App.body().pieces.filter((p) => p.slot === 'top').every((p) => p.paints[0].trim)]")
+            print(f'{name}: tops ->', tops)
+            if tops != [False, True, True]:
+                problems.append(f'{name}: tops wrong: {tops}')
+            page.locator('.piece', has_text='Flash tee').click()
+            page.wait_for_timeout(500)
+            page.screenshot(path=os.path.join(OUT, f'{name}-top.png'))
+            page.evaluate("DM.Sheet.close(); DM.Wardrobe.wear('builtin.flash-tee', false)")
+            page.wait_for_timeout(800)
             page.locator('.slots').get_by_role('button', name='Shoes').click()
             page.wait_for_timeout(300)
             page.locator('.piece', has_text='High-tops').click()

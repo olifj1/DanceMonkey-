@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.30.0 — 26 December 2026 (four new things to wear)
+- **Varsity jacket** and **Flash tee** (*Top*), **Cargo trousers** (*Legs*) and a **Braided ponytail** (*Hair*), all built in and all
+  recolourable. The jacket hangs open over her own vest, which keeps its own colour. She wears one top at a time.
+- **Tops move properly:** sleeves go with her arms and the body with her ribs, hems and cuffs stay with their own cloth, and trousers
+  tuck in under a top.
+- The skin showing between braids follows her skin colour.
+- Space buns have no more fine cracks along their seams.
+
 ## 0.29.0 — 26 December 2026 (a new base, hair to swap, trainers)
 - **The dancer is now a hairless base**, made for dressing: a cleaner face and body in the same size and pose, with the same stiff head.
   Dances, clothes and colours already chosen carry over.

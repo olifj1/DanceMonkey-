@@ -141,7 +141,7 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
 - The hand's turn is spread along the forearm when drawn, so the wrist doesn't pinch.
 - Tap-to-select still works, using the moving joints.
 
-### L. The wardrobe (part done in 0.26.0: colours, pieces added from the phone, fitting without rigging; 0.28.0: first built-in piece; 0.29.0: hairless base, hair as a piece, shoes)
+### L. The wardrobe (part done in 0.26.0: colours, pieces added from the phone, fitting without rigging; 0.28.0: first built-in piece; 0.29.0: hairless base, hair as a piece, shoes; 0.30.0: tops with sleeves, a second hair and trousers)
 - **Rules from SideScroll's `wardrobe.js`**, kept as pure code with its tests: rows (Hair, Hat, Glasses, Scarf, Top, Coat,
   Bottoms, Shoes), items, colours, what an item hides, what it goes over, and the starting outfit.
 - Each piece of clothing is its own `.glb`, made over the body in the same scene, so it lines up by itself. Clothes can be

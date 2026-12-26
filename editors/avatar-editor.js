@@ -1,4 +1,5 @@
-// Avatar editor: tap a part (on the avatar or in the list) and its sheet opens
+// Avatar editor: choose who dances (a character, or your own shape avatar). With the
+// shape avatar: tap a part (on the avatar or in the list) and its sheet opens
 // with its colour, size and position. Left and right parts change together
 // unless "Both sides" is off.
 (function () {
@@ -43,13 +44,26 @@
 
   function bar(barEl) {
     barEl.append(
-      DM.Deck.titleBlock('Avatar', 'Tap a part to change it'),
+      DM.Deck.titleBlock('Avatar', DM.Dancers.isShapes() ? 'Tap a part to change it' : 'Who dances'),
       seg([['stand', 'Stand'], ['tpose', 'T-pose'], ['dance', 'Dance']], App.state.pose, (v) => App.setPose(v), 'Pose'),
-      iconButton('more', 'Avatar options', openOptions)
+      ...(DM.Dancers.isShapes() ? [iconButton('more', 'Avatar options', openOptions)] : [])
     );
   }
 
+  // Who dances: every built-in character, then the shape avatar.
+  const choices = el('div', 'dancer-choices');
+  async function showChoices() {
+    const all = [...(await DM.Dancers.list()), { id: DM.Dancers.SHAPES, name: 'Shapes' }];
+    choices.replaceChildren(seg(all.map((c) => [c.id, c.name]), DM.Dancers.id(), (id) => DM.Dancers.choose(id), 'Who dances'));
+  }
+
   function render(body) {
+    body.append(choices);
+    showChoices();
+    if (!DM.Dancers.isShapes()) {
+      body.append(el('p', 'hint', 'She’s one model, so her parts can’t be changed. Choose Shapes to build a dancer of your own from simple parts.'));
+      return;
+    }
     for (const g of GROUPS) {
       const parts = App.parts.filter((p) => p.group === g);
       if (!parts.length) continue;
@@ -171,6 +185,10 @@
 
   App.on((what) => {
     if (!DM.Editors.isOpen('avatar')) return;
+    if (what === 'dancer') {
+      App.select(null);
+      DM.Editors.render();
+    }
     if (what === 'select') {
       const part = App.state.selected && App.partById(App.state.selected);
       if (part) partSheet(part);

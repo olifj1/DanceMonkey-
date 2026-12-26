@@ -3,6 +3,17 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.24.0 the native dancer:**
+  1. The song list, player and studio show the new dancer. How long is she missing the first time, and after that?
+  2. **Smoothness:** play a whole dance full screen. Any stutter, or a warm phone? Compare with Avatar → *Shapes*.
+  3. **Shadows on herself:** in the studio, turn the camera while she does *Arm rolls* and *Knee lifts*. Any speckles, stripes or
+     shadows that shimmer?
+  4. **Joints:** shoulders, elbows, wrists and hips in all the moves, and in a take recorded from you. Anything pinched or torn?
+  5. Do her feet stay on the floor and not slide more than before?
+  6. **Old takes and routines** still play properly on her.
+  7. Avatar → *Shapes* brings back your own avatar unchanged; *Dancer* brings her back. The choice is kept after closing the app.
+  8. *Catch the stars*: do the stars at her hands count? *Copy the face* shows the block figure (expected).
+  9. Works with the phone in aeroplane mode after opening it once online.
 - **0.23.0 the Dance layer:**
   1. **START** opens *Pick a dance*. Each card shows your dancer. Portrait and landscape; scrolling is smooth.
   2. Tap *Seize The Day*. Count of four, then **the music starts by itself** (if it says *Tap ▶ to start the music*, tell me).
@@ -195,8 +206,9 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 
 ## Next
 *Plan of works: layers, characters and wardrobe* in `docs/PLAN.md`, in order. Each step is its own PR (I, the Dance layer, is done):
-1. **J. Importing characters:** `.glb` files, textures, each character's own joints, SideScroll characters.
-2. **K. Smooth bending:** skinned bodies, in the drawing and the shadows.
+1. **J. Importing characters, the rest:** importing your own on the phone, SideScroll characters. (The native dancer is in.)
+2. **Her face:** blinking and mouth shapes, so she can smile and play *Copy the face*. Bald head and separate hair from the
+   model maker (see L).
 3. **L. The wardrobe:** rows, items, colours and hiding rules from SideScroll; stand-in clothes.
 4. **M. The dressing screen.**
 5. **N. Backup and export.**

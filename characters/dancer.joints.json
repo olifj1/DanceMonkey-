@@ -1,0 +1,12 @@
+{
+  "about": "Where the native dancer's joints are in its source model (Meshy_AI_Cartoon_Girl_A_Pose_20261225, 1.65 m tall). Used by tools/rig_character.py to make dancer.glb.",
+  "scale": 0.9,
+  "texture": 2048,
+  "soft": 1.5,
+  "tint": 0.9,
+  "joints": {
+    "hips": [0, 0.87], "spine": [0, 0.95], "chest": [0, 1.06], "neck": [0, 1.225], "head": [0, 1.285], "tip.head": [0, 1.6],
+    "upperArm.L": [0.105, 1.165], "lowerArm.L": [0.232, 1.0], "hand.L": [0.352, 0.855], "tip.hand.L": [0.428, 0.745],
+    "upperLeg.L": [0.078, 0.84], "lowerLeg.L": [0.118, 0.49], "foot.L": [0.148, 0.12], "tip.foot.L": [0.158, 0.02, 0.13]
+  }
+}

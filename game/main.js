@@ -23,6 +23,14 @@
   const skel = DM.Rig.createSkeleton();
   const parts = DM.AvatarData.load();
   const avatar = new DM.Avatar(renderer, skel, parts);
+  DM.Dancers.start(renderer, avatar);
+  // Who is dancing now (game/dancers.js). Copying a face needs a face that moves: the shape avatar.
+  const dancer = () => DM.Dancers.body(state.pose === 'face');
+  // A ball round the dancer, for sharp shadows: the arms reach about this far from the hips.
+  const around = (body, mats) => {
+    const h = mats[body.skel.index.hips];
+    return { centre: [h[12], h[13] + 0.05, h[14]], radius: 1.1 };
+  };
   const camera = new DM.OrbitCamera();
   camera.attach(canvas);
 
@@ -105,7 +113,8 @@
     state,
     syncMusic,
     parts,
-    skel,
+    skel, // the standard skeleton: what dances are stored for
+    body: dancer, // who is on the stage: { skel, fit … }
     lighting,
     renderer,
     emit,
@@ -306,11 +315,12 @@
     stage.setLighting(L);
     const ringBefore = stage.ringColour;
     if (ring) stage.setAccent(ring);
-    const mats = DM.Rig.worldMatrices(skel, pose);
-    renderer.renderShadows(avatar.casters(mats));
+    const body = dancer();
+    const mats = DM.Rig.worldMatrices(body.skel, body.fit(pose));
+    renderer.renderShadows(body.casters(mats), around(body, mats));
     renderer.begin(new DM.OrbitCamera(view).matrices(out.width / out.height));
     stage.draw(null, 0);
-    avatar.draw(mats, null, 0, null);
+    body.draw(mats, null, 0, null);
     out.getContext('2d').drawImage(canvas, 0, 0);
     stage.ringColour = ringBefore;
     renderer.width = 0; // back to the screen's size on the next frame
@@ -369,7 +379,7 @@
       App.selectLight(stage.pick(ray));
       return;
     }
-    const hit = avatar.pick(ray, lastMats);
+    const hit = dancer().pick(ray, lastMats);
     App.select(hit ? hit.id : null);
   };
 
@@ -436,7 +446,8 @@
     }
 
     const pose = poseNow();
-    const mats = DM.Rig.worldMatrices(skel, pose);
+    const body = dancer();
+    const mats = DM.Rig.worldMatrices(body.skel, body.fit(pose));
     lastMats = mats;
     for (const l of layers) l.update && l.update(dt, mats);
 
@@ -450,9 +461,11 @@
     }
 
     const aspect = renderer.resize();
-    const casters = avatar.casters(mats);
+    const casters = body.casters(mats);
+    const own = casters.length;
     for (const l of layers) if (l.casters) casters.push(...l.casters());
-    renderer.renderShadows(casters);
+    // A game's things are spread about the stage: cover all of it.
+    renderer.renderShadows(casters, casters.length === own ? around(body, mats) : null);
     renderer.begin(camera.matrices(aspect));
     const pulse = 0.5 + 0.5 * Math.sin(now / 180);
     stage.draw(lightingOpen ? state.selectedLight : null, pulse);
@@ -467,7 +480,7 @@
     if (state.face && state.face.expression && (state.pose === 'face' || state.pose === 'live')) {
       expression = state.liveMirror ? DM.Face.mirrorExpression(state.face.expression) : state.face.expression;
     }
-    avatar.draw(mats, highlight, pulse, expression);
+    body.draw(mats, highlight, pulse, expression);
     requestAnimationFrame(frame);
   }
 

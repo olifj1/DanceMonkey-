@@ -59,6 +59,7 @@ PAGES = [
     ('play-landscape', 'play.html?mode=play', None, (844, 390)),
     ('make-landscape', 'play.html?mode=make', 'tap', (844, 390)),
     ('make-portrait', 'play.html?mode=make', None, (390, 844)),
+    ('dancer', 'play.html?mode=make', 'dancer', (390, 844)),
     ('capture-landscape', 'play.html?mode=make', 'capture', (844, 390)),
     ('take-playing', 'play.html?mode=make', 'take', (844, 390)),
     ('lighting-landscape', 'play.html?mode=make', 'lighting', (844, 390)),
@@ -164,6 +165,8 @@ with sync_playwright() as p:
             if first[0] is not True or first[1] == '#ff0000' or first[2] is not True:
                 problems.append(f'{name}: redesign switch-over wrong: {first}')
             page.on('dialog', lambda d: d.accept())
+            page.locator('.dancer-choices').get_by_role('button', name='Shapes').click()
+            page.wait_for_timeout(300)
             page.get_by_label('Avatar options').click()
             page.wait_for_timeout(300)
             page.get_by_text('Swap with the previous avatar').click()
@@ -911,6 +914,43 @@ with sync_playwright() as p:
             print(f'{name}: waited for the second, take source, placed by, second marked, travel error ->', res['waitingBefore'], res['source'], res['by'], res['bDone'], round(res['travel'], 3), '|', res['info'][:90])
             if res['waitingBefore'] != 1 or res['source'] != 'multi' or res['by'] != 'sheet' or not res['bDone'] or res['travel'] > 0.08:
                 problems.append(f'{name}: both views not put together: {res}')
+        if action == 'dancer':
+            # The native dancer is there to start with, casts shadows on herself, and the choice is kept.
+            page.evaluate("DM.Dancers.ready()")
+            page.evaluate("DM.Editors.open('avatar')")
+            page.wait_for_timeout(500)
+            st = page.evaluate('''() => {
+                // The same picture with and without shadows: her arms over her waist.
+                const shot = (shadows) => {
+                    const c = document.createElement('canvas'); c.width = 300; c.height = 300;
+                    const lighting = DM.Looks.plain();
+                    lighting.lights.forEach((l) => (l.shadows = shadows));
+                    DM.App.snapshot(c, { pose: DM.Moves.pose(DM.Moves.get('test.arm-roll'), 0.5), lighting, view: { target: [0, 0.95, 0], yaw: 0, pitch: 0.05, dist: 1, fov: 0.5 } });
+                    return c.getContext('2d').getImageData(110, 60, 80, 180).data;
+                };
+                const a = shot(true), b = shot(false);
+                let dark = 0;
+                for (let i = 0; i < a.length; i += 4) if (b[i] - a[i] > 40) dark++;
+                const body = DM.App.body();
+                return [DM.Dancers.id(), body instanceof DM.Character, body.meshes[0].gpu.count / 3, dark > 300, document.querySelectorAll('.part-chip').length];
+            }''')
+            print(f'{name}: native dancer (id, a character, triangles, shadows on herself, part list) ->', st)
+            if st != ['native', True, 14956, True, 0]:
+                problems.append(f'{name}: native dancer wrong: {st}')
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-native.png'))
+            page.locator('.dancer-choices').get_by_role('button', name='Shapes').click()
+            page.wait_for_timeout(300)
+            page.reload()
+            page.wait_for_timeout(1000)
+            page.evaluate("DM.Editors.open('avatar')")
+            st = page.evaluate("[DM.Dancers.id(), DM.App.body() instanceof DM.Avatar, document.querySelectorAll('.part-chip').length > 10]")
+            page.locator('.dancer-choices').get_by_role('button', name='Dancer').click()
+            page.wait_for_timeout(1200)
+            back = page.evaluate("[DM.Dancers.id(), DM.App.body() instanceof DM.Character]")
+            print(f'{name}: Shapes kept after reload {st}; and back {back}')
+            if st != ['shapes', True, True] or back != ['native', True]:
+                problems.append(f'{name}: choosing who dances wrong: {st} {back}')
         if action == 'dance':
             # The song list: a card per built-in dance with a picture, the player's own dances, no deck.
             page.wait_for_timeout(1500)
@@ -1042,7 +1082,9 @@ with sync_playwright() as p:
             if state != ['make', take_id, 'Test take', True]:
                 problems.append(f'{name}: take did not start dancing: {state}')
         if action == 'tap':
-            # Tap the avatar's head in the scene, which should open that part.
+            # The shape avatar: tap its head in the scene, which should open that part.
+            page.locator('.dancer-choices').get_by_role('button', name='Shapes').click()
+            page.wait_for_timeout(300)
             box = page.locator('#stage').bounding_box()
             page.mouse.click(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.3)
             page.wait_for_timeout(400)

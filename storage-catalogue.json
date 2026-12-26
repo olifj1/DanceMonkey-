@@ -79,6 +79,18 @@
       "what": "Play choices on this device: { songId } (null = no music).",
       "writtenBy": "game/main.js"
     },
+    "dancemonkey.look.v1": {
+      "store": "localStorage",
+      "scope": "content",
+      "what": "How each character looks in every dance: { version, looks: { [characterId]: { colours: { hair, ties, skin, top, legs }, wear: [piece ids] } } }. Missing colours: as she came.",
+      "writtenBy": "game/wardrobe.js"
+    },
+    "indexeddb:dancemonkey/pieces": {
+      "store": "IndexedDB (database dancemonkey, store pieces, added in database version 4)",
+      "scope": "content",
+      "what": "Clothes, hair, shoes and extras added from the phone: { id, name, slot, blob (.glb), size, triangles, created, colour, tuck, fit: { size, x, y, z, loose } }.",
+      "writtenBy": "game/wardrobe.js"
+    },
     "dancemonkey.dancer.v1": {
       "store": "localStorage",
       "scope": "content",

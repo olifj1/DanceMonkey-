@@ -60,6 +60,8 @@ PAGES = [
     ('make-landscape', 'play.html?mode=make', 'tap', (844, 390)),
     ('make-portrait', 'play.html?mode=make', None, (390, 844)),
     ('dancer', 'play.html?mode=make', 'dancer', (390, 844)),
+    ('dressing', 'play.html?mode=dance', 'dressing', (390, 844)),
+    ('dressing-landscape', 'play.html?mode=dancer', None, (844, 390)),
     ('capture-landscape', 'play.html?mode=make', 'capture', (844, 390)),
     ('take-playing', 'play.html?mode=make', 'take', (844, 390)),
     ('lighting-landscape', 'play.html?mode=make', 'lighting', (844, 390)),
@@ -105,6 +107,12 @@ FACE_FEED = '''(id) => {
 # The camera tracker downloads from these hosts; the test machine is offline,
 # so failures to reach them are expected here and checked separately.
 TRACKER_HOSTS = ('cdn.jsdelivr.net', 'storage.googleapis.com', 'dynamically imported module')
+def choose_dancer(page, name):
+    page.get_by_label('More', exact=True).click()
+    page.wait_for_timeout(400)
+    page.locator('.dancer-choices').get_by_role('button', name=name).click()
+    page.wait_for_timeout(400)
+
 def expected(msg):
     return any(h in msg for h in TRACKER_HOSTS)
 problems = []
@@ -165,9 +173,8 @@ with sync_playwright() as p:
             if first[0] is not True or first[1] == '#ff0000' or first[2] is not True:
                 problems.append(f'{name}: redesign switch-over wrong: {first}')
             page.on('dialog', lambda d: d.accept())
-            page.locator('.dancer-choices').get_by_role('button', name='Shapes').click()
-            page.wait_for_timeout(300)
-            page.get_by_label('Avatar options').click()
+            choose_dancer(page, 'Shapes')
+            page.get_by_label('More', exact=True).click()
             page.wait_for_timeout(300)
             page.get_by_text('Swap with the previous avatar').click()
             page.wait_for_timeout(600)
@@ -939,18 +946,70 @@ with sync_playwright() as p:
                 problems.append(f'{name}: native dancer wrong: {st}')
             page.wait_for_timeout(300)
             page.screenshot(path=os.path.join(OUT, f'{name}-native.png'))
-            page.locator('.dancer-choices').get_by_role('button', name='Shapes').click()
+            choose_dancer(page, 'Shapes')
             page.wait_for_timeout(300)
             page.reload()
             page.wait_for_timeout(1000)
             page.evaluate("DM.Editors.open('avatar')")
             st = page.evaluate("[DM.Dancers.id(), DM.App.body() instanceof DM.Avatar, document.querySelectorAll('.part-chip').length > 10]")
-            page.locator('.dancer-choices').get_by_role('button', name='Dancer').click()
+            choose_dancer(page, 'Dancer')
             page.wait_for_timeout(1200)
             back = page.evaluate("[DM.Dancers.id(), DM.App.body() instanceof DM.Character]")
             print(f'{name}: Shapes kept after reload {st}; and back {back}')
             if st != ['shapes', True, True] or back != ['native', True]:
                 problems.append(f'{name}: choosing who dances wrong: {st} {back}')
+        if action == 'dressing':
+            # Her own place, from the dance list: colours and a piece change her everywhere, cards too.
+            page.evaluate("DM.Dancers.ready()")
+            page.wait_for_timeout(1800)
+            pictures = "[...document.querySelectorAll('.dance-list canvas')].map((c) => c.toDataURL())"
+            before = page.evaluate(pictures)
+            page.get_by_role('button', name='Dancer', exact=True).click()
+            page.wait_for_timeout(500)
+            st = page.evaluate("[DM.App.state.mode, getComputedStyle(document.querySelector('.deck-nav')).display, document.getElementById('scene-back').getAttribute('aria-label'), document.querySelectorAll('.slots button').length]")
+            page.get_by_label('Hair colour 4').click()
+            page.locator('.slots').get_by_role('button', name='Legs').click()
+            page.wait_for_timeout(300)
+            pieces = os.path.join(ROOT, 'tools', 'fixtures', 'pieces')
+            page.set_input_files('#piece-file', os.path.join(ROOT, 'tools', 'fixtures', 'cmu_60_01_start.bvh'))
+            page.wait_for_timeout(500)
+            wrong = page.locator('.hint.warn').text_content()
+            page.set_input_files('#piece-file', os.path.join(pieces, 'skirt.glb'))
+            page.wait_for_timeout(1200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-piece.png'))
+            page.evaluate('''() => { const f = [...document.querySelectorAll('#sheet-body input[type=range]')][0]; f.value = 1.2; f.dispatchEvent(new Event('input')); }''')
+            page.wait_for_timeout(700)
+            page.locator('#sheet-close').click()
+            page.wait_for_timeout(400)
+            print(f'{name}: opened (mode, tabs, back, parts) ->', st, '; a wrong file says:', wrong)
+            if st != ['dancer', 'none', 'Back to the dances', 6] or 'glb' not in wrong:
+                problems.append(f'{name}: her own place is wrong: {st} {wrong}')
+            page.screenshot(path=os.path.join(OUT, f'{name}-worn.png'))
+            page.locator('#scene-back').click()
+            page.wait_for_timeout(2000)
+            after = page.evaluate(pictures)
+            page.screenshot(path=os.path.join(OUT, f'{name}-list.png'))
+            page.reload()
+            page.evaluate("DM.Dancers.ready()")
+            page.wait_for_timeout(2000)
+            kept = page.evaluate('''async () => { const i = (await DM.Wardrobe.list())[0]; return [DM.App.state.mode, DM.Wardrobe.look().colours.hair, i.name, i.fit.size, DM.Wardrobe.wears(i.id), DM.App.body().pieces.length]; }''')
+            print(f'{name}: cards redrawn {[a != b for a, b in zip(before, after)]}; kept after reload ->', kept)
+            if len(after) != 3 or any(a == b for a, b in zip(before, after)) or kept != ['dance', '#dcae5c', 'skirt', 1.2, True, 1]:
+                problems.append(f'{name}: her look was not kept or shown: {kept}')
+            # The same screen in the studio; then take everything off and delete the piece.
+            page.evaluate("DM.App.setMode('make'); DM.Editors.open('avatar')")
+            page.wait_for_timeout(500)
+            page.locator('.slots').get_by_role('button', name='Legs').click()
+            page.wait_for_timeout(300)
+            page.locator('.piece', has_text='skirt').click()
+            page.wait_for_timeout(500)
+            page.on('dialog', lambda d: d.accept())
+            page.get_by_role('button', name='Delete').click()
+            page.wait_for_timeout(500)
+            gone = page.evaluate("async () => [(await DM.Wardrobe.list()).length, DM.App.body().pieces.length, DM.Wardrobe.look().wear.length]")
+            print(f'{name}: deleted ->', gone)
+            if gone != [0, 0, 0]:
+                problems.append(f'{name}: piece not deleted: {gone}')
         if action == 'dance':
             # The song list: a card per built-in dance with a picture, the player's own dances, no deck.
             page.wait_for_timeout(1500)
@@ -1108,7 +1167,7 @@ with sync_playwright() as p:
                 problems.append(f'{name}: take did not start dancing: {state}')
         if action == 'tap':
             # The shape avatar: tap its head in the scene, which should open that part.
-            page.locator('.dancer-choices').get_by_role('button', name='Shapes').click()
+            choose_dancer(page, 'Shapes')
             page.wait_for_timeout(300)
             box = page.locator('#stage').bounding_box()
             page.mouse.click(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.3)

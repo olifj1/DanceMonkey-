@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.26.0 — 26 December 2026 (plan steps L and M, first part: dressing the dancer)
+- **Her own place:** *My dancer* on the start screen, and *Dancer* on the dance list, go straight to dressing her, without opening
+  a dance. The studio's Avatar tab is the same screen.
+- **Colours** for her hair (and eyebrows), hair ties, skin, top and leggings: ready-made ones or any colour. The first circle puts
+  back how she came. Her strands, folds and freckles stay.
+- **Try 3D pieces:** *Add a 3D piece* under Hair, Top, Legs, Shoes or Extras opens a `.glb` from the phone and puts it on her. It
+  needs no rigging: it bends with her body. Colour it, move it, size it, loosen it, take it off or delete it.
+- A piece made over her model lands where it was made; one in another place or size is brought to her as a guess.
+- New hair tucks her own hair in under it (this can be turned off). Thick soles lift her off the floor.
+- **She looks the same everywhere:** every dance, the studio, the games with her in, and the pictures on the dance cards.
+- Who dances (*Dancer* or *Shapes*) moved under the … button.
+
 ## 0.25.0 — 26 December 2026
 - **The studio shows the same stage as the player:** the dance's own lighting, floor ring and camera angle, so you edit what
   you'll see. It fills the space above the timeline a little better too.

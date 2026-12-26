@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.29.0 — 26 December 2026 (a new base, hair to swap, trainers)
+- **The dancer is now a hairless base**, made for dressing: a cleaner face and body in the same size and pose, with the same stiff head.
+  Dances, clothes and colours already chosen carry over.
+- **Hair is something she wears.** *Hair* has *Space buns* (what she wears unless you choose otherwise) and *No hair*. Hair and hair-tie
+  colours work as before, and her brows follow. *Hair ties* only shows for hair that has them.
+- **High-tops**, built in: *My dancer* → Shoes. The dark parts and the coloured parts can each be recoloured; the soles and laces stay
+  white. Trouser cuffs go inside them.
+- **Colours are smoother** on strongly coloured trims, and her lips suit every skin colour.
+- *Tuck her own hair in* is gone: new hair now sits on a real head.
+
 ## 0.28.1 — 26 December 2026
 - **Her face no longer warps as she moves.** Her head, with her hair and earrings, now follows the head bone and nothing else; before,
   the chest was pulling on her chin and cheeks. Her neck bends by itself, so her head also turns and nods as far as the dance says.

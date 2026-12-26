@@ -2,14 +2,14 @@
 // without being rigged. Works in the character's own model space: the A-pose she was made in,
 // so a piece made over that model is already in the right place.
 //
-//   const body = DM.PieceFit.body({ positions, normals, joints, weights, indices, names,
-//                      zoneOf(a, b, c) })     zoneOf: what a triangle is painted as
+//   const body = DM.PieceFit.body({ positions, normals, joints, weights, names })
 //   DM.PieceFit.place(body, mesh, slot)       { scale, shift, guessed } where it goes to start with
 //   DM.PieceFit.shape(mesh, start, fit)       { positions, normals } with the player's own changes
 //   DM.PieceFit.weights(body, mesh, positions, slot)   { joints, weights }
 //   DM.PieceFit.join(meshes), split(…), pick(…)   many meshes into one, and into drawable sizes
-//   DM.PieceFit.under(body, pieces, tuck)     her own shape under what she wears: pulled in a
-//                                             little under clothes; her hair tucked in under new hair
+//   DM.PieceFit.under(body, pieces)           her own shape under what she wears, pulled in a little so
+//                                             it doesn't show through: { positions, normals }
+//                                             pieces: [{ positions, normals, slot }]
 (function () {
   const DM = (window.DM = window.DM || {});
   const CELL = 0.03;
@@ -61,37 +61,27 @@
     return { lo, hi, mid: lo.map((v, k) => (v + hi[k]) / 2), size: lo.map((v, k) => hi[k] - v) };
   }
 
-  function body({ positions, normals, joints, weights, indices, zoneOf, names }) {
+  function body({ positions, normals, joints, weights, names }) {
     const n = positions.length / 3;
-    // A point is hair if any triangle it belongs to is (counting its copies along the texture's seams).
-    const { of } = welded({ positions });
-    const hair = new Uint8Array(n);
-    const ties = new Uint8Array(n);
-    for (let t = 0; t < indices.length; t += 3) {
-      const z = zoneOf(indices[t], indices[t + 1], indices[t + 2]);
-      if (z !== 'hair' && z !== 'ties') continue;
-      for (let k = 0; k < 3; k++) (z === 'hair' ? hair : ties)[of[indices[t + k]]] = 1;
-    }
     const main = Array.from({ length: n }, (_, i) => {
       let b = 0;
       for (let k = 1; k < 4; k++) if (weights[i * 4 + k] > weights[i * 4 + b]) b = k;
       return names[joints[i * 4 + b]];
     });
-    const hairy = (i) => main[i] === 'head' && !!(hair[of[i]] || ties[of[i]]);
     const box = {
-      hair: boxOf(positions, (i) => main[i] === 'head' && !ties[of[i]]),
-      top: boxOf(positions, (i) => /^(chest|spine)/.test(main[i]) && !hairy(i)),
+      hair: boxOf(positions, (i) => main[i] === 'head'),
+      top: boxOf(positions, (i) => /^(chest|spine)/.test(main[i])),
       legs: boxOf(positions, (i) => /^(hips|upperLeg|lowerLeg)/.test(main[i])),
       shoes: boxOf(positions, (i) => /^foot/.test(main[i])),
       all: boxOf(positions),
     };
     const grids = {};
     return {
-      positions, normals, joints, weights, names, main, box, hairy,
+      positions, normals, joints, weights, names, main, box,
       grid(slot) {
         const follows = FOLLOWS[slot];
         const id = follows ? slot : 'any';
-        if (!grids[id]) grids[id] = grid(positions, (i) => (follows ? follows.test(main[i]) && !hairy(i) : true));
+        if (!grids[id]) grids[id] = grid(positions, (i) => (follows ? follows.test(main[i]) : true));
         return grids[id];
       },
     };
@@ -111,7 +101,7 @@
     const mine = (P, y, more) => boxOf(P, (i) => Math.abs(P[i * 3 + 1] - y) < 0.02 && Math.abs(P[i * 3]) < reach && more(i));
     for (let k = 1; k < 16; k++) {
       const y = lo[1] + ((hi[1] - lo[1]) * k) / 16;
-      const a = mine(H, y, (i) => bones.test(who.main[i]) && !who.hairy(i));
+      const a = mine(H, y, (i) => bones.test(who.main[i]));
       const b = mine(M, y, () => true);
       if (!(a.size[0] > 0.05) || !(b.size[0] > 0.05)) continue;
       off[0].push(a.mid[0] - b.mid[0]);
@@ -124,7 +114,7 @@
 
   // Where a piece goes to start with: where it was made, if that is about the right place and
   // size; otherwise a guess that puts it over the right part of her.
-  // placed: it was already put in her size and place (tools/extract_trousers.py).
+  // placed: it was already put in her size and place (tools/extract_piece.py).
   function place(who, mesh, slot, placed = false) {
     if (placed) return { scale: 1, shift: [0, 0, 0], guessed: false };
     const b = boxOf(mesh.positions);
@@ -266,31 +256,17 @@
     return { joints, weights: out };
   }
 
-  // Her hair laid close to her head, so other hair can go over it.
-  const SKULL = { mid: [0, 1.42, -0.018], size: [0.128, 0.152, 0.138] };
-  function under(who, pieces, tuck) {
+  function under(who, pieces) {
     const P = Float32Array.from(who.positions);
     const N = Float32Array.from(who.normals);
     const n = P.length / 3;
-    if (tuck) {
-      const { mid, size } = SKULL;
-      for (let i = 0; i < n; i++) {
-        if (!who.hairy(i)) continue;
-        const d = [0, 1, 2].map((k) => (P[i * 3 + k] - mid[k]) / size[k]);
-        const r = Math.hypot(...d);
-        if (r <= 1) continue;
-        const nor = d.map((v, k) => v / r / size[k]);
-        const l = Math.hypot(...nor);
-        for (let k = 0; k < 3; k++) {
-          P[i * 3 + k] = mid[k] + (d[k] / r) * size[k];
-          N[i * 3 + k] = nor[k] / l;
-        }
-      }
-    }
     for (const p of pieces) {
+      // Her face and ears aren't soft: under hair only a little gives way.
+      const deep = p.slot === 'hair' ? 0.012 : DEEP;
       const g = grid(p.positions);
       for (let i = 0; i < n; i++) {
-        if (who.hairy(i) || /^(hand|head)/.test(who.main[i])) continue;
+        // Hair covers only her head, and clothes everything but her head and hands.
+        if (p.slot === 'hair' ? who.main[i] !== 'head' : /^(hand|head)/.test(who.main[i])) continue;
         const at = [0, 1, 2].map((k) => who.positions[i * 3 + k]);
         const out = [0, 1, 2].map((k) => who.normals[i * 3 + k]);
         let best = Infinity;
@@ -316,9 +292,9 @@
           sum += w * above;
           total += w;
         });
-        // Trousers and skirts leave everything above their waistband and below their hem alone.
-        if (p.slot === 'legs' && (at[1] > rim - 0.008 || at[1] < hem)) continue;
-        const pull = Math.min(DEEP, Math.max(best < CELL ? PULL : 0, total ? sum / total + PULL : 0));
+        // Trousers, skirts and shoes leave everything above their top and below their hem alone.
+        if ((p.slot === 'legs' || p.slot === 'shoes') && (at[1] > rim - 0.008 || at[1] < hem)) continue;
+        const pull = Math.min(deep, Math.max(best < CELL ? PULL : 0, total ? sum / total + PULL : 0));
         // Of two pieces, the one that needs her furthest in decides.
         const now = [0, 1, 2].reduce((v, k) => v + (at[k] - P[i * 3 + k]) * out[k], 0);
         if (pull > now) for (let k = 0; k < 3; k++) P[i * 3 + k] = at[k] - out[k] * pull;
@@ -390,5 +366,5 @@
     return out;
   };
 
-  DM.PieceFit = { body, place, shape, weights, under, join, split, pick, boxOf, SKULL };
+  DM.PieceFit = { body, place, shape, weights, under, join, split, pick, boxOf };
 })();

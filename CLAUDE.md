@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.28.1** (see `CHANGELOG.md`).
+Current version: **0.29.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -117,7 +117,8 @@ Current version: **0.28.1** (see `CHANGELOG.md`).
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/rig_character.py` | Makes a dancer: big source model + joints → small rigged `.glb` (numpy, scipy, Pillow) |
-| `tools/extract_trousers.py` | Cuts trousers off a whole dressed figure, scaled and placed by matching its grey body to the dancer's (figures come scaled to one height, so a bald one is ~5% too big). Then `clean_piece.py`; list with `placed: true` |
+| `tools/extract_piece.py` | Cuts trousers (`legs`), `shoes` or `hair` off a whole figure in grey with one item in colour, sized and placed by matching its body to the dancer's (figures come scaled to one height, so hair or soles change everything's size). `LOW HIGH` paints over logos. Then `clean_piece.py`; list with `placed: true` |
+| `tools/figures.py` | Shared by the makers' tools: read / write a figure, `match` bodies, `where_is`, `paint_over` |
 | `tools/clean_piece.py` | Makes a piece small enough to ship (one shrunk picture, only the paint it uses) |
 | `tools/paint_zones.py` | Makes `characters/x.zones.png`: which paint is hair, skin … |
 | `tools/make_test_pieces.py`, `tools/test_pieces.js` | Made-up pieces (`tools/fixtures/pieces`) and the checks of paint and fitting |
@@ -169,18 +170,22 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   T-pose. Four extra joints `twist.upperArm.*` (doesn't twist at the shoulder) and `twist.lowerArm.*` (twists with the hand) are
   worked out in `Character.update`, not stored in dances.
 - **The head is stiff** (the owner's rule): from the jaw up, only the head bone; the neck alone blends (`neck` in the joints file, `rig_character.py`).
-- **Making one:** `python3 tools/rig_character.py SOURCE.glb characters/x.joints.json characters/x.glb`. The source model isn't in the repo.
+- **Making one:** `python3 tools/rig_character.py SOURCE.glb characters/x.joints.json characters/x.glb`. The source models aren't in the repo.
+  The native dancer's joints are in the space of the first model (with hair, 1.65 m tall); `place` in her joints file puts the hairless base there.
 
 - **Look:** one per character, the same in every dance. `Dancers.load` awaits `Wardrobe.dress` so she's never seen undressed. Recolouring
   repaints the whole texture on the CPU (`Paint.repaint`, a table per zone), only when a colour changes.
 - **Pieces** are unskinned `.glb` files in the **source model's** space (A-pose, feet on y = 0), which is also the body mesh's own space, so
   they share her bones and bind matrices. `weights` blends the nearest body points allowed for the slot (`FOLLOWS`: a skirt never
   follows a hand), then smooths them over the cloth; hair and extras are rigid. `place` keeps a piece where it was made, but `seat` moves tops and legs onto her if their middles
-  are over 1.5 cm out (not if the library says `placed`). `under` pulls skin in beneath clothes (7 mm, more where she stands out of them, only where covered) and lays
-  hair on `SKULL` under a hair piece. Fit changes: positions at once, weights 250 ms after the finger stops.
+  are over 1.5 cm out (not if the library says `placed`). `under` pulls skin in beneath clothes (7 mm, more where she stands out of them, only where covered). Under hair her
+  head gives way at most 12 mm, so her face and ears keep their shape. Fit changes: positions at once, weights 250 ms after the finger stops.
 - **A piece's colours:** `Paint.piece` splits its picture into plain cloth and colourful trim (`item.colour`, `item.trim`). `paintHer` gives her
   leggings the colour of long trousers over them. Built-in pieces (`builtIn`, `file`) store only the player's changes.
-- A new character needs its own `zones` picture (`paint_zones.py` assumes dark hair, purple ties, white clothes) and `SKULL`.
+- **Hair is a piece** (slot `hair`): the base has none. `wearing()` adds the library's `usual` hair unless another is worn or `look.bald`.
+  Its colours are the look's `hair` and `ties`, never the piece's own. `paint` in the library tells cloth from trim (`trim` hue, `keepWhite`).
+- **No real brands:** model makers copy logos (the trainers came with one). Wipe them before shipping.
+- A new character needs its own `zones` picture (`paint_zones.py` assumes no hair, dark brows, white clothes).
 
 ## Stage and lighting
 - **Cyclorama** (`game/stage.js`, `CYC`): a lathe — floor radius 4.2 m, a 1.6 m curve, wall up to 8 m. The camera

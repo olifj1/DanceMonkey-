@@ -82,13 +82,13 @@
     "dancemonkey.look.v1": {
       "store": "localStorage",
       "scope": "content",
-      "what": "How each character looks in every dance: { version, looks: { [characterId]: { colours: { hair, ties, skin, top, legs }, wear: [piece ids] } } }. Missing colours: as she came.",
+      "what": "How each character looks in every dance: { version, looks: { [characterId]: { colours: { hair, ties, skin, top, legs }, wear: [piece ids], bald?: true } } }. Missing colours: as she came. No hair in wear: the usual hair, unless bald.",
       "writtenBy": "game/wardrobe.js"
     },
     "indexeddb:dancemonkey/pieces": {
       "store": "IndexedDB (database dancemonkey, store pieces, added in database version 4)",
       "scope": "content",
-      "what": "Clothes, hair, shoes and extras added from the phone: { id, name, slot, blob (.glb), size, triangles, created, colour, trim, tuck, fit: { size, x, y, z, loose } }. For built-in ones (wardrobe/library.json) only the player's changes: { id, builtIn, colour, trim, tuck, fit }.",
+      "what": "Clothes, hair, shoes and extras added from the phone: { id, name, slot, blob (.glb), size, triangles, created, colour, trim, fit: { size, x, y, z, loose } }. For built-in ones (wardrobe/library.json) only the player's changes: { id, builtIn, colour, trim, fit }.",
       "writtenBy": "game/wardrobe.js"
     },
     "dancemonkey.dancer.v1": {

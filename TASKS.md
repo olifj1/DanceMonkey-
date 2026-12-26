@@ -3,6 +3,11 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.29.0 new base, hair and trainers:**
+  1. Open the app: she still has her space buns, and any trousers and colours you'd chosen. The new face: do you like it?
+  2. **My dancer → Hair:** change *Hair colour* and *Hair ties*; try *No hair*, then *Space buns* again.
+  3. **Shoes → High-tops:** put them on with and without the trousers; tap again to change both colours.
+  4. Play a whole dance with hair, trousers and trainers on. Smooth? Anything poking through at the hairline, ears or ankles?
 - **0.28.1 stiff head:** play the mocap clip that showed the warping. Does her face keep its shape? Do her neck and chin look right when
   she looks down or far to the side? (If she looks unchanged, close the app fully and open it again.)
 - **0.28.0 dance trousers:**

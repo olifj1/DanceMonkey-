@@ -8,7 +8,9 @@
 //
 // A piece of clothing needs no zones picture: its cloth and its coloured trim (stripes, piping)
 // are told apart by how colourful the paint is.
-//   const p = DM.Paint.piece(canvas, uvs, indices)
+//   const p = DM.Paint.piece(canvas, uvs, indices, { trim: '#7a2fd0', keepWhite: true })
+//                                           trim: its trim is this hue, not any colour (brown hair with
+//                                           purple ties); keepWhite: white parts stay white (soles)
 //   p.main, p.trim                          their usual colours (trim: null if it has none)
 //   p.colours(main, trim)                   a canvas; null leaves that one as it was
 (function () {
@@ -40,8 +42,12 @@
     return sum.map((s) => s.slice(0, 3).map((v) => v / Math.max(1, s[3])));
   }
 
+  const lightOf = (r, g, b) => Math.round(r * 0.3 + g * 0.59 + b * 0.11);
+
   // Repaint `from` into `to` (both rgba) with the wanted colours: [r, g, b] or null per zone.
-  function repaint(from, to, zones, usual, wanted, softness = null) {
+  // byLight: only the paint's light and dark is kept, not its own hues. For cloth: a strong colour has almost
+  // none of some channel, and stretching that would show as blotches. Skin keeps its blushes without it.
+  function repaint(from, to, zones, usual, wanted, softness = null, byLight = false) {
     // For each zone, a table per channel: what a paint value becomes. Hair is dark, so its
     // shine would blow up on a light colour: its light and dark are drawn in.
     const tables = wanted.map((want, z) => {
@@ -49,7 +55,8 @@
       const soft = softness ? softness[z] : ZONES[z] === 'hair' ? 0.42 : 1;
       return [0, 1, 2].map((k) => {
         const t = new Uint8ClampedArray(256);
-        for (let v = 0; v < 256; v++) t[v] = want[k] * (1 - soft + (soft * v) / Math.max(1, usual[z][k]));
+        const middle = Math.max(1, byLight ? lightOf(...usual[z]) : usual[z][k]);
+        for (let v = 0; v < 256; v++) t[v] = want[k] * (1 - soft + (soft * v) / middle);
         return t;
       });
     });
@@ -59,6 +66,11 @@
         to[j] = from[j];
         to[j + 1] = from[j + 1];
         to[j + 2] = from[j + 2];
+      } else if (byLight) {
+        const v = lightOf(from[j], from[j + 1], from[j + 2]);
+        to[j] = t[0][v];
+        to[j + 1] = t[1][v];
+        to[j + 2] = t[2][v];
       } else {
         to[j] = t[0][from[j]];
         to[j + 1] = t[1][from[j + 1]];
@@ -102,7 +114,24 @@
     const hi = Math.max(r, g, b);
     return hi > 64 && hi - Math.min(r, g, b) > hi * 0.35 ? 2 : 1;
   };
-  function piece(canvas, uvs, indices) {
+  const hueOf = ([r, g, b]) => {
+    const hi = Math.max(r, g, b);
+    const d = hi - Math.min(r, g, b) || 1;
+    return 60 * (hi === r ? (g - b) / d : hi === g ? 2 + (b - r) / d : 4 + (r - g) / d);
+  };
+  // 0: left alone, 1 and 2: cloth and trim.
+  function sorter({ trim = null, keepWhite = false } = {}) {
+    const hue = trim ? hueOf(rgbOf(trim)) : 0;
+    return (r, g, b) => {
+      if (keepWhite && Math.min(r, g, b) > 110 && Math.max(r, g, b) - Math.min(r, g, b) < 45) return 0;
+      const c = colourful(r, g, b);
+      if (!trim || c === 1) return c;
+      const off = Math.abs(((hueOf([r, g, b]) - hue + 540) % 360) - 180);
+      return off < 40 ? 2 : 1;
+    };
+  }
+  function piece(canvas, uvs, indices, options) {
+    const sort = sorter(options);
     const w = canvas.width;
     const h = canvas.height;
     const base = pixels(canvas, w, h, true);
@@ -115,17 +144,17 @@
       const x = Math.floor(wrap((uvs[a] + uvs[b] + uvs[c]) / 3) * w);
       const y = Math.floor(wrap((uvs[a + 1] + uvs[b + 1] + uvs[c + 1]) / 3) * h);
       const j = (y * w + x) * 4;
-      const s = sum[colourful(from[j], from[j + 1], from[j + 2])];
+      const s = sum[sort(from[j], from[j + 1], from[j + 2])];
       for (let k = 0; k < 3; k++) s[k] += from[j + k];
       s[3] += 1;
     }
     const usual = sum.map((s) => s.slice(0, 3).map((v) => v / Math.max(1, s[3])));
-    const main = sum[1][3] >= sum[2][3] ? 1 : 2;
+    const main = options || sum[1][3] >= sum[2][3] ? 1 : 2;
     const other = 3 - main;
     // A few odd specks aren't a trim: then all of it is one cloth.
     const hasTrim = sum[other][3] > 0.03 * (sum[1][3] + sum[2][3]);
     const zones = new Uint8Array(w * h).fill(main);
-    if (hasTrim) for (let i = 0, j = 0; i < zones.length; i++, j += 4) zones[i] = colourful(from[j], from[j + 1], from[j + 2]);
+    if (hasTrim) for (let i = 0, j = 0; i < zones.length; i++, j += 4) zones[i] = sort(from[j], from[j + 1], from[j + 2]);
     // Dark cloth's folds would blow up on a light colour, so they are drawn in.
     const softness = usual.map((c) => (Math.max(...c) < 90 ? 0.5 : 1));
     let out = null;
@@ -137,7 +166,7 @@
         const want = [null, null, null];
         if (wantMain) want[main] = rgbOf(wantMain);
         if (wantTrim && hasTrim) want[other] = rgbOf(wantTrim);
-        repaint(from, out.data, zones, usual, want, softness);
+        repaint(from, out.data, zones, usual, want, softness, true);
         base.context.putImageData(out, 0, 0);
         return base.canvas;
       },

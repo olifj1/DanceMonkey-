@@ -2,14 +2,14 @@
 """Which paint is what on a character: python3 tools/paint_zones.py characters/x.glb characters/x.zones.png [preview.png]
 
 Makes a small picture laid over the character's texture whose value says what each spot is, so
-the app can recolour it (game/paint.js): (times 40) 0 leave alone (eyes, lips, earrings), 1 hair
+the app can recolour it (game/paint.js): (times 40) 0 leave alone (eyes, earrings), 1 hair
 and brows, 2 hair ties, 3 skin, 4 top, 5 leggings. Told apart by the paint's colour and by where on the
-body it is, so it suits a character painted like ours: dark hair, purple ties, white clothes.
+body it is, so it suits a character painted like ours: no hair, dark brows, white clothes.
 Needs numpy, scipy and Pillow (a maker's tool: the app never runs it).
 """
 import io, json, struct, sys
 import numpy as np
-from scipy.ndimage import distance_transform_edt, median_filter
+from scipy.ndimage import binary_closing, binary_fill_holes, distance_transform_edt, median_filter
 from PIL import Image
 
 SIZE = 1024
@@ -51,26 +51,19 @@ X, Y, Z = where[..., 0], where[..., 1], where[..., 2]
 R, G, B = rgb[..., 0], rgb[..., 1], rgb[..., 2]
 light = rgb.max(-1)
 sat = (light - rgb.min(-1)) / np.maximum(light, 1e-3)
-head = Y > 1.22
-purple = (B > G * 1.45) & (B > R * 1.05) & (light > 0.25)
-white = (sat < 0.2) & (light > 0.6)
-skin = (light > 0.62) & (R > B * 1.15) & ~white
-zone = np.where(purple, 2, np.where(skin, 3, 1)).astype('u1')
-zone[~head & ~purple] = 3
+head = Y > 1.24
+white = (sat < 0.2) & (light > 0.45)
+zone = np.full((SIZE, SIZE), 3, 'u1')
 zone[white & ~head] = np.where(Y > 0.965, 4, 5)[white & ~head]
-# Tan strands in the buns look like skin, but there is no skin that far from the skull.
-far = np.sqrt((X / 0.128) ** 2 + ((Y - 1.42) / 0.152) ** 2 + ((Z + 0.018) / 0.138) ** 2)
-forehead = (Z > 0.05) & (abs(X) < 0.125) & (Y < 1.53)
-zone[head & (Y > 1.4) & (far > 1.12) & ~forehead & (zone == 3)] = 1
 zone = median_filter(zone, 5)
-# The painted face stays as it is: eyes with their lashes, and the lips. Brows go with the hair.
-face = Z > np.quantile(P[(P[:, 1] > 1.28) & (abs(P[:, 0]) < 0.05), 2], 0.5)
-eyes = head & face & (abs(abs(X) - 0.053) < 0.04) & (Y > 1.338) & (Y < 1.423)
-lips = head & face & (abs(X) < 0.035) & (Y > 1.268) & (Y < 1.298)
-zone[eyes & ~((zone == 3) & (light > 0.8) & (sat > 0.35))] = 0
-zone[lips & (G < 0.56)] = 0
-zone[head & white & (zone != 2)] = 0
-zone[white & (Y > 0.965) & (Y < 1.27) & (zone != 2)] = 4  # the straps
+# The painted face stays as it is: eyes with their lashes. Brows go with the hair, lips with
+# the skin (they stay redder than it).
+front = head & (Z > 0.03) & (abs(X) < 0.13)
+zone[front & (Y > 1.424) & (Y < 1.47) & (light < 0.62)] = 1
+eyes = front & (Y > 1.35) & (Y <= 1.424) & (abs(X) > 0.02)
+eye = eyes & ((light < 0.72) | (sat < 0.3))
+zone[eyes & binary_fill_holes(binary_closing(eye, iterations=6))] = 0  # the light browns of the iris too
+zone[head & (sat < 0.2)] = 0  # earrings, the whites of her eyes
 Image.fromarray(zone * 40, 'L').save(sys.argv[2], optimize=True)
 print(sys.argv[2], {k: round(float((zone[~empty] == k).mean()), 3) for k in range(6)})
 if len(sys.argv) > 3:

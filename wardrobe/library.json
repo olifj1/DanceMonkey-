@@ -1,6 +1,8 @@
 {
-  "_note": "Built-in clothes, hair, shoes and extras (game/wardrobe.js). Made small with tools/clean_piece.py. placed: already in her size and place (tools/extract_trousers.py), so the app leaves it there. slot: hair, top, legs, shoes or extras. A changed file needs a new ?v= here and in sw.js.",
+  "_note": "Built-in clothes, hair, shoes and extras (game/wardrobe.js). Cut from whole figures with tools/extract_piece.py and made small with tools/clean_piece.py. slot: hair, top, legs, shoes or extras. usual: worn unless another is chosen (hair). placed: already in her size and place, so the app leaves it there. paint: how to tell cloth from trim (DM.Paint.piece). A changed file needs a new ?v= here and in sw.js.",
   "pieces": [
-    { "id": "builtin.dance-trousers", "name": "Dance trousers", "slot": "legs", "file": "wardrobe/dance-trousers.glb?v=1", "triangles": 5973, "placed": true }
+    { "id": "builtin.space-buns", "name": "Space buns", "slot": "hair", "usual": true, "file": "wardrobe/space-buns.glb?v=1", "triangles": 9007, "placed": true, "paint": { "trim": "#7a2fd0" } },
+    { "id": "builtin.dance-trousers", "name": "Dance trousers", "slot": "legs", "file": "wardrobe/dance-trousers.glb?v=2", "triangles": 5970, "placed": true },
+    { "id": "builtin.high-tops", "name": "High-tops", "slot": "shoes", "file": "wardrobe/high-tops.glb?v=1", "triangles": 4748, "placed": true, "paint": { "trim": "#16b3b0", "keepWhite": true } }
   ]
 }

@@ -31,19 +31,25 @@ check('a zone’s usual colour becomes the new one', Math.abs(to[0] - 220) < 2 &
 check('lighter strands stay lighter', to[5] > to[1] && to[6] > to[2]);
 check('other zones and the face are left alone', [...to.slice(8)].join() === [...from.slice(8)].join());
 
+// Teal piping to pink: a speck with a little more red mustn't turn blotchy.
+const teal = Uint8ClampedArray.from([20, 180, 178, 255, 34, 182, 176, 255]);
+const pink = new Uint8ClampedArray(8);
+DM.Paint.repaint(teal, pink, Uint8Array.from([1, 1]), [null, [22, 180, 178]], [null, [255, 111, 174]], [1, 1], true);
+check('a strong colour is recoloured evenly', Math.abs(pink[0] - pink[4]) < 8 && Math.abs(pink[1] - pink[5]) < 8 && pink[0] > 240, [...pink].join());
+
 // ---- Fitting
 const her = read('characters/dancer.glb');
 const m = her.meshes[0];
 const names = her.skin.joints;
-const body = F.body({ ...m, names, zoneOf: () => '' });
+const body = F.body({ ...m, names });
 const tops = (w, i) => {
   let b = 0;
   for (let k = 1; k < 4; k++) if (w.weights[i * 4 + k] > w.weights[i * 4 + b]) b = k;
   return names[w.joints[i * 4 + b]];
 };
 const fitted = {};
-for (const [file, slot] of [['skirt', 'legs'], ['loose-top', 'top'], ['boots', 'shoes'], ['bob', 'hair'], ['faraway', 'legs']]) {
-  const mesh = F.join(read(`tools/fixtures/pieces/${file}.glb`).meshes);
+for (const [file, slot, dir = 'tools/fixtures/pieces'] of [['skirt', 'legs'], ['loose-top', 'top'], ['boots', 'shoes'], ['bob', 'hair'], ['space-buns', 'hair', 'wardrobe'], ['high-tops', 'shoes', 'wardrobe'], ['faraway', 'legs']]) {
+  const mesh = F.join(read(`${dir}/${file}.glb`).meshes);
   const start = F.place(body, mesh, slot);
   const s = F.shape(mesh, start, {});
   const w = F.weights(body, mesh, s.positions, slot);
@@ -76,9 +82,22 @@ check('hair follows the head', used('bob', (b) => b === 'head'));
   }
   check('the skirt’s cloth doesn’t tear (largest jump between neighbours)', worst < 0.4, worst.toFixed(2));
 }
+check('the trainers and the space buns sit where they should', fitted['high-tops'].box.lo[1] < -0.01 && fitted['high-tops'].box.hi[1] < 0.2 && fitted['space-buns'].box.lo[1] > 1.25 && Math.abs(fitted['space-buns'].box.mid[0]) < 0.02);
+{
+  // Under hair her face gives way only a little, and nothing below her head does.
+  const u = F.under(body, [{ ...fitted['space-buns'].s, slot: 'hair' }]);
+  let most = 0;
+  let below = 0;
+  for (let i = 0; i < u.positions.length; i += 3) {
+    const d = Math.hypot(u.positions[i] - m.positions[i], u.positions[i + 1] - m.positions[i + 1], u.positions[i + 2] - m.positions[i + 2]);
+    most = Math.max(most, d);
+    if (d > 1e-6 && m.positions[i + 1] < 1.25) below++;
+  }
+  check('hair doesn’t bend her face or ears', most <= 0.0121 && below === 0, `most ${(most * 1000).toFixed(0)} mm`);
+}
 check('thick soles reach below her feet', fitted.boots.box.lo[1] < -0.03);
 {
-  const u = F.under(body, [fitted['loose-top'].s], false);
+  const u = F.under(body, [fitted['loose-top'].s]);
   let moved = 0;
   let most = 0;
   for (let i = 0; i < u.positions.length; i += 3) {
@@ -88,7 +107,7 @@ check('thick soles reach below her feet', fitted.boots.box.lo[1] < -0.03);
   }
   check('her body is drawn in a little under a top, and only there', moved > 300 && moved < m.positions.length / 6 && most < 0.008, `${moved} points`);
 }
-// Real trousers (tools/extract_trousers.py), and the same ones standing 7 cm further back.
+// Real trousers (tools/extract_piece.py), and the same ones standing 7 cm further back.
 {
   const mesh = F.join(read('wardrobe/dance-trousers.glb').meshes);
   const back = { ...mesh, positions: mesh.positions.map((v, i) => (i % 3 === 2 ? v - 0.07 : v)) };
@@ -99,7 +118,7 @@ check('thick soles reach below her feet', fitted.boots.box.lo[1] < -0.03);
   const at = F.boxOf(mesh.positions);
   check('the waistband sits at her hips, below her waist', at.hi[1] > 0.92 && at.hi[1] < 0.96 && at.lo[1] > 0.1 && at.lo[1] < 0.13, `${at.lo[1].toFixed(2)} to ${at.hi[1].toFixed(2)} m`);
   const s = F.shape(mesh, start, {});
-  const u = F.under(body, [{ ...s, slot: 'legs' }], false);
+  const u = F.under(body, [{ ...s, slot: 'legs' }]);
   const { lo, hi } = F.boxOf(s.positions);
   let above = 0;
   let below = 0;

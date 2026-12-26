@@ -4,7 +4,9 @@
 SOURCE  one closed mesh in an A- or T-pose, facing +Z, feet on y = 0, with a colour
         texture (as model makers such as Meshy give it). Not kept in the repo: it's big.
 JOINTS  where the joints are in the source: { "scale", "texture" (pixels), "tint" (below 1 leaves
-        room for bright stage light on white clothes), "soft", "neck" (heights where it starts and
+        room for bright stage light on white clothes), "soft", "place" (scale and
+        shift that put the source in the joints' own space, see tools/figures.py),  "mend" (boxes, |x| and y, where grey flecks
+        in the paint become skin), "neck" (heights where it starts and
         where the jaw is, the jaw line's slope, the neck's radius), "joints":
         { bone: [x, y] or [x, y, z], "tip.head", "tip.hand.L", "tip.foot.L" … } }. The left
         side is mirrored for the right; without z a joint sits in the middle of the body there.
@@ -18,9 +20,10 @@ Needs numpy, scipy and Pillow (a maker's tool: the app never runs it).
 import io, json, struct, sys
 import numpy as np
 import scipy.sparse as sp
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import binary_dilation, distance_transform_edt
 from scipy.sparse.linalg import splu
 from PIL import Image, ImageDraw
+from figures import paint_over, where_is
 
 src, joints_file, out = sys.argv[1:4]
 cfg = json.load(open(joints_file))
@@ -50,6 +53,8 @@ P = accessor(prim['attributes']['POSITION']).astype(float)
 N = accessor(prim['attributes']['NORMAL']).astype(float)
 UV = accessor(prim['attributes']['TEXCOORD_0']).astype(float)
 I = accessor(prim['indices']).astype(int).reshape(-1, 3)
+if 'place' in cfg:  # put a differently sized figure where the joints (and her clothes) are
+    P = P * cfg['place']['scale'] + cfg['place']['shift']
 
 # ---- Joints ----------------------------------------------------------------------
 def middle(x, y):
@@ -171,6 +176,11 @@ def bind(b):
 # ---- The texture: colours spread past the edges of its pieces, so none show dark seams ------
 size = cfg.get('texture', 2048)
 im = Image.open(io.BytesIO(view(g['images'][g['textures'][g['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]['bufferView']))).convert('RGB').resize((size, size), Image.LANCZOS)
+for box in cfg.get('mend', []):  # grey flecks where there should be skin
+    a = np.asarray(im).astype(int); w = where_is(P, UV, I, size)
+    bad = (np.ptp(a, 2) < 0.3 * a.max(2)) & (abs(w[..., 0]) > box['x'][0]) & (abs(w[..., 0]) < box['x'][1]) & (w[..., 1] > box['y'][0]) & (w[..., 1] < box['y'][1])
+    bad = binary_dilation(bad, iterations=6)
+    im = Image.fromarray(paint_over(np.asarray(im), bad, ~bad & (np.ptp(a, 2) > 0.35 * a.max(2)) & (a.max(2) > 150)))
 mask = Image.new('1', (size, size))
 draw = ImageDraw.Draw(mask)
 for t in I:

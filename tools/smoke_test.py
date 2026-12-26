@@ -980,10 +980,10 @@ with sync_playwright() as p:
                 let dark = 0;
                 for (let i = 0; i < a.length; i += 4) if (b[i] - a[i] > 40) dark++;
                 const body = DM.App.body();
-                return [DM.Dancers.id(), body instanceof DM.Character, body.meshes[0].gpu.count / 3, dark > 300, document.querySelectorAll('.part-chip').length];
+                return [DM.Dancers.id(), body instanceof DM.Character, body.meshes[0].gpu.count / 3, dark > 300, document.querySelectorAll('.part-chip:not(.piece)').length];
             }''')
             print(f'{name}: native dancer (id, a character, triangles, shadows on herself, part list) ->', st)
-            if st != ['native', True, 14956, True, 0]:
+            if st != ['native', True, 14842, True, 0]:
                 problems.append(f'{name}: native dancer wrong: {st}')
             page.wait_for_timeout(300)
             page.screenshot(path=os.path.join(OUT, f'{name}-native.png'))
@@ -1035,7 +1035,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(2000)
             kept = page.evaluate('''async () => { const i = (await DM.Wardrobe.list()).find((x) => !x.builtIn); return [DM.App.state.mode, DM.Wardrobe.look().colours.hair, i.name, i.fit.size, DM.Wardrobe.wears(i.id), DM.App.body().pieces.length]; }''')
             print(f'{name}: cards redrawn {[a != b for a, b in zip(before, after)]}; kept after reload ->', kept)
-            if len(after) != 3 or any(a == b for a, b in zip(before, after)) or kept != ['dance', '#dcae5c', 'skirt', 1.2, True, 1]:
+            if len(after) != 3 or any(a == b for a, b in zip(before, after)) or kept != ['dance', '#dcae5c', 'skirt', 1.2, True, 2]:
                 problems.append(f'{name}: her look was not kept or shown: {kept}')
             # The built-in trousers: already in place, two colours, kept, and they can't be deleted.
             page.evaluate("DM.App.setMode('dancer')")
@@ -1057,8 +1057,38 @@ with sync_playwright() as p:
             page.wait_for_timeout(1500)
             tr = page.evaluate('''() => { const i = DM.Wardrobe.get('builtin.dance-trousers'); return [i.colour, i.trim, DM.App.body().pieces.length, DM.Wardrobe.start(i.id).shift[2] === 0]; }''')
             print(f'{name}: trousers (colour, trim, worn, left in place), delete ->', tr, can_delete)
-            if tr != ['#ff6fae', '#ffc53d', 1, True] or can_delete:
+            if tr != ['#ff6fae', '#ffc53d', 2, True] or can_delete:
                 problems.append(f'{name}: built-in trousers wrong: {tr} {can_delete}')
+            # Hair is a piece: space buns unless she's to have none, and that is kept too. Trainers go on.
+            hair = [page.evaluate("DM.Wardrobe.wears('builtin.space-buns')")]
+            page.evaluate("DM.App.setMode('dancer')")
+            page.wait_for_timeout(300)
+            page.locator('.slots').get_by_role('button', name='Hair').click()
+            page.wait_for_timeout(300)
+            page.locator('.piece', has_text='No hair').click()
+            page.wait_for_timeout(500)
+            page.reload()
+            page.evaluate("DM.Dancers.ready()")
+            page.wait_for_timeout(1500)
+            hair.append(page.evaluate("DM.Wardrobe.wears('builtin.space-buns')"))
+            page.evaluate("DM.App.setMode('dancer')")
+            page.wait_for_timeout(300)
+            page.locator('.slots').get_by_role('button', name='Hair').click()
+            page.wait_for_timeout(300)
+            page.locator('.piece', has_text='Space buns').click()
+            page.wait_for_timeout(500)
+            hair.append(page.evaluate("DM.Wardrobe.wears('builtin.space-buns')"))
+            page.locator('.slots').get_by_role('button', name='Shoes').click()
+            page.wait_for_timeout(300)
+            page.locator('.piece', has_text='High-tops').click()
+            page.wait_for_timeout(1000)
+            on = page.evaluate("[DM.App.body().pieces.length, DM.App.body().drop > 0.01]")
+            page.screenshot(path=os.path.join(OUT, f'{name}-shoes.png'))
+            page.locator('.piece', has_text='Barefoot').click()
+            page.wait_for_timeout(500)
+            print(f'{name}: hair (buns, none kept, buns again), shoes ->', hair, on)
+            if hair != [True, False, True] or on != [3, True]:
+                problems.append(f'{name}: hair or shoes wrong: {hair} {on}')
             # The same screen in the studio; then take everything off and delete the piece.
             page.evaluate("DM.App.setMode('make'); DM.Editors.open('avatar')")
             page.wait_for_timeout(500)
@@ -1073,7 +1103,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(500)
             gone = page.evaluate("async () => [(await DM.Wardrobe.list()).filter((i) => !i.builtIn).length, DM.App.body().pieces.length, DM.Wardrobe.look().wear.length]")
             print(f'{name}: deleted ->', gone)
-            if gone != [0, 0, 0]:
+            if gone != [0, 1, 1]:
                 problems.append(f'{name}: piece not deleted: {gone}')
         if action == 'dance':
             # The song list: a card per built-in dance with a picture, the player's own dances, no deck.

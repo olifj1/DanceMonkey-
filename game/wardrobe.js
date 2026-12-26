@@ -2,11 +2,13 @@
 // every dance. Pieces are .glb models: built in (wardrobe/library.json) or added from the phone (kept
 // in IndexedDB, store 'pieces'); game/piece-fit.js makes them move with her.
 //
-//   piece   { id, name, slot, blob, size, created, triangles, colour, trim, tuck,
+//   piece   { id, name, slot, blob, size, created, triangles, colour, trim,
 //             fit: { size, x, y, z, loose } }; a built-in one has builtIn and file instead of blob,
 //             and only the player's changes to it are stored
-//   look    { colours: { hair, ties, skin, top, legs }, wear: [piece ids] }  one per character,
+//   look    { colours: { hair, ties, skin, top, legs }, wear: [piece ids], bald? }  one per character,
 //           in 'dancemonkey.look.v1' as { version, looks: { [characterId]: look } }
+// Hair is a piece too. The model has none: she wears the library's default hair unless another is
+// chosen, or none on purpose (bald). Its colours are the look's hair and ties, as are her brows.
 //
 //   DM.Wardrobe.SLOTS                  [{ id, name, icon, zones }]
 //   DM.Wardrobe.dress(character, id)   a promise: colour and dress her as saved
@@ -62,7 +64,7 @@
           for (const p of lib.pieces) items.set(p.id, { created: '', colour: null, trim: null, fit: {}, ...p, builtIn: true });
           for (const r of rows) {
             if (!r.builtIn) items.set(r.id, r);
-            else if (items.has(r.id)) Object.assign(items.get(r.id), { colour: r.colour, trim: r.trim, fit: r.fit || {}, tuck: r.tuck });
+            else if (items.has(r.id)) Object.assign(items.get(r.id), { colour: r.colour, trim: r.trim, fit: r.fit || {} });
           }
         })
         .catch((err) => {
@@ -72,7 +74,7 @@
     }
     return loading;
   }
-  const changes = ({ id, colour, trim, fit, tuck }) => ({ id, builtIn: true, colour, trim, fit, tuck });
+  const changes = ({ id, colour, trim, fit }) => ({ id, builtIn: true, colour, trim, fit });
   const put = (item) => tx(['pieces'], 'readwrite', (t) => void t.objectStore('pieces').put(item.builtIn ? changes(item) : item));
   async function bytes(item) {
     if (!item.builtIn) return item.blob.arrayBuffer();
@@ -80,6 +82,16 @@
     if (!res.ok) throw new Error(`${item.name} couldn’t be loaded (${res.status}).`);
     return res.arrayBuffer();
   }
+
+  // What she has on: the pieces chosen, and hair if none was.
+  const hairOf = (l) => l.wear.find((id) => items.get(id) && items.get(id).slot === 'hair');
+  function wearing() {
+    const l = look();
+    if (l.bald || hairOf(l)) return l.wear;
+    const usual = [...items.values()].find((i) => i.slot === 'hair' && i.usual);
+    return usual ? [...l.wear, usual.id] : l.wear;
+  }
+  const coloursOf = (item) => (item.slot === 'hair' ? { colour: look().colours.hair, trim: look().colours.ties } : item);
 
   // ---- From a file to something that can be worn -----------------------------------------
   function readModel(buffer) {
@@ -109,7 +121,7 @@
     const pictures = await Promise.all(model.images.map(async (im) => smaller(await DM.GLB.picture(im))));
     const paints = pictures.map((p, i) => {
       const used = mesh.groups.filter((g) => g.image === i).flatMap((g) => Array.from(mesh.indices.subarray(g.from, g.to)));
-      return used.length ? DM.Paint.piece(p, mesh.uvs, used) : null;
+      return used.length ? DM.Paint.piece(p, mesh.uvs, used, item.paint) : null;
     });
     const b = { mesh, paints, textures: pictures.map((p) => who.renderer.texture(p)), painted: '', parts: null, start: null };
     built.set(item.id, b);
@@ -121,12 +133,13 @@
   function tint(item, b) {
     const room = who.meshes[0].colour; // she is drawn a little darker, to leave room for stage light
     // With a picture, its cloth and trim are repainted; without, the chosen colour is the colour.
-    const plain = item.colour ? DM.Renderer.hex(item.colour) : null;
+    const { colour, trim } = coloursOf(item);
+    const plain = colour ? DM.Renderer.hex(colour) : null;
     b.parts.forEach((p) => (p.colour = (p.texture || !plain ? screen(p.own) : plain).map((v, k) => v * room[k])));
-    const key = `${item.colour || ''}|${item.trim || ''}`;
+    const key = `${colour || ''}|${trim || ''}`;
     if (key === (b.painted || '|')) return;
     b.painted = key;
-    b.paints.forEach((p, i) => p && who.renderer.texture(p.colours(item.colour, item.trim), b.textures[i]));
+    b.paints.forEach((p, i) => p && who.renderer.texture(p.colours(colour, trim), b.textures[i]));
   }
 
   // Work out where the piece sits and which bones it follows; quick: only where it sits.
@@ -155,7 +168,7 @@
     } else b.parts.forEach((p) => r.reshape(p.gpu, F.pick(s.positions, p.points, 3), F.pick(s.normals, p.points, 3)));
     tint(item, b);
     b.slot = item.slot;
-    b.close = item.slot === 'top' || item.slot === 'legs' || item.slot === 'shoes';
+    b.close = item.slot !== 'extras';
     b.drop = item.slot === 'shoes' ? Math.max(0, -F.boxOf(s.positions).lo[1]) * who.scale : 0;
   }
 
@@ -163,7 +176,7 @@
   // light shows where two folds part.
   function paintHer() {
     const l = look();
-    const long = l.wear.map((id) => [items.get(id), built.get(id)]).find(([i, b]) => i && i.slot === 'legs' && b && b.parts && DM.PieceFit.boxOf(b.positions).lo[1] < 0.25);
+    const long = wearing().map((id) => [items.get(id), built.get(id)]).find(([i, b]) => i && i.slot === 'legs' && b && b.parts && DM.PieceFit.boxOf(b.positions).lo[1] < 0.25);
     who.colours(long ? { ...l.colours, legs: long[0].colour || W.paintOf(long[0].id).main } : l.colours);
   }
 
@@ -173,12 +186,10 @@
     if (!who) return;
     const mine = ++turn;
     const her = who;
-    const l = look();
-    if (!l.wear.length) paintHer();
-    if (l.wear.length) await load();
+    await load();
+    if (mine !== turn || her !== who) return;
     const worn = [];
-    let tuck = false;
-    for (const id of l.wear) {
+    for (const id of wearing()) {
       const item = items.get(id);
       if (!item) continue;
       try {
@@ -186,15 +197,24 @@
         if (mine !== turn || her !== who) return;
         if (!b.parts) fit(item, b);
         worn.push(b);
-        if (item.slot === 'hair' && item.tuck !== false) tuck = true;
       } catch (err) {
         warn(err);
       }
     }
     if (mine !== turn || her !== who) return;
+    // Trouser cuffs go inside high shoes.
+    const legs = worn.find((b) => b.slot === 'legs');
+    const shoes = worn.find((b) => b.slot === 'shoes');
+    if (legs && (shoes || legs.tucked)) {
+      const s = shoes ? DM.PieceFit.under({ positions: legs.positions, normals: legs.normals, main: [] }, [shoes]) : legs;
+      legs.tucked = !!shoes;
+      legs.parts.forEach((p) => her.renderer.reshape(p.gpu, DM.PieceFit.pick(s.positions, p.points, 3), DM.PieceFit.pick(s.normals, p.points, 3)));
+    }
     paintHer();
-    her.wear(worn, tuck);
+    her.wear(worn);
   }
+
+  const setBald = (l, on) => (on ? (l.bald = true) : delete l.bald);
 
   const W = {
     SLOTS,
@@ -208,14 +228,25 @@
       whoId = id;
       return apply();
     },
-    usual: (zone) => (who && who.paint ? who.paint.usual(zone) : '#ffffff'),
+    // A zone's own colour, before any was chosen; null if she has none of it (no hair ties).
+    usual(zone) {
+      if (zone === 'hair' || zone === 'ties') {
+        const id = hairOf({ wear: wearing() });
+        const paint = id && W.paintOf(id);
+        if (zone === 'ties') return paint ? paint.trim : null;
+        if (paint) return paint.main;
+      }
+      return who && who.paint ? who.paint.usual(zone) : '#ffffff';
+    },
     canPaint: () => !!(who && who.paint),
     setColour(zone, hex) {
       const l = look();
       if (hex) l.colours[zone] = hex;
       else delete l.colours[zone];
       save();
-      if (who) paintHer();
+      if (!who) return;
+      paintHer();
+      if (zone === 'hair' || zone === 'ties') for (const [id, b] of built) if (b.parts && items.get(id).slot === 'hair') tint(items.get(id), b);
     },
     async list(slot) {
       await load();
@@ -223,7 +254,7 @@
     },
     get: (id) => items.get(id) || null,
     start: (id) => (built.get(id) ? built.get(id).start : null),
-    wears: (id) => look().wear.includes(id),
+    wears: (id) => wearing().includes(id),
     async wear(id, on) {
       const l = look();
       const item = items.get(id);
@@ -231,6 +262,7 @@
       const many = SLOTS.find((s) => s.id === item.slot).many;
       l.wear = l.wear.filter((x) => x !== id && (!on || many || !items.get(x) || items.get(x).slot !== item.slot));
       if (on) l.wear.push(id);
+      if (item.slot === 'hair') setBald(l, !on);
       save();
       await apply();
       emit();
@@ -239,6 +271,7 @@
     async bare(slot) {
       const l = look();
       l.wear = l.wear.filter((x) => items.get(x) && items.get(x).slot !== slot);
+      if (slot === 'hair') setBald(l, true);
       save();
       await apply();
       emit();
@@ -255,7 +288,6 @@
         triangles,
         created: new Date().toISOString(),
         colour: null,
-        tuck: true,
         fit: {},
       };
       await put(item);
@@ -329,6 +361,7 @@
       const l = look();
       l.colours = {};
       l.wear = [];
+      setBald(l, false);
       save();
       await apply();
       emit();

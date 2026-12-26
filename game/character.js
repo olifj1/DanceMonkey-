@@ -6,8 +6,8 @@
 //                                      (made by tools/rig_character.py); zones: what can be recoloured
 //   .paint                             her paint (game/paint.js), or null
 //   .colours({ hair: '#…' })           recolour her; missing ones go back to how she came
-//   .wear(pieces, tuck)                pieces to draw with her (game/wardrobe.js): [{ parts: [{ gpu,
-//                                      colour, texture }], positions, drop, close }]; tuck: her own hair in
+//   .wear(pieces)                      pieces to draw with her (game/wardrobe.js): [{ parts: [{ gpu,
+//                                      colour, texture }], positions, drop, close }]; close: it lies on her skin
 //
 // A character keeps its own proportions. Dances are stored for the standard skeleton
 // (engine/rig.js), so fit(pose) moves the body to suit: steps scale with the legs, and
@@ -74,8 +74,6 @@
     }
     c.shape = DM.PieceFit.body({
       positions: m.positions, normals: m.normals, joints: m.joints, weights: m.weights, names: model.skin.joints,
-      indices: m.indices,
-      zoneOf: (a, b, d) => (c.paint ? c.paint.at((m.uvs[a * 2] + m.uvs[b * 2] + m.uvs[d * 2]) / 3, (m.uvs[a * 2 + 1] + m.uvs[b * 2 + 1] + m.uvs[d * 2 + 1]) / 3) : ''),
     });
     return c;
   };
@@ -88,13 +86,13 @@
     this.renderer.texture(this.paint.colours(want), this.meshes[0].texture);
   };
 
-  Character.prototype.wear = function (pieces, tuck) {
+  Character.prototype.wear = function (pieces) {
     this.pieces = pieces;
     this.drop = Math.max(0, ...pieces.map((p) => p.drop || 0));
     const close = pieces.filter((p) => p.close);
-    if (!close.length && !tuck && !this.changed) return;
-    this.changed = close.length > 0 || !!tuck;
-    const s = this.changed ? DM.PieceFit.under(this.shape, close, tuck) : this.shape;
+    if (!close.length && !this.changed) return;
+    this.changed = close.length > 0;
+    const s = this.changed ? DM.PieceFit.under(this.shape, close) : this.shape;
     this.renderer.reshape(this.meshes[0].gpu, s.positions, s.normals);
   };
 

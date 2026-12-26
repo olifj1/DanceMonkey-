@@ -6,7 +6,7 @@
   const DM = window.DM;
   const App = DM.App;
   if (!App || !DM.UI || !DM.Wardrobe) return;
-  const { el, button, section, slider, toggle, seg } = DM.UI;
+  const { el, button, section, slider, seg } = DM.UI;
   const W = DM.Wardrobe;
 
   const CLOTHES = ['#25262e', '#e5484d', '#ff7a45', '#ffc53d', '#3dbb6c', '#35b8e0', '#3b6fe0', '#8b5cf6', '#ff6fae'];
@@ -106,7 +106,7 @@
       grid.append(b);
       return b;
     };
-    if (list.length) tile(s.many ? 'Nothing' : s.id === 'shoes' ? 'Barefoot' : 'Her own', !list.some((i) => W.wears(i.id)), () => W.bare(s.id));
+    if (list.length) tile(s.many ? 'Nothing' : s.id === 'shoes' ? 'Barefoot' : s.id === 'hair' ? 'No hair' : 'Her own', !list.some((i) => W.wears(i.id)), () => W.bare(s.id));
     for (const i of list) {
       const on = W.wears(i.id);
       const t = tile(i.name, on, () => (on ? openPiece(i) : W.wear(i.id, true)), on ? 'pencil' : null);
@@ -135,9 +135,9 @@
         if (start && start.guessed) b.append(el('p', 'hint', 'It wasn’t made in her place or size, so this is a guess. Move it until it fits.'));
         if (item.triangles > 40000) b.append(el('p', 'hint warn', 'It’s very detailed, so dances may stutter. Under 15,000 triangles is best.'));
         const paint = W.paintOf(id);
-        b.append(swatches('Colour', paint.main, CLOTHES, item.colour, (hex) => W.recolourPiece(id, 'colour', hex)));
-        if (paint.trim) b.append(swatches('Trim', paint.trim, CLOTHES, item.trim, (hex) => W.recolourPiece(id, 'trim', hex)));
-        if (item.slot === 'hair') b.append(toggle('Tuck her own hair in', item.tuck !== false, (on) => W.update(id, { tuck: on })));
+        // Hair takes the hair colour chosen for her, not one of its own.
+        if (item.slot !== 'hair') b.append(swatches('Colour', paint.main, CLOTHES, item.colour, (hex) => W.recolourPiece(id, 'colour', hex)));
+        if (paint.trim && item.slot !== 'hair') b.append(swatches('Trim', paint.trim, CLOTHES, item.trim, (hex) => W.recolourPiece(id, 'trim', hex)));
         b.append(section('Fit'));
         const f = item.fit;
         const move = (label, key, min, max, step, show, none = 0) => b.append(slider(label, f[key] ?? none, min, max, step, show, (v) => W.refit(id, { [key]: v })));
@@ -188,6 +188,7 @@
     body.append(tabs);
     if (W.canPaint()) {
       for (const [zone, label] of s.zones) {
+        if (!W.usual(zone)) continue;
         body.append(swatches(label, W.usual(zone), COLOURS[zone], W.look().colours[zone], (hex) => W.setColour(zone, hex)));
       }
     }

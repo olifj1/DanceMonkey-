@@ -17,4 +17,5 @@ when it is built it must cover every key marked **yes**.
 | IndexedDB `dancemonkey` → `takeInfo` | IndexedDB | content | yes (rebuildable from `takes`) | Small listing info for each take. |
 | IndexedDB `dancemonkey` → `songs` | IndexedDB | content | yes (imported songs can be large, ~1 MB a minute) | Imported songs with their beat, and beat edits to built-in songs. |
 | `dancemonkey.routines.v1` | localStorage | content | yes | Routines (blocks of moves on beats) and which one is open. |
+| `dancemonkey.dancer.v1` | localStorage | content | yes | Who dances: a built-in character or the shape avatar. |
 | `dancemonkey.play.v1` | localStorage | local | no | Song chosen in Play. |

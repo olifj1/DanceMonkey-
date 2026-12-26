@@ -99,8 +99,9 @@
     ui.end.hidden = which !== 'end';
   }
   function bodyPoint(bone, along = 1) {
-    const i = App.skel.index[bone];
-    const b = App.skel.bones[i];
+    const { skel } = App.body();
+    const i = skel.index[bone];
+    const b = skel.bones[i];
     return m4.point(mats[i], v3.scale(v3.sub(b.tail, b.head), along));
   }
   function readBest() {

@@ -78,6 +78,12 @@
       "scope": "local",
       "what": "Play choices on this device: { songId } (null = no music).",
       "writtenBy": "game/main.js"
+    },
+    "dancemonkey.dancer.v1": {
+      "store": "localStorage",
+      "scope": "content",
+      "what": "Who dances: { id }, a character from characters/library.json or 'shapes' (the shape avatar). Missing: the native dancer.",
+      "writtenBy": "game/dancers.js"
     }
   },
   "renamed": {}

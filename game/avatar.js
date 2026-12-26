@@ -38,6 +38,9 @@
     parts.forEach((p) => this.rebuild(p));
   }
 
+  // Dances are made for this skeleton, so a pose fits as it is.
+  Avatar.prototype.fit = (pose) => pose;
+
   Avatar.prototype.rebuild = function (part) {
     const old = this.built.get(part.id);
     if (old) this.renderer.release(old.gpu);

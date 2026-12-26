@@ -116,7 +116,9 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
   The card's difficulty, look and picture are new optional fields on a routine (a migration step if the format changes).
 - *First:* a picture of the list and the player for the owner to approve, before the code.
 
-### J. Importing characters
+### J. Importing characters (part done in 0.24.0)
+*Done: reading `.glb`, textures, each character's own joints and proportions, the native dancer (rigged from a Meshy model with
+`tools/rig_character.py`). Still to do: importing your own on the phone, SideScroll characters, vertex colours.*
 - **Read `.glb` files** using the reader from SideScroll (`models3d.js`, the owner's own code): shapes, colours, textures
   and forgiving bone names (`thigh` = `upperLeg`, and so on). Files too large or compressed are refused with a plain message.
 - **Renderer additions:** textures, vertex colours, two-sided drawing. Lighting and shadows work as now.
@@ -132,7 +134,8 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
 - **Storage:** new `models` and `characters` stores in the `dancemonkey` database. The shape avatar becomes the first
   character, unchanged; nothing saved is lost.
 
-### K. Smooth bending
+### K. Smooth bending (done in 0.24.0)
+*Also: shadows on the dancer herself. Still to do: tapping a smooth character, mixing in rigid hair and shoes (with L).*
 - **Skinned bodies:** up to 4 bones per point, on the 17 bones we have, in the main drawing and the shadows. Rigid characters
   keep working; one character can mix both (a smooth body with rigid hair and shoes).
 - The hand's turn is spread along the forearm when drawn, so the wrist doesn't pinch.

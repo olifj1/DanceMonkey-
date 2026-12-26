@@ -75,6 +75,8 @@
     mineTitle.hidden = !own.length;
     mineEl.replaceChildren(...own.map((d) => ownRow(d, songOf(d))));
     // Pictures last, one at a time, so the list shows at once.
+    await DM.Dancers.ready();
+    if (mine !== ticket) return;
     for (const [d, node] of [...built.map((d, i) => [d, cards.children[i]]), ...own.map((d, i) => [d, mineEl.children[i]])]) {
       await DM.Routines.loadTakes(d);
       await new Promise((r) => setTimeout(r, 0));

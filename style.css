@@ -1046,3 +1046,7 @@ body.dance .toast { bottom: calc(var(--safe-b) + 250px); }
   .player-btn { height: 72px; border-radius: 17px; font-size: 13px; }
   body.dance .toast { bottom: calc(var(--safe-b) + 116px); }
 }
+
+/* Who dances (the Avatar screen). */
+.dancer-choices { margin-bottom: 12px; min-height: 40px; }
+.dancer-choices .seg button { min-height: 40px; font-size: 15px; }

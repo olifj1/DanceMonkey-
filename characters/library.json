@@ -1,0 +1,6 @@
+{
+  "about": "Dancers built into the app. The first is the native dancer: the one everybody starts with. file: a rigged .glb (tools/rig_character.py); a changed file needs a new ?v= here and in sw.js.",
+  "characters": [
+    { "id": "native", "name": "Dancer", "file": "characters/dancer.glb?v=1", "credit": "Made with Meshy for this app" }
+  ]
+}

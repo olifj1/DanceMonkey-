@@ -10,7 +10,7 @@
   const DM = (window.DM = window.DM || {});
 
   const LOOKS = [
-    { id: 'neon', name: 'Neon', left: '#ff3fd0', right: '#27d9ff', backdrop: '#33205c', fill: '#8f86d8', ring: '#27d9ff' },
+    { id: 'neon', name: 'Neon', left: '#ff4fc4', right: '#5a9dff', backdrop: '#33205c', fill: '#8f86d8', ring: '#27d9ff' },
     { id: 'sunset', name: 'Sunset', left: '#ff8a3d', right: '#ffd34d', backdrop: '#8a3350', fill: '#c08aa0', ring: '#ffd34d' },
     { id: 'ocean', name: 'Ocean', left: '#39e6b8', right: '#5b8cff', backdrop: '#1d5a7a', fill: '#86a8d0', ring: '#5b8cff' },
     { id: 'violet', name: 'Violet', left: '#a06bff', right: '#ff5fa8', backdrop: '#54309a', fill: '#9a86d8', ring: '#ff5fa8' },

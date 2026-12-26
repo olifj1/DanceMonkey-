@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.24.0 — 26 December 2026 (plan steps J and K, first part: the native dancer)
+- **A real dancer:** a modelled girl with space buns takes the place of the block figure everywhere: the song list, the
+  player, the studio, recording and Catch the stars. She bends smoothly, with twists shared along her arms.
+- **Every dance works on her**, old and new. She's longer in the leg than the block figure, so her height and steps are
+  suited to her as she's drawn; saved dances aren't changed.
+- **Shadows on herself:** an arm now shades the body behind it, the chin the neck, a lifted knee the hip. Shadows are about
+  twice as fine, aimed at the dancer, with smoother edges. The block figure gets them too.
+- **Avatar → who dances:** *Dancer* or *Shapes* (your own block avatar, exactly as you left it).
+- *Copy the face* still uses the block figure, because the new dancer's face is painted on and can't move yet.
+- The neon look is a little bluer, and the dancer keeps some of her own colour in strong light, so skin doesn't turn green.
+
 ## 0.23.0 — 25 December 2026 (plan step I: the Dance layer)
 - **START opens a song list:** a big card for each built-in dance (song, artist, difficulty, length and a picture of your
   dancer), then *My dances*, then *Make a new dance*.

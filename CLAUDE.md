@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.23.0** (see `CHANGELOG.md`).
+Current version: **0.24.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -46,7 +46,8 @@ Current version: **0.23.0** (see `CHANGELOG.md`).
 | `play.html` | The scene. `?mode=dance` (the song list and player), `?mode=make` (the studio), `?mode=play` (the studio, opened on the Routine) or `?mode=game` (games, `&game=catch` or `face`) |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
-| `engine/renderer.js` | `DM.Renderer`: soft toon shading, fill light + 2 spotlights with shadow maps; `setLighting`, `renderShadows`, `begin`, `draw` |
+| `engine/glb.js` | `DM.GLB`: reads a `.glb` (`parse`: meshes, skin, nodes, images), `picture` |
+| `engine/renderer.js` | `DM.Renderer`: soft toon shading, fill light + 2 spotlights with shadow maps, skinned and textured meshes; `setLighting`, `renderShadows`, `begin`, `draw` |
 | `engine/rig.js` | `DM.Rig`: biped skeleton, `worldMatrices(skel, pose)`, `mirrorPose`, `blendPoses` |
 | `engine/qr.js` | `DM.QR`: QR codes made (`encode`, `draw`) plus shared tables, function patterns, Reed–Solomon |
 | `engine/qr-read.js` | `DM.QRRead`: reading a QR code from a picture (`gray`, `decode`) or a grid (`decodeGrid`) |
@@ -54,6 +55,8 @@ Current version: **0.23.0** (see `CHANGELOG.md`).
 | `game/storage.js` | `DM.Storage`: read (through migrations), write, debounced saves |
 | `game/avatar-data.js` | `DM.AvatarData`: default parts, load/save (`dancemonkey.avatar.v1`) |
 | `game/avatar.js` | `DM.Avatar`: builds a mesh per part, draws it on its bone, shadow `casters`, tap picking |
+| `game/character.js` | `DM.Character`: a skinned model that dances (`load`, `fit(pose)`, `update`, `draw`, `casters`) |
+| `game/dancers.js` | `DM.Dancers`: who dances — a character from `characters/library.json` or the shape avatar; `body`, `ready`, `choose` |
 | `game/lighting-data.js` | `DM.LightingData`: default lighting, load/save (`dancemonkey.lighting.v1`) |
 | `game/looks.js` | `DM.Looks`: ready-made lighting (`neon`, `sunset`, `ocean`, `violet`); `lighting(id)`, `plain()` |
 | `game/dances.js` | `DM.Dances`: built-in dances (`content/dances.json`); `list`, `mine(dance)` = the player's own copy |
@@ -100,11 +103,14 @@ Current version: **0.23.0** (see `CHANGELOG.md`).
 | `editors/routine-editor.js` | The Routine (the studio's main screen): transport, timeline, block / moves / routine sheets |
 | `editors/songs-editor.js` | Songs tab: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
 | `calibration-sheet.html` | The printable A4 calibration sheet (drawn from `DM.Calibrate.SHEET`) |
+| `characters/` | Built-in dancers: `library.json`, the rigged `.glb`, and `*.joints.json` (how it was rigged). A changed `.glb` needs a new `?v=` in `library.json` and `sw.js` |
 | `content/` | Built-in dances (`dances.json`: routines plus `difficulty`, `look`, `picture`) |
 | `music/` | Built-in songs (`library.json` lists them with BPM and first beat) |
 | `art/` | Artwork (the start screen). Cache-first by URL: a changed picture needs a new `?v=` (in `style.css` and `sw.js`) |
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
 | `storage-catalogue.json` | Every storage key and its scope |
+| `tools/rig_character.py` | Makes a dancer: big source model + joints → small rigged `.glb` (numpy, scipy, Pillow) |
+| `tools/test_character.js` | The dancer's file, skeleton, feet on the floor in every move, arm twist |
 | `tools/smoke_test.py` | Headless check of every page |
 | `tools/test_retarget.js` | Round-trip test of the retargeting (no camera needed) |
 | `tools/test_video_process.js` | After-filming processing against live, on made-up noisy readings with losses |
@@ -141,6 +147,18 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   the previous avatar* swaps them. A swapped-in avatar is saved with `onlySaved` so new default parts aren't
   added to it. Only raise `DESIGN` for a real new look, and say so in the PR.
 
+## Characters
+- **Who dances:** `App.body()` = `DM.Dancers.body(...)`: a `DM.Character` or the shape `DM.Avatar`; both have `skel`, `fit(pose)`, `draw`,
+  `casters`, `pick`. World matrices are always `worldMatrices(body.skel, body.fit(pose))`. While a character loads nothing is drawn;
+  if it can't load, or a face has to move (pose `'face'`), the shape avatar stands in. Choice in `dancemonkey.dancer.v1`; event `dancer`.
+- **`App.skel` is the standard skeleton** (`engine/rig.js`): recording, retargeting and moves always use it, so one dance works on
+  everyone. `fit` keeps the turns, scales root x / z by leg length (`stride`), and sets the height so the lowest sole point is as far
+  off the floor as the standard dancer's foot. It never changes the stored pose. A character's bones are in the standard order.
+- **Skin:** up to 4 bones a point, `MAX_BONES` 24, sent as 3 rows each. The file's inverse bind matrices turn the model's A-pose to our
+  T-pose. Four extra joints `twist.upperArm.*` (doesn't twist at the shoulder) and `twist.lowerArm.*` (twists with the hand) are
+  worked out in `Character.update`, not stored in dances.
+- **Making one:** `python3 tools/rig_character.py SOURCE.glb characters/x.joints.json characters/x.glb`. The source model isn't in the repo.
+
 ## Stage and lighting
 - **Cyclorama** (`game/stage.js`, `CYC`): a lathe — floor radius 4.2 m, a 1.6 m curve, wall up to 8 m. The camera
   stays inside it (`maxDist` 5.2, pitch never below the floor).
@@ -148,9 +166,12 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   (`Renderer.MAX_LIGHTS`). Left / right are as the audience sees the stage (the dancer's right). Beam = degrees
   from the centre to the edge (the editor shows the full width); soft edge blends the outer part of the beam.
 - **Shading:** a soft two-step toon response per light, faded by the beam, then `compress` rolls bright light off
-  instead of clipping. Shadow maps: 1024², depth packed into RGBA (works on every phone), back faces drawn into
-  the map, a small normal offset and slope bias against acne, 5-tap softening. Only the avatar casts shadows;
-  the cyclorama and lamps don't. Lamps don't receive shadows.
+  instead of clipping. Shadow maps: 1024², distance from the light in metres (÷ `RANGE`) packed into RGBA (works on every phone).
+  `renderShadows(casters, focus)` aims each map at a ball round the dancer (about 2 mm a texel); without a focus (a game's things
+  spread about) it covers the beam. Faces towards the light go into the map, with 4–18 mm of slack and a 6 mm normal offset, so
+  the dancer **shadows herself** (the owner asked for this: keep it). 16 smoothed samples on a character, 9 elsewhere. Only the
+  dancer and game things cast shadows; the cyclorama and lamps don't. Lamps don't receive shadows.
+- **Skin in coloured light:** the skinned shader keeps 30% of the light uncoloured, so skin doesn't turn green.
 - Changing lighting: edit the object, then `App.lightingChanged()` (re-applies and saves). The Lighting tab glides
   the camera to the 'rig' framing (`App.frame`) and back to 'dancer' when left.
 
@@ -387,9 +408,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
-  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dance` pages check the song list, player, repeat, the end, and *Edit* giving one copy. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
+  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and choosing Shapes. The `dance` pages check the song list, player, repeat, the end, and *Edit* giving one copy. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

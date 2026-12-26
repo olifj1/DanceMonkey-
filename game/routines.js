@@ -221,6 +221,22 @@
 
   // ---- Editing -----------------------------------------------------------------
   // Put a move in at `beat`, pushing later blocks along to make room.
+  // A take is being deleted: use the take it replaced, or take its block out.
+  function dropTake(id) {
+    for (const r of load().routines) {
+      r.blocks = r.blocks.filter((b) => {
+        if (b.alts) b.alts = b.alts.filter((x) => x !== id);
+        if (!isTake(b) || takeId(b) !== id) return true;
+        if (!b.alts || !b.alts.length) return false;
+        b.moveId = 'take:' + b.alts.shift();
+        return true;
+      });
+    }
+    takeCache.delete(id);
+    save();
+  }
+  // The names of the dances a take is in ('' if none).
+  const usesTake = (id) => load().routines.filter((r) => r.blocks.some((b) => isTake(b) && takeId(b) === id)).map((r) => `“${r.name}”`).join(' and ');
   function insert(routine, block) {
     const blocks = routine.blocks;
     // Inside a block: go after it.
@@ -291,6 +307,8 @@
     takeId,
     placeTake,
     swapTake,
+    dropTake,
+    usesTake,
     takeCache,
     at,
     sample,

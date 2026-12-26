@@ -1,7 +1,9 @@
-// Capture: the camera watches a dancer, the avatar copies them live, and
-// Record saves takes that can be danced in Play. The deck lists the takes
-// (each opens its sheet); while the camera runs it shows the camera view, and
-// the bar holds Record, Settings and Camera off.
+// Capture: filming a dance, live or as a video. The camera watches a dancer, the avatar
+// copies them, and Record saves clips. It holds only the clip just made (watch it, add it to
+// the routine, retake it, or keep it and carry on); every clip is in the Library, saved the
+// moment recording stops. While the camera runs the deck shows the camera view, and the bar
+// holds Record, Settings and Camera off.
+// It also processes videos, for the Library too (importFile, processVideo, processPair).
 // The camera only runs while this screen is open in Make mode.
 (function () {
   const DM = window.DM;
@@ -85,19 +87,17 @@
     if (recSong || settings.music !== 'none') DM.Music.pause();
   }
 
-  // Import a mocap file (BVH) as a take, made the same way as a camera take.
-  const fileInput = el('input');
-  fileInput.type = 'file';
-  fileInput.hidden = true; // no "accept" filter: iPhone greys out .bvh files it doesn't recognise
-  fileInput.className = 'bvh-input';
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files && fileInput.files[0];
-    fileInput.value = '';
-    if (!file) return;
-    DM.Sheet.close();
-    const name = file.name.replace(/\.[^.]+$/, '');
+  // A file chosen in the Library: a mocap file (.bvh), made into a take the same way as a
+  // camera take, or a video (from Photos or Files), processed like a filmed one.
+  async function importFile(file) {
+    const name = file.name.replace(/\.[^.]+$/, '') || 'Video';
+    if (/^video\//.test(file.type) || /\.(mp4|mov|m4v|webm)$/i.test(file.name)) {
+      if (busy) recInfo.textContent = 'Another video is being processed. Wait for it to finish, then import this one.';
+      else await processVideo(file, name);
+      return;
+    }
     if (!/\.bvh$/i.test(file.name)) {
-      recInfo.textContent = 'That isn’t a .bvh file. Choose a BVH motion file.';
+      recInfo.textContent = 'That isn’t a video or a .bvh mocap file.';
       return;
     }
     recInfo.textContent = `Importing “${name}”…`;
@@ -105,27 +105,13 @@
       const take = DM.BVH.toTake(DM.BVH.parse(await file.text()), App.skel, name);
       take.projectId = DM.Project.id();
       await DM.Takes.save(take);
-      recInfo.textContent = `Imported “${name}” (${time(take.duration)}). Tap it below to watch it.`;
+      recInfo.textContent = `Imported “${name}” (${time(take.duration)}).`;
       App.emit('takes');
     } catch (err) {
       console.warn(err);
       recInfo.textContent = `Couldn’t import “${name}”: ${err.message || err}`;
     }
-  });
-
-  // Import a video (from Photos or Files) and process it like a filmed take.
-  const videoInput = el('input');
-  videoInput.type = 'file';
-  videoInput.accept = 'video/*';
-  videoInput.hidden = true;
-  videoInput.className = 'video-input';
-  videoInput.addEventListener('change', () => {
-    const file = videoInput.files && videoInput.files[0];
-    videoInput.value = '';
-    DM.Sheet.close();
-    if (file) processVideo(file, file.name.replace(/\.[^.]+$/, '') || 'Video');
-  });
-  document.body.append(fileInput, videoInput);
+  }
 
   // Progress while a video is processed.
   const proc = el('div', 'processing card');
@@ -138,15 +124,13 @@
   const procCancel = button('Stop processing', 'btn', () => (cancelProcessing = true), 'stop');
   proc.append(procLabel, procBar, procCancel);
 
-  const takesList = el('div', 'list takes');
-
   // ---- The bar ------------------------------------------------------------------
   function bar(barEl) {
     const live = running || starting;
     if (!live) {
       startBtn = button('Start camera', 'btn primary', () => startCamera(), 'camera');
       startBtn.id = 'start-camera';
-      barEl.append(DM.Deck.titleBlock('Capture', 'Dance and the avatar copies you'), iconButton('settings', 'Camera settings', openSettings), startBtn);
+      barEl.append(DM.Deck.titleBlock('Capture', 'Film a dance'), iconButton('settings', 'Camera settings', openSettings), startBtn);
       recordBtn = null;
       return;
     }
@@ -168,20 +152,36 @@
   function render(body) {
     if (running || starting) {
       const view = el('div', 'camera-view');
-      view.append(status, rangeRow, clipDone, preview, recInfo, duoInfo);
+      view.append(status, rangeRow, latest, preview, recInfo, duoInfo);
       showRange();
       body.append(view);
       return;
     }
-    body.append(status, proc, recInfo, duoInfo, clipDone);
-    body.append(section('Takes'), takesList);
-    const imports = el('div', 'btn-row');
-    imports.append(
-      button('Import a video', 'btn', () => !busy && videoInput.click(), 'film'),
-      button('Import mocap', 'btn', () => fileInput.click(), 'file')
+    body.append(status, proc, recInfo, duoInfo, latest);
+    const linked = DM.Link.state() === 'open';
+    const how = el('p', 'hint', '');
+    const explain = () =>
+      DM.UI.setText(how, linked ? 'With two phones linked, both film a video.' : settings.recordAs === 'video'
+        ? 'Films you, then tracks every frame carefully. More accurate; takes a minute or two.'
+        : 'Records the avatar as it copies you. Ready at once.');
+    const as = DM.UI.seg([['live', 'Live'], ['video', 'Video']], linked ? 'video' : settings.recordAs, (v) => {
+      settings.recordAs = v;
+      saveSettings();
+      explain();
+    }, 'Record as');
+    as.id = 'record-as';
+    explain();
+    body.append(as, how);
+    body.append(
+      row({
+        icon: 'phone',
+        title: 'Two phones',
+        meta: linked ? (DM.Link.role() === 'director' ? 'Linked to the camera phone' : 'Linked to the director phone') : 'Link a second phone as a camera',
+        on: linked,
+        onClick: () => DM.Pair.open(),
+        chevron: true,
+      })
     );
-    body.append(imports, el('p', 'hint', 'Videos come from Photos or Files and are tracked carefully, frame by frame. Mocap files are BVH.'));
-    refreshTakes();
   }
 
   // ---- Settings sheet -----------------------------------------------------------
@@ -194,13 +194,6 @@
       icon: 'settings',
       render(b) {
         b.append(
-          row({
-            icon: 'phone',
-            title: 'Two phones',
-            meta: DM.Link.state() === 'open' ? (DM.Link.role() === 'director' ? 'Linked to the camera phone' : 'Linked to the director phone') : 'Link a second phone as a camera',
-            on: DM.Link.state() === 'open',
-            onClick: () => DM.Pair.open(),
-          }),
           chips('Camera', [['user', 'Front'], ['environment', 'Back']], settings.facing, (v) => {
             settings.facing = v;
             saveSettings();
@@ -227,11 +220,6 @@
           }),
           button('Centre me here', 'btn wide', () => DM.Live.recentre(), 'target'),
           section('Recording'),
-          chips('Record as', [['live', 'Live'], ['video', 'Video, then process']], settings.recordAs, (v) => {
-            settings.recordAs = v;
-            saveSettings();
-          }),
-          el('p', 'hint', 'Video is more accurate: every frame is tracked carefully after you stop, which takes a minute or two.'),
           music,
           chips('Clip length', [['loop', 'The Routine’s loop'], [2, '2 bars'], [4, '4 bars'], [8, '8 bars'], [16, '16 bars']], settings.clipBars, (v) => {
             settings.clipBars = v === 'loop' ? 'loop' : Number(v);
@@ -444,28 +432,67 @@
     const text = DM.Duo.status();
     if (duoInfo.textContent !== text) duoInfo.textContent = text;
   });
-  const clipDone = el('div', 'clip-done');
-  clipDone.hidden = true;
-  function clipSaved(text, from, to) {
-    clipDone.replaceChildren(
-      el('span', null, text),
-      button('Watch it', 'btn primary', () => {
+  // The clip just made. It is already in the Library; Retake replaces it, once the new one is saved.
+  const latest = el('div', 'clip-done');
+  latest.hidden = true;
+  let replacing = null; // the take a retake will replace
+  const dismiss = () => (latest.hidden = true);
+  function showLatest(take, placed) {
+    const inRoutine = placed ? ` · in the routine at ${bars(take.clip.from, take.clip.to)}` : '';
+    const words = el('div', 'clip-words');
+    words.append(el('strong', null, take.name), el('span', null, `${time(take.duration)}${inRoutine}`));
+    const act = (text, cls, icon, fn) => {
+      const b = button(text, cls, fn, icon);
+      b.setAttribute('aria-label', text);
+      return b;
+    };
+    const line = el('div', 'clip-actions');
+    line.append(
+      act('Watch', 'btn primary', 'play', () => {
+        if (!placed) return DM.Clips.open(take, true);
         stopCamera();
-        DM.Deck.open('routines');
-        if (DM.RoutineEditor && DM.RoutineEditor.showRange) DM.RoutineEditor.showRange(from, to);
-      }, 'play')
+        DM.Editors.open('routines');
+        if (DM.RoutineEditor) DM.RoutineEditor.showRange(take.clip.from, take.clip.to);
+      }),
+      ...(placed ? [] : [act('Add to routine', 'btn', 'plus', async () => {
+        stopCamera();
+        await DM.Clips.addToRoutine(take);
+      })]),
+      act('Retake', 'btn', 'reset', async () => {
+        replacing = take.id;
+        dismiss();
+        if (!running) await startCamera();
+        if (!running) {
+          // No camera: nothing is replaced.
+          replacing = null;
+          latest.hidden = false;
+        } else recInfo.textContent = 'Press Record when you’re ready. The last one is replaced.';
+      }),
+      act('Keep', 'btn', 'check', () => {
+        dismiss();
+        recInfo.textContent = 'It’s in your Library.';
+      })
     );
-    clipDone.hidden = false;
+    latest.replaceChildren(words, line);
+    latest.dataset.take = take.id;
+    latest.hidden = false;
+    recInfo.textContent = '';
+  }
+  async function captured(take, placed) {
+    const old = replacing;
+    replacing = null;
+    if (old && old !== take.id) await DM.Clips.remove(old).catch((err) => console.warn(err));
+    showLatest(take, placed);
   }
 
   // ---- Counting in and recording ---------------------------------------------------
   let watch = 0; // animation frame watching the music (count-in beats, the clip's end)
   async function beginCountdown() {
     if (!running) return;
-    clipDone.hidden = true;
+    dismiss();
     const song = settings.music === 'none' ? null : await DM.Project.song().catch(() => null);
     if (settings.recordMode === 'clip' && !song) {
-      recInfo.textContent = 'Clip needs the project’s song: choose one in Songs (and Music while recording: the project’s song).';
+      recInfo.textContent = 'Clip needs the project’s song: choose one in Library → Songs (and Music while recording: the project’s song).';
       return;
     }
     if (!song) {
@@ -589,8 +616,7 @@
       if (isClip) take.clip = { from: was.from, to: was.to };
       await DM.Takes.save(take);
       const placed = isClip && take.song && placeClip(take, take.clip, was.song);
-      recInfo.textContent = `Saved “${take.name}” (${time(take.duration)}).`;
-      if (placed) clipSaved(`Put in the routine at ${bars(was.from, was.to)}.`, was.from, was.to);
+      await captured(take, placed);
       App.emit('takes');
     } catch (err) {
       console.warn(err);
@@ -676,7 +702,7 @@
     const clip = p && p.stop !== null ? { from: p.from, to: p.to } : null;
     const name = rec.name || (await takeName(p));
     const pair = rec.pairId ? { id: rec.pairId, view: 1, start: rec.started, calib: DM.Duo.calibration() } : null;
-    processVideo(blob, name, { song: rec.song, clip, songInfo: p && p.song, pair });
+    processVideo(blob, name, { song: rec.song, clip, songInfo: p && p.song, pair, filmed: true });
   }
   async function takeName(p) {
     if (p && p.stop !== null) return `${DM.Project.active().name}: ${bars(p.from, p.to)}`;
@@ -684,8 +710,8 @@
   }
 
   // Save the video first (so nothing filmed is lost), then process it into a take.
-  // videoId: an already saved video to process again.
-  async function processVideo(blob, name, { videoId = null, song = null, projectId = null, clip = null, songInfo = null, pair = null } = {}) {
+  // videoId: an already saved video to process again. filmed: just now, in Capture.
+  async function processVideo(blob, name, { videoId = null, song = null, projectId = null, clip = null, songInfo = null, pair = null, filmed = false } = {}) {
     if (busy) return;
     busy = true;
     cancelProcessing = false;
@@ -732,11 +758,12 @@
       take.projectId = projectId || DM.Project.id();
       if (clip) take.clip = clip;
       await DM.Takes.attachVideo(take, id);
-      recInfo.textContent = `Processed “${name}” (${time(take.duration)}). Tap it below to watch it.`;
-      if (clip && take.song && songInfo && placeClip(take, clip, songInfo)) clipSaved(`Put in the routine at ${bars(clip.from, clip.to)}.`, clip.from, clip.to);
+      const placed = !!(clip && take.song && songInfo && placeClip(take, clip, songInfo));
+      if (filmed) await captured(take, placed);
+      else recInfo.textContent = `Processed “${name}” (${time(take.duration)}).`;
     } catch (err) {
       console.warn(err);
-      const kept = id ? ' The video is kept: process it from the list when you’re ready.' : '';
+      const kept = id ? ' The video is kept in the Library: process it when you’re ready.' : '';
       if (err.message === 'cancelled') recInfo.textContent = `Stopped.${kept}`;
       else if (/fetch|import|load|network|tracker/i.test(String(err.message))) recInfo.textContent = DM.Tracker.explain(err) + kept;
       else recInfo.textContent = `Couldn’t process “${name}”: ${err.message || err}.${kept}`;
@@ -756,7 +783,7 @@
     job.timer = setTimeout(() => {
       if (!waiting.delete(pairId)) return;
       recInfo.textContent = 'The second camera’s video didn’t come, so this phone’s video is processed on its own.';
-      processVideo(job.blob, job.name, { videoId: job.videoId, song: job.song, clip: job.clip, songInfo: job.songInfo });
+      processVideo(job.blob, job.name, { videoId: job.videoId, song: job.song, clip: job.clip, songInfo: job.songInfo, filmed: true });
     }, PAIR_WAIT_MS);
     waiting.set(pairId, job);
   }
@@ -765,9 +792,9 @@
     if (!job) return;
     waiting.delete(pairId);
     clearTimeout(job.timer);
-    processPair(pairId, job);
+    processPair(pairId, { ...job, filmed: true });
   });
-  async function processPair(pairId, { name = 'Take', clip = null, songInfo = null } = {}) {
+  async function processPair(pairId, { name = 'Take', clip = null, songInfo = null, filmed = false } = {}) {
     if (busy) return;
     busy = true;
     cancelProcessing = false;
@@ -790,11 +817,12 @@
       await DM.Takes.attachVideo(take, videoA.id);
       await DM.Takes.updateVideo(videoB.id, { takeId: take.id });
       const how = by === 'sheet' ? 'placed with the sheet' : 'placed from the dancer (no sheet)';
-      recInfo.textContent = `Both views put together into “${take.name}” (${time(take.duration)}, ${how}). Tap it below to watch it.`;
-      if (clip && take.song && songInfo && placeClip(take, clip, songInfo)) clipSaved(`Put in the routine at ${bars(clip.from, clip.to)}.`, clip.from, clip.to);
+      const placed = !!(clip && take.song && songInfo && placeClip(take, clip, songInfo));
+      if (filmed) await captured(take, placed);
+      recInfo.textContent = `Both views put together into “${take.name}” (${time(take.duration)}, ${how}).`;
     } catch (err) {
       console.warn(err);
-      const kept = ' Both videos are kept: try again from the list, or process one on its own.';
+      const kept = ' Both videos are kept in the Library: try again there, or process one on its own.';
       if (err.message === 'cancelled') recInfo.textContent = `Stopped.${kept}`;
       else if (/fetch|import|load|network|tracker/i.test(String(err.message))) recInfo.textContent = DM.Tracker.explain(err) + kept;
       else recInfo.textContent = `Couldn’t put the two views together: ${err.message || err}.${kept}`;
@@ -805,36 +833,45 @@
     App.emit('takes');
   }
 
-  const mb = (bytes) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
-
-  // ---- Takes list (editors/capture-takes.js) -------------------------------------
-  const takes = DM.CaptureTakes.init({ list: takesList, processVideo: (...a) => processVideo(...a), processPair: (...a) => processPair(...a), stopCamera: () => stopCamera() });
-  const refreshTakes = () => takes.refresh();
-
   // ---- Wiring -----------------------------------------------------------
   DM.Editors.register({
     id: 'capture',
-    order: 30,
+    order: 12,
     label: 'Capture',
     icon: 'camera',
     accent: '#f97362',
     bar,
     render,
-    leave: stopCamera,
+    leave() {
+      stopCamera();
+      replacing = null;
+      quiet();
+    },
   });
 
-  App.on((what) => {
-    if ((what === 'takes' || what === 'project') && takesList.isConnected) refreshTakes();
+  // Old news isn't shown again on the next visit (unless a video is still being worked on).
+  function quiet() {
+    if (!busy && !waiting.size) recInfo.textContent = '';
+  }
+  // The clip was deleted in the Library, or the phones were linked or unlinked.
+  App.on(async (what) => {
+    if (what === 'link' && DM.Editors.isOpen('capture') && !running && !starting) DM.Editors.render();
+    if (what === 'takes' && !latest.hidden && latest.dataset.take && !(await DM.Takes.get(latest.dataset.take).catch(() => true))) dismiss();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopCamera();
   });
 
-  // For the headless smoke test (no real camera there): pretend the camera runs and feed it frames.
   DM.CaptureEditor = {
     stopCamera: () => stopCamera(),
+    importFile,
+    processVideo,
+    processPair,
+    progress: () => [proc, recInfo], // what the Library shows of a video being processed
+    quiet,
+    // For the headless smoke test (no real camera there): pretend the camera runs and feed it frames.
     // As if a two-phone recording just stopped on this phone (the test can't record with two phones).
-    saveOwnPair: (blob, name, pair) => processVideo(blob, name, { pair }),
+    saveOwnPair: (blob, name, pair) => processVideo(blob, name, { pair, filmed: true }),
     facing: () => settings.facing,
     pretend() {
       running = true;

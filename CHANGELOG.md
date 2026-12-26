@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.27.0 — 26 December 2026 (Capture and Library)
+- **Capture is only for filming:** choose *Live* or *Video*, link a second phone, record. It holds just the clip you've made:
+  *Watch*, *Add to routine*, *Retake* or *Keep*. It's saved the moment you stop; *Retake* replaces it once the new one is saved.
+- **Library:** every clip, filmed or imported, this dance's first, and all your songs, under *Clips* and *Songs*. One *Import*
+  button takes videos and mocap files. Songs no longer has its own button, so there are still five.
+- **Add to routine** on any clip: one recorded to the dance's song goes where it was danced (asking first if moves are there),
+  others go after the last move.
+- **Deleting a clip** says which dances it's in and takes it out of them, instead of leaving an empty block.
+
 ## 0.26.0 — 26 December 2026 (plan steps L and M, first part: dressing the dancer)
 - **Her own place:** *My dancer* on the start screen, and *Dancer* on the dance list, go straight to dressing her, without opening
   a dance. The studio's Avatar tab is the same screen.

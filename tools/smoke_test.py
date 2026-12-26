@@ -187,9 +187,9 @@ with sync_playwright() as p:
             page.evaluate("localStorage.clear()")
         if action == 'import':
             # Import the CMU sample as a take, then dance it in Play.
-            page.evaluate("DM.Editors.open('capture')")
+            page.evaluate("DM.Library.open('clips')")
             page.wait_for_timeout(200)
-            page.locator('input.bvh-input').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'cmu_60_01_start.bvh'))
+            page.locator('input.clip-input').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'cmu_60_01_start.bvh'))
             page.wait_for_timeout(1500)
             info = page.get_by_text('Imported').all_text_contents()
             print(f'{name}: import ->', info)
@@ -285,9 +285,9 @@ with sync_playwright() as p:
             if not (55 <= n[0] <= 61 and n[1] == 133):
                 problems.append(f'{name}: video frames not walked through: {n}')
             # Importing a video offline: the video is kept and listed to process later.
-            page.evaluate("DM.Editors.open('capture')")
+            page.evaluate("DM.Library.open('clips')")
             page.wait_for_timeout(200)
-            page.locator('input.video-input').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-clip.webm'))
+            page.locator('input.clip-input').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-clip.webm'))
             page.wait_for_timeout(2500)
             info = page.locator('#deck-body .hint').all_text_contents()
             kept = [t for t in info if 'video is kept' in t]
@@ -337,14 +337,14 @@ with sync_playwright() as p:
             print(f'{name}: song, playing, dance on the beat, on the Routine ->', st)
             if st != ['builtin.seize-the-day', True, True, True]:
                 problems.append(f'{name}: music not driving the dance: {st}')
-            # A take recorded to the song plays in step with it, in its sheet in Capture.
+            # A take recorded to the song plays in step with it, in its sheet in the Library.
             page.evaluate('''async () => {
                 const rec = new DM.Takes.Recorder(DM.App.skel);
                 for (let i = 0; i <= 120; i++) rec.add(i / 30, DM.TestPoses.testDance(i / 15), []);
                 const take = rec.toTake('To the music');
                 take.song = { id: 'builtin.seize-the-day', start: 20 };
                 await DM.Takes.save(take);
-                DM.Editors.open('capture');
+                DM.Library.open('clips');
             }''')
             page.wait_for_timeout(800)
             page.locator('.take-row .row-trail .btn').first.click()
@@ -372,7 +372,7 @@ with sync_playwright() as p:
             if quiet != [False, True, None]:
                 problems.append(f'{name}: No music should play the routine without music: {quiet}')
         if action == 'songs':
-            page.evaluate("DM.Editors.open('songs')")
+            page.evaluate("DM.Library.open('songs')")
             page.wait_for_timeout(600)
             page.locator('.row[data-song]').first.click()
             page.wait_for_timeout(500)
@@ -387,7 +387,7 @@ with sync_playwright() as p:
                 problems.append(f'{name}: tempo nudge not saved: {title} {bpm}')
             page.evaluate("DM.Songs.resetBuiltIn('builtin.seize-the-day')")
             # Import a 100 BPM test song: its beat is found.
-            page.evaluate("DM.Editors.open('songs')")
+            page.evaluate("DM.Library.open('songs')")
             page.wait_for_timeout(600)
             page.locator('input[type=file][accept="audio/*"]').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-100bpm.mp3'))
             page.wait_for_timeout(3000)
@@ -575,7 +575,7 @@ with sync_playwright() as p:
         if action == 'projects':
             # A new project with no song: Songs says so; Use gives it a song; Capture records to it and lists its takes first.
             page.wait_for_timeout(800)
-            page.evaluate("DM.Project.create('Second project', null); DM.Editors.open('songs')")
+            page.evaluate("DM.Project.create('Second project', null); DM.Library.open('songs')")
             page.wait_for_timeout(800)
             hint = page.locator('#deck-body').inner_text()
             page.locator('.use-song').first.click()
@@ -586,15 +586,17 @@ with sync_playwright() as p:
                 for (let i = 0; i <= 40; i++) rec.add(i / 30, DM.TestPoses.testDance(i / 15), []);
                 const a = rec.toTake('Old take'); await DM.Takes.save(a);
                 const b = rec.toTake('Project take'); b.projectId = DM.Project.id(); await DM.Takes.save(b);
-                DM.Editors.open('capture');
+                DM.Library.open('clips');
             }''')
             page.wait_for_timeout(900)
             order = page.evaluate("[...document.querySelectorAll('.takes > *')].map(n => n.classList.contains('section-title') ? '#' + n.textContent : (n.querySelector('.row-title') || {}).textContent)")
+            page.evaluate("DM.Editors.open('capture')")
+            page.wait_for_timeout(300)
             page.click('[aria-label="Camera settings"]')
             page.wait_for_timeout(500)
             music = page.locator('#sheet-body').inner_text()
             print(f'{name}: no-song hint, song after Use, takes order, music choice ->', 'no song yet' in hint, song, order, 'Seize The Day' in music)
-            if 'no song yet' not in hint or song != 'builtin.seize-the-day' or order[:4] != ['#Second project', 'Project take', '#Other takes', 'Old take'] or 'Seize The Day' not in music:
+            if 'no song yet' not in hint or song != 'builtin.seize-the-day' or order[:4] != ['#Second project', 'Project take', '#Other clips', 'Old take'] or 'Seize The Day' not in music:
                 problems.append(f'{name}: projects wrong: {song} {order}')
         if action == 'clips':
             # A clip recorded over bars 3–4 goes into the routine as a take block; a second take
@@ -678,6 +680,45 @@ with sync_playwright() as p:
             if label != 'Clip: bar 2' or not counting['counting'] or res['clip'] != {'from': 4, 'to': 8} or not res['song'] \
                     or not res['block'] or res['block'][:2] != [4, 4] or abs(res['block'][2]) > 0.2 or not (1.5 < res['dur'] < 2.6):
                 problems.append(f'{name}: clip recording wrong: {label} {counting} {res}')
+            # Retake: the new clip takes the old one's place, in the Library and in the routine.
+            old = page.evaluate("DM.Takes.list().then((l) => l.map((t) => t.id))")
+            page.get_by_role('button', name='Retake').click()
+            page.wait_for_timeout(300)
+            page.click('#record')
+            page.evaluate('''() => { window.__feed = setInterval(() => { const t = performance.now() / 1000; DM.CaptureEditor.frame({ t, pose: DM.TestPoses.testDance(t * 2), world: [], image: null }); }, 33); }''')
+            page.wait_for_timeout(700)
+            page.wait_for_function("!DM.CaptureEditor.state().recording && !DM.CaptureEditor.state().counting && document.querySelector('.clip-done:not([hidden])')", timeout=20000)
+            page.evaluate("clearInterval(window.__feed)")
+            page.wait_for_timeout(500)
+            again = page.evaluate('''async () => { const l = await DM.Takes.list(); const b = DM.Project.active().blocks.filter((x) => String(x.moveId).startsWith('take:'));
+                return [l.length, l[0].id, b.length, b[0].moveId === 'take:' + l[0].id, (b[0].alts || []).length]; }''')
+            # Off camera, the clip is still there with its buttons; the Library lists it; a second use goes at the end.
+            page.evaluate("DM.CaptureEditor.stopCamera()")
+            page.wait_for_timeout(500)
+            buttons = page.locator('.clip-actions .btn').all_inner_texts()
+            page.screenshot(path=os.path.join(OUT, f'{name}-kept.png'))
+            page.get_by_role('button', name='Keep').click()
+            page.locator('.deck-tab[data-screen="library"]').click()
+            page.wait_for_timeout(600)
+            page.screenshot(path=os.path.join(OUT, f'{name}-library.png'))
+            listed = page.locator('.take-row').count()
+            page.evaluate('''async () => {
+                const rec = new DM.Takes.Recorder(DM.App.skel);
+                for (let i = 0; i <= 90; i++) rec.add(i / 30, DM.TestPoses.testDance(i / 15), []);
+                await DM.Takes.save(rec.toTake('No music')); DM.App.emit('takes');
+            }''')
+            page.wait_for_timeout(500)
+            end = page.evaluate("DM.Routines.length(DM.Project.active())")
+            page.locator('.take-row', has_text='No music').click()
+            page.wait_for_timeout(500)
+            page.get_by_role('button', name='Add to routine').click()
+            page.wait_for_timeout(600)
+            added = page.evaluate('''() => { const b = DM.Project.active().blocks; const x = b[b.length - 1]; return [DM.Deck.isOpen('routines'), x.beat, String(x.moveId).startsWith('take:')]; }''')
+            # Deleting a clip takes it out of the dance.
+            left = page.evaluate('''async () => { const n = DM.Project.active().blocks.length; const t = (await DM.Takes.list()).find((x) => x.name === 'No music'); await DM.Clips.remove(t.id); return n - DM.Project.active().blocks.length; }''')
+            print(f'{name}: retake (takes, blocks, in place, spares) ->', [again[0]] + again[2:], buttons, 'listed', listed, 'added', added, 'after', end, 'taken out', left)
+            if again[0] != 1 or again[1] == old[0] or again[2:] != [1, True, 0] or buttons != ['Watch', 'Retake', 'Keep'] or listed != 1 or not added[0] or added[1] < end or not added[2] or left != 1:
+                problems.append(f'{name}: retake or library wrong: {again} {buttons} {listed} {added} {left}')
         if action == 'pairing':
             # Two phones: the director shows a QR (read back from its canvas), the camera page opens its link,
             # shows an answer QR (read back too), the director takes it; the link opens; messages go both ways.
@@ -1069,7 +1110,7 @@ with sync_playwright() as p:
             st = page.evaluate('''() => [DM.App.state.mode, DM.Editors.isOpen('routines'), DM.RoutineEditor.routine().name, DM.RoutineEditor.routine().from, DM.App.state.speed, DM.App.state.mirror,
                 [...document.querySelectorAll('.deck-tab')].map((t) => t.textContent.trim()).join(), [...document.querySelectorAll('.deck-tab')].every((t) => t.scrollWidth <= t.clientWidth)]''')
             print(f'{name}: edit opens a copy in the studio ->', st)
-            if st != ['make', True, 'Seize The Day (mine)', 'dance.seize-the-day.easy', 1, False, 'Routine,Avatar,Capture,Songs,Lighting', True]:
+            if st != ['make', True, 'Seize The Day (mine)', 'dance.seize-the-day.easy', 1, False, 'Routine,Capture,Library,Avatar,Lighting', True]:
                 problems.append(f'{name}: edit wrong: {st}')
             page.screenshot(path=os.path.join(OUT, f'{name}-studio.png'))
             page.click('#scene-back')
@@ -1131,7 +1172,7 @@ with sync_playwright() as p:
             }''')
             page.wait_for_timeout(800)
         if action in ('tap', 'capture', 'take'):
-            page.evaluate(f"DM.Editors.open('{'avatar' if action == 'tap' else 'capture'}')")
+            page.evaluate(f"DM.Editors.open('{dict(tap='avatar', capture='capture', take='library')[action]}')")
             page.wait_for_timeout(200)
         if action == 'capture':
             # Starting the camera offline should give a friendly message, not a crash.

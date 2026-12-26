@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.22.0** (see `CHANGELOG.md`).
+Current version: **0.23.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -42,8 +42,8 @@ Current version: **0.22.0** (see `CHANGELOG.md`).
 ## Layout
 | Path | What |
 |---|---|
-| `index.html` | Start screen: the artwork (`art/start-dance-break.jpg`), a neon START (the studio) and a small Games button |
-| `play.html` | The scene. `?mode=make` (the studio), `?mode=play` (the studio, opened on the Routine) or `?mode=game` (games, `&game=catch` or `face`) |
+| `index.html` | Start screen: the artwork (`art/start-dance-break.jpg`), a neon START (the song list) and a small Games button |
+| `play.html` | The scene. `?mode=dance` (the song list and player), `?mode=make` (the studio), `?mode=play` (the studio, opened on the Routine) or `?mode=game` (games, `&game=catch` or `face`) |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
 | `engine/renderer.js` | `DM.Renderer`: soft toon shading, fill light + 2 spotlights with shadow maps; `setLighting`, `renderShadows`, `begin`, `draw` |
@@ -55,6 +55,9 @@ Current version: **0.22.0** (see `CHANGELOG.md`).
 | `game/avatar-data.js` | `DM.AvatarData`: default parts, load/save (`dancemonkey.avatar.v1`) |
 | `game/avatar.js` | `DM.Avatar`: builds a mesh per part, draws it on its bone, shadow `casters`, tap picking |
 | `game/lighting-data.js` | `DM.LightingData`: default lighting, load/save (`dancemonkey.lighting.v1`) |
+| `game/looks.js` | `DM.Looks`: ready-made lighting (`neon`, `sunset`, `ocean`, `violet`); `lighting(id)`, `plain()` |
+| `game/dances.js` | `DM.Dances`: built-in dances (`content/dances.json`); `list`, `mine(dance)` = the player's own copy |
+| `game/dance-ui.js` | `DM.DanceUI`: the Dance layer — song list, player, `scene-back` button |
 | `game/stage.js` | `DM.Stage`: the round cyclorama and the lamp fixtures; lamp picking |
 | `game/test-poses.js` | `DM.TestPoses`: stand, T-pose and a procedural test dance (until real moves exist) |
 | `game/retarget.js` | `DM.Retarget`: MediaPipe landmarks → rig pose (`Retargeter`), One Euro `Smoother`, `convert` (axes) |
@@ -86,8 +89,8 @@ Current version: **0.22.0** (see `CHANGELOG.md`).
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
-| `editors/deck.js` | `DM.Deck` (screens per mode, the carousel and main button, accent, full screen) and `DM.Sheet` (details sliding in from the right) |
-| `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, main?, bar?, render, flush?, enter?, leave?})`; the *Soon* screens |
+| `editors/deck.js` | `DM.Deck` (screens per mode, their buttons, accent, full screen) and `DM.Sheet` (details sliding in from the right) |
+| `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | Avatar editor |
 | `editors/capture-takes.js` | `DM.CaptureTakes`: Capture's takes list (this project's first) and the take / video sheets |
 | `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
@@ -97,6 +100,7 @@ Current version: **0.22.0** (see `CHANGELOG.md`).
 | `editors/routine-editor.js` | The Routine (the studio's main screen): transport, timeline, block / moves / routine sheets |
 | `editors/songs-editor.js` | Songs tab: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
 | `calibration-sheet.html` | The printable A4 calibration sheet (drawn from `DM.Calibrate.SHEET`) |
+| `content/` | Built-in dances (`dances.json`: routines plus `difficulty`, `look`, `picture`) |
 | `music/` | Built-in songs (`library.json` lists them with BPM and first beat) |
 | `art/` | Artwork (the start screen). Cache-first by URL: a changed picture needs a new `?v=` (in `style.css` and `sw.js`) |
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
@@ -329,7 +333,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   that range is replaced (its take goes into `alts`); `swapTake(block, take)`.
 - **Play:** `App.chooseDance('routine:<id>')` sets `state.routine` (the stored object, so edits show at once) and its
   song; `poseNow` samples it at `state.beat`, which the music drives.
-- **Routine screen** (`main`, the long button): the deck's body (`flush`) is the timeline canvas (made once in JS,
+- **Routine screen:** the deck's body (`flush`) is the timeline canvas (made once in JS,
   `#tl-canvas`) with, under it, the routine's name and *Add move* — or *Edit …* and *Done* while a block is chosen.
   Bar: play, previous / next move (`jump`), clock, loop (`loop = { on, from, to }` in beats, kept while the page is
   open; the tick seeks back to `from` at `to`), snapping. Timeline touch: with the loop on, a drag on the bar numbers
@@ -342,7 +346,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Waveform:** `DM.Songs.peaks(song)` decodes once per song (kept while the page is open), 40 peaks a second.
 
 ## Interface
-- **Modes:** two — the studio (`state.mode === 'make'`, body class `studio`) and games (`game`). There is no Play mode:
+- **Modes:** the Dance layer (`dance`: see below), the studio (`state.mode === 'make'`, body class `studio`) and games (`game`). There is no Play mode:
   watching happens in the screens (the Routine, a take's sheet, a song's sheet); `?mode=play` opens the studio on the
   Routine. `syncMusic` (old Play path) does nothing in the studio.
 - **Layout** (`style.css`): `#stage` and `.scene-ui` (Home, the full-screen button, the hint toast, the countdown, game
@@ -351,10 +355,17 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `deck` → `mini` (`body.mini`: the deck becomes a low full-width strip, `--mini-deck-h`, of the Routine's bar and
   timeline — no tabs, no foot; it opens the Routine; opening a sheet goes back to `deck`) → `full` (`body.theatre`: just
   the scene) → `deck`; event `view`.
-- **Deck** (`editors/deck.js`): a stack (`.deck-pane`: `bar` + body; the sheet) over the navigation (`.deck-nav`): a
-  carousel of the mode's screens (by `order`, *Soon* screens included) and the long button for the `main` screen
-  (`mainSub()` gives its small text). A screen has `bar` (one row of its main controls), `render`, optional `flush`,
-  `enter` / `leave` (also on mode changes), or `soon: { about, items }` instead of `render`. The last screen per mode is
+- **Dance layer** (`game/dance-ui.js`, `#dance-ui` over the scene; the deck and `.scene-top` are hidden): the list sets
+  `state.covered` (the scene isn't drawn) and draws each card with `App.snapshot(canvas, { pose, lighting, ring, view })`, using
+  the real avatar. The player sets `state.routine` itself and lets the music drive the beat. States: `stopped`, `counting`
+  (4 beats, only from the top), `playing`. `DM.Music.prime()` runs inside the tap so iPhone allows the music after the
+  count-in. Moves are always shown by **name**, as blocks (the owner's rule), never as numbers. `repeat` is one block. Built-in
+  dances are read-only: *Edit* → `DM.Dances.mine` (a routine with `from`), then the studio. `ticket` guards slow loading.
+- **Lighting looks:** `LightingData.defaults()` is the `neon` look; a built-in dance's `look` goes through `App.useLighting` (never
+  saved); the player's own dances use the saved lighting; the Avatar screen uses `Looks.plain()`.
+- **Deck** (`editors/deck.js`): a stack (`.deck-pane`: `bar` + body; the sheet) over the navigation (`.deck-nav`): a button per
+  screen of the mode, by `order`, all in view. Only register screens that work (no *Soon* tabs). A screen has `bar` (one row
+  of its main controls), `render`, optional `flush`, `enter` / `leave` (also on mode changes). The last screen per mode is
   kept in sessionStorage (`dancemonkey.deck.v1`); `DM.Deck.pick(mode, fn)` can choose the first one.
 - **Sheet:** `DM.Sheet.open({ id, title, sub, icon | swatch, render, onClose })` for details. It slides in from the right
   over the deck (`.deck.detail`), leaving `--peek` of the screen showing (`#peek-back`: tap to go back); ✕, a swipe
@@ -376,7 +387,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
-  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
+  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dance` pages check the song list, player, repeat, the end, and *Edit* giving one copy. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
 - `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking

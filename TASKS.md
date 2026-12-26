@@ -3,6 +3,18 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.23.0 the Dance layer:**
+  1. **START** opens *Pick a dance*. Each card shows your dancer. Portrait and landscape; scrolling is smooth.
+  2. Tap *Seize The Day*. Count of four, then **the music starts by itself** (if it says *Tap ▶ to start the music*, tell me).
+  3. The move's name shows large, with the next one. Are the named blocks easy to read and tap? Drag them sideways; tap one.
+  4. **Repeat** keeps to one move: is the jump back smooth, in time with the music? **Slower** twice, **Mirror**.
+  5. Turn the phone while it plays. Drag to turn the camera. Is she hidden by the controls at any point?
+  6. At the end: *Well done!* The phone shouldn't go to sleep while it plays.
+  7. **Edit** → your own copy in the studio. Change it, tap ‹ : it's in *My dances* and plays with your changes; the original is
+     unchanged. *Make a new dance* opens an empty one.
+  8. **Studio:** the five buttons all fit and are easy to hit. Avatar screen is in white light.
+  9. **Lighting:** if yours is the old grey, Lighting → *Reset all lighting* gives the neon.
+  10. **The real test:** can your daughter start a dance, slow it down and start another without help?
 - **0.1.0 first look** (if not done yet):
   1. Add to Home Screen from Safari and open from the icon: start page with Play and Make.
   2. **Play:** she dances; drag to turn, pinch to zoom; pause, ½× ¾× 1× and Mirror work; portrait and landscape.
@@ -182,16 +194,15 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   the project's song is at the top; *Use* on another makes it the project's song (the Routine follows).
 
 ## Next
-*Plan of works: layers, characters and wardrobe* in `docs/PLAN.md`, in order. Each step is its own PR:
-1. **I. The Dance layer:** song list, simple player, tidier studio. First a picture of both for the owner to approve.
-2. **J. Importing characters:** `.glb` files, textures, each character's own joints, SideScroll characters.
-3. **K. Smooth bending:** skinned bodies, in the drawing and the shadows.
-4. **L. The wardrobe:** rows, items, colours and hiding rules from SideScroll; stand-in clothes.
-5. **M. The dressing screen.**
-6. **N. Backup and export.**
-7. **O. Real content:** the finished dancer and clothes, three to five routines (needs the two-phone test first).
-8. **P. Looks:** lighting looks, stages, camera shots.
-9. **Q. Sharing by file**, then decide about a community.
+*Plan of works: layers, characters and wardrobe* in `docs/PLAN.md`, in order. Each step is its own PR (I, the Dance layer, is done):
+1. **J. Importing characters:** `.glb` files, textures, each character's own joints, SideScroll characters.
+2. **K. Smooth bending:** skinned bodies, in the drawing and the shadows.
+3. **L. The wardrobe:** rows, items, colours and hiding rules from SideScroll; stand-in clothes.
+4. **M. The dressing screen.**
+5. **N. Backup and export.**
+6. **O. Real content:** the finished dancer and clothes, three to five routines (needs the two-phone test first).
+7. **P. Looks:** lighting looks, stages, camera shots.
+8. **Q. Sharing by file**, then decide about a community.
 
 Other tasks, not in the plan's order:
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview

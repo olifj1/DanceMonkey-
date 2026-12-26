@@ -70,7 +70,7 @@
     "dancemonkey.routines.v1": {
       "store": "localStorage",
       "scope": "content",
-      "what": "Routines: { version, seeded, current, routines: [{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }] }. Beats count from the song's first downbeat.",
+      "what": "Routines: { version, seeded, current, routines: [{ id, name, songId, from?, blocks: [{ moveId, beat, beats, mirror }] }] }. from: the built-in dance it was copied from. Beats count from the song's first downbeat.",
       "writtenBy": "game/routines.js"
     },
     "dancemonkey.play.v1": {

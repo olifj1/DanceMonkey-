@@ -161,7 +161,12 @@
     accent: '#a78bfa',
     bar,
     render,
-    leave: () => App.select(null),
+    // Plain white light, so colours are seen as they are.
+    enter: () => App.useLighting(() => DM.Looks.plain()),
+    leave() {
+      App.useLighting(null);
+      App.select(null);
+    },
   });
 
   App.on((what) => {

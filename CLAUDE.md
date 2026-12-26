@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.26.0** (see `CHANGELOG.md`).
+Current version: **0.27.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -91,7 +91,7 @@ Current version: **0.26.0** (see `CHANGELOG.md`).
 | `game/music.js` | `DM.Music`: one `<audio>` player (`load`, `play`, `pause`, `seek`, `time`, `setRate`, `setLoop`); event `blocked` |
 | `game/moves.js` | `DM.Moves`: the test moves (made in code), `pose(move, b)` (feet on the floor + `air`), `raw`, `grounded`, posing `helpers` |
 | `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
-| `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `demo`, `current` |
+| `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
@@ -100,13 +100,14 @@ Current version: **0.26.0** (see `CHANGELOG.md`).
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`); the shape avatar's parts |
 | `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time |
-| `editors/capture-takes.js` | `DM.CaptureTakes`: Capture's takes list (this project's first) and the take / video sheets |
+| `editors/clips.js` | `DM.Clips`: the list of clips (takes and unprocessed videos, this project's first), their sheets, `addToRoutine`, `remove` (also out of routines) |
+| `editors/library-editor.js` | `DM.Library`: the Library screen, *Clips* and *Songs*, and the one Import picker (`open('clips' | 'songs')`, `isOpen`) |
 | `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
-| `editors/capture-editor.js` | Capture tab: camera, live copying, recording and the takes list; floating camera view and bar |
+| `editors/capture-editor.js` | Capture: camera, live copying, recording, the clip just made; also `DM.CaptureEditor.importFile` / `processVideo` / `processPair` / `progress` for the Library |
 | `editors/lighting-editor.js` | Lighting tab |
 | `editors/timeline.js` | `DM.Timeline`: the canvas strip (bar numbers, waveform, blocks, playhead) and its touch handling |
 | `editors/routine-editor.js` | The Routine (the studio's main screen): transport, timeline, block / moves / routine sheets |
-| `editors/songs-editor.js` | Songs tab: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
+| `editors/songs-editor.js` | `DM.SongsPanel`, the Library's Songs: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
 | `calibration-sheet.html` | The printable A4 calibration sheet (drawn from `DM.Calibrate.SHEET`) |
 | `characters/` | Built-in dancers: `library.json`, the rigged `.glb`, and `*.joints.json` (how it was rigged). A changed `.glb` needs a new `?v=` in `library.json` and `sw.js` |
 | `content/` | Built-in dances (`dances.json`: routines plus `difficulty`, `look`, `picture`) |
@@ -281,7 +282,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 ## Projects
 - A **project** is a routine (`game/routines.js`) plus its song; the active one is `DM.Routines.current()` (kept in
   `dancemonkey.routines.v1` → `current`). `DM.Project` changes it and emits `project`; the Routine, Capture and Songs
-  screens listen. Takes and videos carry `projectId` (optional; older ones have none and list under *Other takes*).
+  screens listen. Takes and videos carry `projectId` (optional; older ones have none and list under *Other clips*).
+- **Capture and Library:** Capture holds only the clip just made (`latest`); it is saved at once, and `replacing` is the take a retake
+  removes after the new one is saved. Everything else is in the Library. In the app's words a take is a *clip*.
 - Capture's *Music while recording* is `settings.music` = `'project'` (the project's song) or `'none'`.
 - `DM.Project.cursor = { beat, loop }` is written by the Routine screen (playhead, loop range) for recording from there.
   `DM.Project.range({ mode, bars })` turns it into beats to record (`free`: from the playhead's bar, `to: null`; `clip`:
@@ -425,7 +428,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   that an avatar saved before a redesign is kept and can be swapped back, the capture screen, and that the
   CMU sample imports and dances, a game round (a star at the hand scores, no mirroring), switching to Copy the face and scoring three faces, and video processing (walks `tools/fixtures/test-clip.webm`
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
-  beat, a take stays in step with its song, *No music* stops it) and the Songs tab (tempo edit saved and reset, a
+  beat, a take stays in step with its song, *No music* stops it) and the Library’s Songs (tempo edit saved and reset, a
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
   block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and choosing Shapes. The `dressing` page checks colours and a piece from the dance list, the cards redrawn, and both kept. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.

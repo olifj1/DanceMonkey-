@@ -3,6 +3,14 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.27.0 Capture and Library** (older steps below that say *takes list* or *Songs tab* now mean the Library):
+  1. All your old clips, videos and songs are in **Library**.
+  2. **Capture → Live:** record. The clip appears with Watch, Add to routine, Retake and Keep; is there enough camera view left?
+  3. **Retake**, then record again: only the new one is in the Library. Retake, then leave without recording: the old one is kept.
+  4. **Capture → Video:** the same, after processing.
+  5. **Library → Import:** a video from Photos, a video from Files and a `.bvh`. Are all three selectable?
+  6. **Add to routine** from a clip with and without music. **Delete** one that's in a dance: it says so, and the block goes.
+  7. Library → **Songs**: play, *Use*, add a song, fix a beat, as before.
 - **0.26.0 dressing the dancer:**
   1. Start screen → **My dancer** opens her straight away; the house goes back. *Start* → **Dancer** opens the same place; ‹ goes
      back to the dances.

@@ -179,6 +179,40 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
   care because children use the app. That's a separate plan, with proper advice on the rules, once sharing by file has shown
   people want it.
 
+### The owner's notes (26 Dec 2026): steps R to V
+*Proposed order, each its own PR. Not agreed yet.*
+
+**R. Motion capture: hands and arms.** Checked on the CMU sample in the repo, not on the owner's own clips.
+- *Hands:* our side. The file's palms roll by 60 to 80°; ours by 0°. `BVH.toTake` gives the index and little finger the same point, so the
+  roll is lost (bending at the wrist survives). Fix: place them either side of the hand using the hand joint's own turn. Clips already
+  imported kept the same two points, so they must be imported again.
+- *Arms in the body:* mostly our side. Only the directions of the arms are copied, and her build differs from the performer's (shoulder width ÷
+  arm length: 0.93 in the file's skeleton, 0.53 on her). On the sample her forearms or wrists go into her body in most frames looked at, up to 6 cm. Fix: after a dance is fitted to
+  her (`Character.fit`), swing an arm out just enough to clear her chest, waist and hips (and a thick top), smoothly, never changing the stored
+  dance. Deliberate touches (hands on hips, claps) must still look like touching.
+
+**S. The player and cameras.**
+- *The player* shows the studio's timeline: waveform, the dance's named blocks moving under a playhead, drag to scrub. No add buttons, no tabs.
+  The same `DM.Timeline`, read-only. Slow, mirror and repeat stay.
+- *Dance cam / Free cam:* one button, named after the camera in use. Dance cam faces her and follows her (later: the dance's own camera blocks).
+  Dragging or pinching switches to Free; tapping the button goes back. In Free, two fingers pan as well as zoom, so the
+  point it turns round moves. The camera stays inside the stage. The same in the studio.
+
+**T. One card per dance, and a lighting list.**
+- *Now:* editing a built-in dance makes a copy, *(mine)*, so its lighting changes the copy, and deleting the copy leaves the original as it was.
+- *Instead:* the player's version takes the original's place on the list: one card. *Back to the original* replaces *Delete* on it.
+  The file in the app is still never changed; making a version the built-in one for everybody is step N's export.
+- *Lighting list:* *Save this lighting* under a name; use it on any dance; rename, update, delete. One is marked as the **base**, which every dance
+  uses unless it has its own. A dance either follows a saved lighting (changes to it show everywhere) or has its own copy.
+- *Dressing her:* the same list there, so clothes are seen in stage light (the plain stage stays one of the choices).
+
+**U. Light and camera blocks on the timeline.** Two thin tracks under the dance: *Lights* and *Camera*. A block is a saved lighting or a camera
+shot, shown by name, placed, dragged and stretched like a move. Neighbours blend over an adjustable time (or cut). Gaps use the dance's own lighting and
+the Dance cam. To keep the timeline small, only the track being edited is full height. Needs S and T.
+
+**V. Fingers.** She has none that move: each hand is one bone. Needs finger bones in the rig, and few sources have finger data (the sample
+has almost none). A few ready-made hand shapes (open, fist, point, peace) as blocks may be worth more than real capture.
+
 ### Order and testing
 - I comes first: it's the biggest improvement for the least risk. J to M follow in order. N can move earlier if useful.
 - The two-phone test can happen at any time and doesn't hold up I to N.
@@ -197,7 +231,7 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
 ### Decisions to make (the default is used unless the owner says otherwise)
 - **The dancer's style:** default, a stylised teenager like the figure on the start screen.
 - **Body shape:** default, players change hair, clothes and colours, not body shape. Different bodies are different characters.
-- **Swinging hair:** default, later. It needs extra bones and simple physics.
+- **Swinging hair:** done in 0.31.0 (`game/swing.js`).
 - **The avatar's part sliders:** default, kept for the shape avatar, moved one level down.
 
 ## Plan of works: projects, clip recording and two-phone capture (agreed 14 Dec 2026)

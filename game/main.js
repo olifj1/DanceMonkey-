@@ -356,6 +356,7 @@
     if (ring) stage.setAccent(ring);
     const body = dancer();
     const mats = DM.Rig.worldMatrices(body.skel, body.fit(pose));
+    if (body.swing) body.swing(mats, null);
     renderer.renderShadows(body.casters(mats), around(body, mats));
     renderer.begin(new DM.OrbitCamera(view).matrices(out.width / out.height));
     stage.draw(null, 0);
@@ -493,6 +494,7 @@
     const body = dancer();
     const mats = DM.Rig.worldMatrices(body.skel, body.fit(pose));
     lastMats = mats;
+    if (body.swing) body.swing(mats, dt);
     for (const l of layers) l.update && l.update(dt, mats);
 
     // The camera keeps the dancer in view as they move about the stage.

@@ -3,6 +3,10 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.31.0 swinging ponytail:**
+  1. **My dancer → Hair → Braided ponytail**, then **Dance**. Does the swing look right: too floppy, too stiff, too slow?
+  2. A dance with a spin or star jumps, and a mocap clip: does the hair go through her face, hood or back anywhere?
+  3. Pause mid-dance: the hair settles. Jump to another move: it doesn't fly across the stage.
 - **0.30.0 jacket, tee, cargo trousers, ponytail:**
   1. **My dancer → Top:** put on *Varsity jacket*, then *Flash tee*. Tap each again to change *Colour* and *Trim*. Any lag?
   2. **Legs → Cargo trousers** and **Hair → Braided ponytail**, with the high-tops. Change her skin colour: the partings follow.
@@ -258,6 +262,10 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 7. **P. Looks:** lighting looks, stages, camera shots.
 8. **Q. Sharing by file**, then decide about a community.
 
+Then the owner's notes of 26 Dec 2026, in `docs/PLAN.md` → *The owner's notes* (proposed order, waiting for his yes):
+**R** mocap hands and arms, **S** the player and cameras, **T** one card per dance and a lighting list, **U** light and camera blocks,
+**V** fingers.
+
 Other tasks, not in the plan's order:
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview
   looping); they appear in the moves sheet next to the test moves.
@@ -276,10 +284,10 @@ Other tasks, not in the plan's order:
 - **Editor help:** ⓘ texts in one dictionary, as in SideScroll.
 - **Inline colour picker:** port SideScroll's `colour-picker.js` so iPhone's full-screen picker isn't used.
 - **Add / remove avatar parts:** new parts from a shape list, duplicate, delete (with mirrored pairs).
-- **Lighting extras:** more than two lights, coloured backdrop washes, a "Shadow softness" setting, saved lighting looks.
+- **Lighting extras:** more than two lights, coloured backdrop washes, a "Shadow softness" setting.
 
 ## Later
 - Song sections (Intro / Verse / Chorus) marked on the song itself.
 - Puppet mode and gesture buttons for players in Play.
-- Spring physics for ponytails and skirts (needs extra bones).
+- Swinging skirts, hood cords and loose cloth (the ponytail is done: `game/swing.js`).
 - Backing dancers. Rewards.

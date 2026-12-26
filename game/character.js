@@ -7,7 +7,8 @@
 //   .paint                             her paint (game/paint.js), or null
 //   .colours({ hair: '#…' })           recolour her; missing ones go back to how she came
 //   .wear(pieces)                      pieces to draw with her (game/wardrobe.js): [{ parts: [{ gpu,
-//                                      colour, texture }], positions, drop, close }]; close: it lies on her skin
+//                                      colour, texture }], positions, drop, close, swing }]; close: it lies on her
+//                                      skin; swing: hair that moves (game/swing.js)
 //
 // A character keeps its own proportions. Dances are stored for the standard skeleton
 // (engine/rig.js), so fit(pose) moves the body to suit: steps scale with the legs, and
@@ -145,16 +146,21 @@
     });
   };
 
+  // Swinging hair, once a frame; dt null: hanging still (a picture).
+  Character.prototype.swing = function (mats, dt) {
+    for (const p of this.pieces) if (p.swing) p.swing.step(mats, dt);
+  };
+
   Character.prototype.casters = function (mats) {
     this.update(mats);
     const out = this.meshes.map((m) => ({ gpu: m.gpu, model: m4.ident(), bones: this.bones }));
-    for (const p of this.pieces) for (const m of p.parts) out.push({ gpu: m.gpu, model: m4.ident(), bones: this.bones, doubleSided: true });
+    for (const p of this.pieces) for (const m of p.parts) out.push({ gpu: m.gpu, model: m4.ident(), bones: p.swing ? p.swing.bones : this.bones, doubleSided: true });
     return out;
   };
   Character.prototype.draw = function (mats) {
     this.update(mats);
     for (const m of this.meshes) this.renderer.draw(m.gpu, m4.ident(), m.colour, { bones: this.bones, texture: m.texture });
-    for (const p of this.pieces) for (const m of p.parts) this.renderer.draw(m.gpu, m4.ident(), m.colour, { bones: this.bones, texture: m.texture, doubleSided: true });
+    for (const p of this.pieces) for (const m of p.parts) this.renderer.draw(m.gpu, m4.ident(), m.colour, { bones: p.swing ? p.swing.bones : this.bones, texture: m.texture, doubleSided: true });
   };
   Character.prototype.pick = () => null; // one piece: nothing to pick yet
 

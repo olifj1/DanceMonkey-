@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.27.0** (see `CHANGELOG.md`).
+Current version: **0.28.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -110,12 +110,14 @@ Current version: **0.27.0** (see `CHANGELOG.md`).
 | `editors/songs-editor.js` | `DM.SongsPanel`, the Library's Songs: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
 | `calibration-sheet.html` | The printable A4 calibration sheet (drawn from `DM.Calibrate.SHEET`) |
 | `characters/` | Built-in dancers: `library.json`, the rigged `.glb`, and `*.joints.json` (how it was rigged). A changed `.glb` needs a new `?v=` in `library.json` and `sw.js` |
+| `wardrobe/` | Built-in clothes: `library.json` and one small `.glb` each (`tools/clean_piece.py`). A changed file needs a new `?v=` there and in `sw.js` |
 | `content/` | Built-in dances (`dances.json`: routines plus `difficulty`, `look`, `picture`) |
 | `music/` | Built-in songs (`library.json` lists them with BPM and first beat) |
 | `art/` | Artwork (the start screen). Cache-first by URL: a changed picture needs a new `?v=` (in `style.css` and `sw.js`) |
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/rig_character.py` | Makes a dancer: big source model + joints → small rigged `.glb` (numpy, scipy, Pillow) |
+| `tools/clean_piece.py` | Makes a piece small enough to ship (one shrunk picture, only the paint it uses) |
 | `tools/paint_zones.py` | Makes `characters/x.zones.png`: which paint is hair, skin … |
 | `tools/make_test_pieces.py`, `tools/test_pieces.js` | Made-up pieces (`tools/fixtures/pieces`) and the checks of paint and fitting |
 | `tools/test_character.js` | The dancer's file, skeleton, feet on the floor in every move, arm twist |
@@ -171,8 +173,11 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   repaints the whole texture on the CPU (`Paint.repaint`, a table per zone), only when a colour changes.
 - **Pieces** are unskinned `.glb` files in the **source model's** space (A-pose, feet on y = 0), which is also the body mesh's own space, so
   they share her bones and bind matrices. `weights` blends the nearest body points allowed for the slot (`FOLLOWS`: a skirt never
-  follows a hand), then smooths them over the cloth; hair and extras are rigid. `under` pulls skin in 7 mm beneath clothes and lays
+  follows a hand), then smooths them over the cloth; hair and extras are rigid. `place` keeps a piece where it was made, but `seat` moves tops and legs onto her if their middles
+  are over 1.5 cm out. `under` pulls skin in beneath clothes (7 mm, more where she stands out of them, only where covered) and lays
   hair on `SKULL` under a hair piece. Fit changes: positions at once, weights 250 ms after the finger stops.
+- **A piece's colours:** `Paint.piece` splits its picture into plain cloth and colourful trim (`item.colour`, `item.trim`). `paintHer` gives her
+  leggings the colour of long trousers over them. Built-in pieces (`builtIn`, `file`) store only the player's changes.
 - A new character needs its own `zones` picture (`paint_zones.py` assumes dark hair, purple ties, white clothes) and `SKULL`.
 
 ## Stage and lighting

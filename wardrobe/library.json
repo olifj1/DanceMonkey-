@@ -1,0 +1,6 @@
+{
+  "_note": "Built-in clothes, hair, shoes and extras (game/wardrobe.js). Made small with tools/clean_piece.py. slot: hair, top, legs, shoes or extras. A changed file needs a new ?v= here and in sw.js.",
+  "pieces": [
+    { "id": "builtin.dance-trousers", "name": "Dance trousers", "slot": "legs", "file": "wardrobe/dance-trousers.glb?v=1", "triangles": 5357 }
+  ]
+}

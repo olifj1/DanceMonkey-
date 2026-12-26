@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.28.0 — 26 December 2026 (the first real clothes)
+- **Dance trousers**, built in: *My dancer* → Legs. Dark with purple piping; the cloth and the trim each take any colour.
+- **Pieces line themselves up:** a top or trousers cut from a figure standing a little in front or behind is moved onto her.
+- **Better hiding of what's underneath:** her body is pulled in just as far as it stood out of the clothes, only where they cover
+  her. Under long trousers her leggings take the trousers' colour, so nothing light shows between folds.
+- **Any piece with a picture can be recoloured**, dark ones too, and gets a *Trim* colour if it has coloured stripes or piping.
+- Built-in pieces keep the player's colours and fit, and can't be renamed or deleted.
+
 ## 0.27.0 — 26 December 2026 (Capture and Library)
 - **Capture is only for filming:** choose *Live* or *Video*, link a second phone, record. It holds just the clip you've made:
   *Watch*, *Add to routine*, *Retake* or *Keep*. It's saved the moment you stop; *Retake* replaces it once the new one is saved.

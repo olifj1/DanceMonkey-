@@ -35,6 +35,8 @@ const CORE_SHELL = [
   './characters/library.json',
   './characters/dancer.glb?v=1',
   './characters/dancer.zones.png?v=1',
+  './wardrobe/library.json',
+  './wardrobe/dance-trousers.glb?v=1',
   './game/looks.js',
   './game/lighting-data.js',
   './game/stage-setup.js',

@@ -1,4 +1,4 @@
-// Songs: the music to dance to. Add songs from Files; the beat is found for
+// Songs (in the Library): the music to dance to. Add songs from Files; the beat is found for
 // you. Each song's sheet lets it be checked by ear and eye (a click on every
 // beat, the avatar dancing in time, four dots counting the bar) and corrected:
 // nudge the tempo, tap along, move the first beat, or tap on a "1".
@@ -125,16 +125,10 @@
   });
   document.body.append(fileInput);
 
-  function bar(barEl) {
-    const add = button('Add', 'btn primary', () => fileInput.click(), 'plus');
-    add.setAttribute('aria-label', 'Add a song from Files');
-    barEl.append(DM.Deck.titleBlock('Songs', 'Music to dance and record to'), add);
-  }
-
   async function render(body) {
     const my = ++renders;
     const songs = await DM.Songs.list();
-    if (my !== renders || !DM.Editors.isOpen('songs')) return;
+    if (my !== renders || !DM.Library.isOpen('songs')) return;
     // The project's song first; the others can be swapped in.
     const project = DM.Project.active();
     const mine = project && project.songId;
@@ -184,7 +178,7 @@
   let openId = null;
   async function openSong(id) {
     const song = await DM.Songs.get(id);
-    if (!song || !DM.Editors.isOpen('songs')) return;
+    if (!song || !DM.Library.isOpen('songs')) return;
     openId = id;
     DM.Sheet.open({
       id: 'song',
@@ -318,16 +312,8 @@
     }
   }
 
-  App.on((what) => what === 'project' && DM.Editors.isOpen('songs') && DM.Editors.render());
+  App.on((what) => what === 'project' && DM.Library.isOpen('songs') && DM.Editors.render());
 
-  DM.Editors.register({
-    id: 'songs',
-    order: 40,
-    label: 'Songs',
-    icon: 'notes',
-    accent: '#34d399',
-    bar,
-    render,
-    leave: () => stopPreview(),
-  });
+  // Shown in the Library (editors/library-editor.js).
+  DM.SongsPanel = { render, add: () => fileInput.click(), leave: () => stopPreview() };
 })();

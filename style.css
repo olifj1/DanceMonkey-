@@ -648,10 +648,23 @@ button.row:active { background: var(--surface-3); }
 /* Where Capture records: from the playhead (Free) or a range of bars (Clip). */
 .range-row { display: flex; align-items: center; gap: 8px; }
 .range-row .range-text { flex: 1; text-align: center; font-weight: 600; color: var(--text); font-size: 14px; }
-.clip-done { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line-2);
-  border-radius: 12px; background: var(--surface-2); }
+.clip-done { padding: 12px; margin-bottom: 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface-2); }
 .clip-done[hidden] { display: none; }
-.clip-done span { flex: 1; font-size: 14px; }
+.clip-words { display: flex; flex-direction: column; min-width: 0; }
+.clip-words strong { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clip-words span { font-size: 13.5px; color: var(--text-2); }
+.clip-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.clip-actions .btn { flex: 1 1 auto; padding: 0 10px; }
+/* The clip just made takes the place of the bar picker, so the camera view keeps its room. */
+.camera-view:has(.clip-done:not([hidden])) .range-row { display: none; }
+/* Over the camera view there is little room: icons only, on one line. */
+.camera-view .clip-done { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 0; }
+.camera-view .clip-done[hidden] { display: none; }
+.camera-view .clip-words { flex: 1; }
+.camera-view .clip-actions { margin: 0; flex-wrap: nowrap; gap: 6px; }
+.camera-view .clip-actions .btn { flex: none; width: 40px; padding: 0; }
+.camera-view .clip-actions .btn span { display: none; }
+.library-tabs { flex: 1; max-width: 200px; }
 .deck-bar #record-mode { flex: none; }
 .processing { margin: 0 0 12px; }
 .processing-label { font-size: 13.5px; font-weight: 600; margin-bottom: 8px; }
@@ -1050,3 +1063,45 @@ body.dance .toast { bottom: calc(var(--safe-b) + 250px); }
 /* Who dances (the Avatar screen). */
 .dancer-choices { margin-bottom: 12px; min-height: 40px; }
 .dancer-choices .seg button { min-height: 40px; font-size: 15px; }
+
+/* ---------- Dressing the dancer ---------- */
+/* On its own (mode 'dancer') there is one screen, so no row of screen buttons. */
+body.dressing .deck-nav { display: none; }
+body.dressing .deck-body { padding-bottom: calc(var(--safe-b) + 16px); }
+.start-more { display: flex; gap: 10px; }
+.dance-head { gap: 10px; }
+.dance-head h1 { flex: 1; min-width: 0; }
+@media (max-width: 430px) { .dance-head h1 { font-size: 27px; } }
+.dance-dancer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 48px;
+  padding: 0 16px 0 13px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #1d1833;
+  color: var(--text);
+  font-weight: 700;
+}
+.slots { margin-bottom: 14px; }
+.slots button { flex: 1 1 auto; min-height: 40px; padding: 0 4px; }
+.paints { display: flex; flex-wrap: wrap; gap: 9px; padding: 3px; }
+.paint {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paint);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
+}
+.paint.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.paint.any { overflow: hidden; background: conic-gradient(#ff5a5a, #ffd23d, #45d17a, #38c6ff, #7a5cff, #ff5ac8, #ff5a5a); }
+.paint.any.on { overflow: visible; }
+.paint.any input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.piece .icon { margin-left: auto; opacity: 0.8; }
+.hint.warn { color: #ffc46b; }
+@media (orientation: landscape) { .deck-bar .seg button { padding: 0 7px; font-size: 13px; } }

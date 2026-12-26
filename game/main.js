@@ -1,7 +1,8 @@
-// The play page: one scene, three modes.
+// The play page: one scene, four modes.
 //   Dance (?mode=dance) the song list and the player (game/dance-ui.js); START opens it.
 //   The studio (?mode=make; ?mode=play opens it on the Routine): the routine,
 //                      the avatar, capture, songs, lighting … as screens of the deck.
+//   My dancer (?mode=dancer) the Avatar screen on its own: no dance open, no tabs.
 //   Games (?mode=game) the games.
 // (Inside, the studio is still called mode 'make'.)
 // The deck (editors/deck.js) holds each mode's screens; they talk to the scene
@@ -45,15 +46,16 @@
   applyLighting();
   // Set the stage as the open dance has it: the same as when it's played (game/dance-ui.js).
   function useSetup() {
-    const setup = DM.StageSetup.of(DM.Project && DM.Project.active());
+    const setup = DM.StageSetup.of(state.mode === 'dancer' ? null : DM.Project && DM.Project.active());
     Object.keys(lighting).forEach((k) => delete lighting[k]);
     Object.assign(lighting, setup.lighting);
-    if (state.mode === 'make') stage.setAccent(setup.ring);
+    if (inScene()) stage.setAccent(setup.ring);
     applyLighting();
   }
 
   const state = {
-    mode: 'make', // 'dance' (the song list and player), 'make' (the studio) or 'game'
+    mode: 'make', // 'dance' (the song list and player), 'make' (the studio), 'dancer' (dressing her) or 'game'
+    from: null, // the mode this one was opened from (null: the start screen)
     covered: false, // the song list covers the scene: don't draw it
     playing: true,
     speed: 1,
@@ -76,6 +78,10 @@
     selectedLight: null, // light id, in the Lighting tab
     bothLights: true, // edit the left and right spotlights together
   };
+
+  let started = false; // a mode has been opened
+  // The scene with the deck under it, not a game.
+  const inScene = () => state.mode === 'make' || state.mode === 'dancer';
 
   const listeners = new Set();
   const layers = new Set();
@@ -144,9 +150,11 @@
       return () => layers.delete(layer);
     },
     // Camera framings: 'dancer' (the usual view), 'rig' (wide, showing the lamps),
-    // 'behind' (over the dancer's shoulder, for games).
+    // 'behind' (over the dancer's shoulder, for games), 'head' and 'feet' (dressing her).
     frame(view) {
       if (view === 'face') camera.glideTo({ yaw: 0, pitch: 0.04, dist: 1.25, fov: 0.5, target: [camera.target[0], 1.24, camera.target[2]] });
+      else if (view === 'head') camera.glideTo({ target: [camera.target[0], 1.2, camera.target[2]], yaw: 0.3, pitch: 0.06, dist: 1.75, fov: 0.6 });
+      else if (view === 'feet') camera.glideTo({ target: [camera.target[0], 0.3, camera.target[2]], yaw: 0.45, pitch: 0.2, dist: 2, fov: 0.6 });
       else if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [camera.target[0], 1.0, camera.target[2]] });
       else if (view === 'show') {
         // The player: the whole screen, with the controls over the bottom of it.
@@ -286,10 +294,20 @@
       emit('pose');
     },
     setMode(mode) {
-      state.mode = mode === 'game' || mode === 'dance' ? mode : 'make';
+      const before = state.mode;
+      state.mode = ['game', 'dance', 'dancer'].includes(mode) ? mode : 'make';
+      state.from = started && before !== state.mode ? before : null;
+      started = true;
+      if (state.mode === 'dancer') {
+        // Nothing of the last dance: "Dance" is the test dance.
+        state.routine = null;
+        state.clip = null;
+        state.dance = 'test';
+      }
       state.covered = false;
       document.body.classList.toggle('dance', state.mode === 'dance');
-      document.body.classList.toggle('studio', state.mode === 'make');
+      document.body.classList.toggle('studio', inScene());
+      document.body.classList.toggle('dressing', state.mode === 'dancer');
       document.body.classList.toggle('game', state.mode === 'game');
       const url = new URL(location.href);
       url.searchParams.set('mode', state.mode);
@@ -348,9 +366,9 @@
     applyLighting();
   };
   DM.App = App;
-  App.on((what) => (what === 'project' || (what === 'mode' && state.mode === 'make')) && useSetup());
+  App.on((what) => (what === 'project' || (what === 'mode' && inScene())) && useSetup());
   // The space above the deck changed shape (another view, or the phone turned): stay close, same angle.
-  const refit = () => state.mode === 'make' && !(DM.Editors && DM.Editors.isOpen('lighting')) && App.frame('fit');
+  const refit = () => inScene() && !(DM.Editors && DM.Editors.isOpen('lighting')) && App.frame('fit');
   App.on((what) => what === 'view' && requestAnimationFrame(refit));
   window.addEventListener('resize', () => requestAnimationFrame(refit));
 
@@ -399,7 +417,7 @@
   // ---- Tap to select a part (Make mode) --------------------------------
   let lastMats = null;
   camera.onTap = (x, y, w, h) => {
-    if (state.mode !== 'make' || !lastMats) return;
+    if (!inScene() || !lastMats) return;
     const ray = camera.ray(x, y, w, h);
     if (DM.Editors && DM.Editors.isOpen('lighting')) {
       App.selectLight(stage.pick(ray));
@@ -498,7 +516,7 @@
     for (const l of layers) l.draw && l.draw(renderer, pulse);
 
     let highlight = null;
-    if (state.mode === 'make' && state.selected && DM.Editors && DM.Editors.isOpen('avatar')) {
+    if (inScene() && state.selected && DM.Deck && (DM.Deck.isOpen('avatar') || DM.Deck.isOpen('dancer'))) {
       const sel = partById(state.selected);
       if (sel) highlight = new Set(App.editTargets(sel).map((p) => p.id));
     }

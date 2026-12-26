@@ -1,5 +1,6 @@
-// Avatar editor: choose who dances (a character, or your own shape avatar). With the
-// shape avatar: tap a part (on the avatar or in the list) and its sheet opens
+// Avatar editor, in the studio and as a place of its own (mode 'dancer', from the start screen
+// and the dance list). With a character: her colours and clothes (editors/dressing.js). With the
+// shape avatar (chosen under the … button): tap a part (on the avatar or in the list) and its sheet opens
 // with its colour, size and position. Left and right parts change together
 // unless "Both sides" is off.
 (function () {
@@ -42,11 +43,14 @@
     { i: 2, label: 'Back / front', min: -0.3, max: 0.3 },
   ];
 
+  const isOpen = () => DM.Editors.isOpen('avatar') || (App.state.mode === 'dancer' && DM.Deck.isOpen('dancer'));
+
   function bar(barEl) {
+    const shapes = DM.Dancers.isShapes();
     barEl.append(
-      DM.Deck.titleBlock('Avatar', DM.Dancers.isShapes() ? 'Tap a part to change it' : 'Who dances'),
+      DM.Deck.titleBlock(App.state.mode === 'dancer' ? 'Dancer' : 'Avatar', shapes ? 'Tap a part to change it' : 'In every dance'),
       seg([['stand', 'Stand'], ['tpose', 'T-pose'], ['dance', 'Dance']], App.state.pose, (v) => App.setPose(v), 'Pose'),
-      ...(DM.Dancers.isShapes() ? [iconButton('more', 'Avatar options', openOptions)] : [])
+      iconButton('more', 'More', openOptions)
     );
   }
 
@@ -54,14 +58,15 @@
   const choices = el('div', 'dancer-choices');
   async function showChoices() {
     const all = [...(await DM.Dancers.list()), { id: DM.Dancers.SHAPES, name: 'Shapes' }];
-    choices.replaceChildren(seg(all.map((c) => [c.id, c.name]), DM.Dancers.id(), (id) => DM.Dancers.choose(id), 'Who dances'));
+    choices.replaceChildren(seg(all.map((c) => [c.id, c.name]), DM.Dancers.id(), (id) => {
+      DM.Sheet.close();
+      DM.Dancers.choose(id);
+    }, 'Who dances'));
   }
 
   function render(body) {
-    body.append(choices);
-    showChoices();
     if (!DM.Dancers.isShapes()) {
-      body.append(el('p', 'hint', 'She’s one model, so her parts can’t be changed. Choose Shapes to build a dancer of your own from simple parts.'));
+      DM.Dressing.render(body);
       return;
     }
     for (const g of GROUPS) {
@@ -84,10 +89,23 @@
   function openOptions() {
     DM.Sheet.open({
       id: 'avatar-options',
-      title: 'Avatar',
-      sub: 'The whole avatar',
+      title: 'More',
+      sub: 'The whole dancer',
       icon: 'user',
       render(b) {
+        b.append(section('Who dances'), choices);
+        showChoices();
+        if (!DM.Dancers.isShapes()) {
+          b.append(
+            el('p', 'hint', 'Shapes is a dancer you build yourself from simple parts.'),
+            button('Put her back to how she came', 'btn wide', async () => {
+              if (!confirm('Go back to her own colours and take off everything added? The pieces stay in your list.')) return;
+              await DM.Wardrobe.reset();
+              DM.Sheet.close();
+            }, 'reset')
+          );
+          return;
+        }
         if (App.hasPreviousAvatar()) {
           b.append(
             button('Swap with the previous avatar', 'btn wide', () => {
@@ -170,28 +188,35 @@
   // Choosing colours for the shape avatar needs plain white light; otherwise the dance's stage stays.
   const light = () => App.useLighting(DM.Dancers.isShapes() ? () => DM.Looks.plain() : null);
 
-  DM.Editors.register({
-    id: 'avatar',
-    order: 20,
+  const look = () => (DM.Dancers.isShapes() ? App.frame('dancer') : DM.Dressing.look());
+  const screen = {
     label: 'Avatar',
     icon: 'user',
     accent: '#a78bfa',
     bar,
     render,
-    enter: light,
+    enter() {
+      light();
+      look();
+    },
     leave() {
       App.useLighting(null);
       App.select(null);
+      if (App.state.mode === 'make') App.frame('dancer');
     },
-  });
+  };
+  DM.Editors.register({ ...screen, id: 'avatar', order: 20 });
+  DM.Editors.register({ ...screen, id: 'dancer', mode: 'dancer' });
 
   App.on((what) => {
-    if (!DM.Editors.isOpen('avatar')) return;
+    if (!isOpen()) return;
     if (what === 'dancer') {
       light();
+      look();
       App.select(null);
       DM.Editors.render();
     }
+    if (what === 'wardrobe') DM.Editors.render();
     if (what === 'select') {
       const part = App.state.selected && App.partById(App.state.selected);
       if (part) partSheet(part);

@@ -1,0 +1,100 @@
+// The dancer's paint and the pieces she wears: node tools/test_pieces.js
+// Uses the real dancer and the made-up pieces in tools/fixtures/pieces (tools/make_test_pieces.py).
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..');
+global.window = global;
+window.DM = {};
+for (const f of ['engine/math.js', 'engine/glb.js', 'game/paint.js', 'game/piece-fit.js']) eval(fs.readFileSync(path.join(root, f), 'utf8'));
+DM.Renderer = { hex: (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) };
+let bad = 0;
+let count = 0;
+const check = (name, ok, more = '') => {
+  count++;
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok ' : 'BAD'} ${name}${more !== '' ? ` (${more})` : ''}`);
+};
+const read = (f) => {
+  const b = fs.readFileSync(path.join(root, f));
+  return DM.GLB.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+};
+const F = DM.PieceFit;
+
+// ---- Paint
+const Z = DM.Paint.ZONES;
+const from = Uint8ClampedArray.from([60, 35, 28, 255, 120, 80, 60, 255, 240, 235, 245, 255, 10, 20, 30, 255]);
+const zones = Uint8Array.from([Z.indexOf('hair'), Z.indexOf('hair'), Z.indexOf('top'), 0]);
+const usual = Z.map((z) => (z === 'hair' ? [60, 35, 28] : [240, 235, 245]));
+const to = new Uint8ClampedArray(16);
+DM.Paint.repaint(from, to, zones, usual, Z.map((z) => (z === 'hair' ? [220, 174, 92] : null)));
+check('a zone’s usual colour becomes the new one', Math.abs(to[0] - 220) < 2 && Math.abs(to[1] - 174) < 2 && Math.abs(to[2] - 92) < 2, [...to.slice(0, 3)]);
+check('lighter strands stay lighter', to[5] > to[1] && to[6] > to[2]);
+check('other zones and the face are left alone', [...to.slice(8)].join() === [...from.slice(8)].join());
+
+// ---- Fitting
+const her = read('characters/dancer.glb');
+const m = her.meshes[0];
+const names = her.skin.joints;
+const body = F.body({ ...m, names, zoneOf: () => '' });
+const tops = (w, i) => {
+  let b = 0;
+  for (let k = 1; k < 4; k++) if (w.weights[i * 4 + k] > w.weights[i * 4 + b]) b = k;
+  return names[w.joints[i * 4 + b]];
+};
+const fitted = {};
+for (const [file, slot] of [['skirt', 'legs'], ['loose-top', 'top'], ['boots', 'shoes'], ['bob', 'hair'], ['faraway', 'legs']]) {
+  const mesh = F.join(read(`tools/fixtures/pieces/${file}.glb`).meshes);
+  const start = F.place(body, mesh, slot);
+  const s = F.shape(mesh, start, {});
+  const w = F.weights(body, mesh, s.positions, slot);
+  fitted[file] = { mesh, start, s, w, box: F.boxOf(s.positions) };
+  let sums = true;
+  for (let i = 0; i < s.positions.length / 3; i++) sums = sums && Math.abs(w.weights[i * 4] + w.weights[i * 4 + 1] + w.weights[i * 4 + 2] + w.weights[i * 4 + 3] - 1) < 1e-3;
+  check(`${file}: every point follows her (weights add up to 1)`, sums);
+  check(`${file}: ${file === 'faraway' ? 'brought to her' : 'left where it was made'}`, start.guessed === (file === 'faraway'));
+}
+const near = (a, b) => a.every((v, k) => Math.abs(v - b[k]) < 0.05);
+const far = fitted.faraway.box;
+check('a piece in centimetres, off to one side and lying down lands on her legs', near(far.mid, body.box.legs.mid) && Math.abs(far.size[1] - body.box.legs.size[1] * 1.06) < 0.01, far.mid.map((v) => v.toFixed(2)));
+const used = (f, fn) => {
+  const { s, w } = fitted[f];
+  for (let i = 0; i < s.positions.length / 3; i++) if (!fn(tops(w, i), s.positions.subarray(i * 3, i * 3 + 3))) return false;
+  return true;
+};
+check('the skirt never follows an arm or a hand', used('skirt', (b) => /^(hips|spine|upperLeg|lowerLeg)/.test(b)));
+check('each boot follows its own foot', used('boots', (b, p) => /^(foot|lowerLeg)/.test(b) && b.endsWith(p[0] > 0 ? '.L' : '.R')));
+check('the sleeves follow the arms', !used('loose-top', (b) => !/pperArm/.test(b)));
+check('hair follows the head', used('bob', (b) => b === 'head'));
+// Between the legs the skirt shares both, with no jump from one point to the next.
+{
+  const { mesh, w } = fitted.skirt;
+  const row = (i) => names.map((n, b) => [0, 1, 2, 3].reduce((sum, k) => sum + (w.joints[i * 4 + k] === b ? w.weights[i * 4 + k] : 0), 0));
+  let worst = 0;
+  for (let t = 0; t < mesh.indices.length; t += 3) {
+    const [a, b] = [row(mesh.indices[t]), row(mesh.indices[t + 1])];
+    worst = Math.max(worst, a.reduce((sum, v, k) => sum + Math.abs(v - b[k]), 0) / 2);
+  }
+  check('the skirt’s cloth doesn’t tear (largest jump between neighbours)', worst < 0.4, worst.toFixed(2));
+}
+check('thick soles reach below her feet', fitted.boots.box.lo[1] < -0.03);
+{
+  const u = F.under(body, [fitted['loose-top'].s], false);
+  let moved = 0;
+  let most = 0;
+  for (let i = 0; i < u.positions.length; i += 3) {
+    const d = Math.hypot(u.positions[i] - m.positions[i], u.positions[i + 1] - m.positions[i + 1], u.positions[i + 2] - m.positions[i + 2]);
+    if (d > 1e-6) moved++;
+    most = Math.max(most, d);
+  }
+  check('her body is drawn in a little under a top, and only there', moved > 300 && moved < m.positions.length / 6 && most < 0.008, `${moved} points`);
+}
+const grown = F.boxOf(F.shape(fitted.skirt.mesh, fitted.skirt.start, { size: 1.5, y: 0.1 }).positions);
+check('size and moves work about the piece’s middle', Math.abs(grown.size[0] / fitted.skirt.box.size[0] - 1.5) < 0.01 && Math.abs(grown.mid[1] - fitted.skirt.box.mid[1] - 0.1) < 1e-3);
+{
+  // 40,000 loose triangles: more points than one mesh can hold.
+  const all = Uint32Array.from({ length: 120000 }, (_, i) => i);
+  const parts = F.split(0, all.length, all);
+  check('a big model is cut into drawable parts', parts.length === 2 && parts.every((p) => p.points.length <= 65535) && parts.reduce((n, p) => n + p.indices.length, 0) === 120000);
+}
+console.log(`${count - bad} of ${count} passed`);
+process.exit(bad ? 1 : 0);

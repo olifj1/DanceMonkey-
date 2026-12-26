@@ -3,6 +3,25 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.27.0 Capture and Library** (older steps below that say *takes list* or *Songs tab* now mean the Library):
+  1. All your old clips, videos and songs are in **Library**.
+  2. **Capture → Live:** record. The clip appears with Watch, Add to routine, Retake and Keep; is there enough camera view left?
+  3. **Retake**, then record again: only the new one is in the Library. Retake, then leave without recording: the old one is kept.
+  4. **Capture → Video:** the same, after processing.
+  5. **Library → Import:** a video from Photos, a video from Files and a `.bvh`. Are all three selectable?
+  6. **Add to routine** from a clip with and without music. **Delete** one that's in a dance: it says so, and the block goes.
+  7. Library → **Songs**: play, *Use*, add a song, fix a beat, as before.
+- **0.26.0 dressing the dancer:**
+  1. Start screen → **My dancer** opens her straight away; the house goes back. *Start* → **Dancer** opens the same place; ‹ goes
+     back to the dances.
+  2. Change her hair, hair ties, skin, top and leggings. Any lag after a tap? Try the rainbow circle and drag about in it.
+  3. Go back to the dances: every card shows her new look. Play one, and open the studio: the same.
+  4. Close the app fully and reopen: she's kept her look.
+  5. **Legs → Add a 3D piece:** choose a `.glb` from Files (are `.glb` files selectable, not grey?). It appears on her; tap
+     **Dance**. Does it tear, or does skin poke through? *Looser* should help.
+  6. Try hair, a top and shoes. Move and size one, close the app, reopen: kept.
+  7. The … button: *Dancer* / *Shapes* still swap, and *Put her back to how she came* works.
+  8. Play a whole dance with several pieces on: still smooth?
 - **0.25.0 the same stage in the studio:**
   1. Play a dance, tap **Edit**: same lighting, ring colour and angle. Try the orange one too.
   2. **Lighting → Look:** tap through the looks. Go back and play the dance: it has the look you chose. Other dances don't change.

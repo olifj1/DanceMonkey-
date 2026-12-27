@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.34.0 — 27 December 2026 (the new dance screen, two cameras)
+- **Dance screen:** the song's waveform and the dance's named blocks flow past a playhead in the middle. Drag to move through the song (it plays on when
+  you let go), tap a block to go to it, pinch to zoom. Slower, play, repeat and mirror stay.
+- **Dance cam and Free cam**, on the dance screen and in the studio. Dance cam faces her and keeps with her. Move the view and it's Free cam; tap the button
+  to go back.
+
 ## 0.33.2 — 27 December 2026 (the grey strip, properly)
 - **The grey strip** along the bottom, which also cut off the dance list's buttons, should be gone on every screen: the page now asks for the whole screen, which
   is what the iPhone needs.

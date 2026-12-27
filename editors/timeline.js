@@ -6,6 +6,9 @@
 //     selected() -> block | null, onSelect(block | null), onOpen(block),
 //     onScrub(beat, done), onChange(block), totalBeats(),
 //     loop() -> { on, from, to } (beats), onLoop(range) })
+//   follow: true           only for watching (the player): the playhead stays in the middle and the dance flows
+//                          past it; drag anywhere to move through the song, tap a block for onSelect. No bar
+//                          numbers. The block being danced stands out.
 //   tl.setPeaks(peaks)   the waveform ({ perSecond, data }) or null
 //   tl.frame()           call every animation frame: redraws only when something changed
 //
@@ -29,7 +32,9 @@
     constructor(canvas, opts) {
       this.canvas = canvas;
       this.o = opts;
-      this.ppb = 12; // pixels per beat (a bar is 48 px)
+      this.follow = !!opts.follow;
+      this.ruler = this.follow ? 0 : RULER;
+      this.ppb = this.follow ? 20 : 12; // pixels per beat (a bar is 48 px)
       this.start = -1; // the beat at the left edge
       this.peaks = null;
       this.dirty = true;
@@ -69,6 +74,10 @@
       return this.start + x / this.ppb;
     }
     clampView() {
+      if (this.follow) {
+        this.start = this.o.beat() - this.width / 2 / this.ppb;
+        return;
+      }
       const span = this.width / this.ppb;
       const max = Math.max(this.minBeat(), this.o.totalBeats() - span * 0.6);
       this.start = Math.max(this.minBeat() - 1, Math.min(max, this.start));
@@ -88,10 +97,11 @@
     }
     // The blocks are 30–40 px tall; the waveform gets the rest (up to 56 px).
     trackH() {
-      return Math.max(30, Math.min(40, Math.round((this.height - RULER - GAP) * 0.45)));
+      const most = this.follow ? 48 : 40;
+      return Math.max(30, Math.min(most, Math.round((this.height - this.ruler - GAP) * (this.follow ? 0.5 : 0.45))));
     }
     waveH() {
-      return Math.max(14, Math.min(56, this.height - RULER - GAP - this.trackH() - 4));
+      return Math.max(14, Math.min(56, this.height - this.ruler - GAP - this.trackH() - 4));
     }
     // Scroll just enough to show a beat that's out of view.
     reveal(beat) {
@@ -99,7 +109,7 @@
       if (x < 0 || x > this.width - 20) this.show(beat);
     }
     trackTop() {
-      return RULER + this.waveH() + GAP;
+      return this.ruler + this.waveH() + GAP;
     }
 
     blockAt(x) {
@@ -133,8 +143,15 @@
       }
       if (this.pointers.size > 2) return;
       const g = { type: 'pan', x0: p.x, y0: p.y, moved: false, start0: this.start };
+      if (this.follow) {
+        g.type = 'flow';
+        g.beat0 = this.o.beat();
+        g.block = p.y >= this.trackTop() ? this.blockAt(p.x) : null;
+        this.g = g;
+        return;
+      }
       const loop = this.o.loop && this.o.loop();
-      if (loop && loop.on && p.y < RULER + 6) {
+      if (loop && loop.on && p.y < this.ruler + 6) {
         const xf = this.xOf(loop.from);
         const xt = this.xOf(loop.to);
         if (Math.abs(p.x - xf) < 16) g.type = 'loop-from';
@@ -199,7 +216,11 @@
         this.dirty = true;
         return;
       }
-      if (g.type === 'scrub') this.scrub(p.x, false);
+      if (g.type === 'flow') {
+        g.beat = Math.max(0, Math.min(this.o.totalBeats(), g.beat0 - dx / this.ppb));
+        this.o.onScrub(g.beat, false);
+        this.dirty = true;
+      } else if (g.type === 'scrub') this.scrub(p.x, false);
       else if (g.type === 'pan') {
         this.start = g.start0 - dx / this.ppb;
         this.clampView();
@@ -236,7 +257,15 @@
         return;
       }
       this.g = null;
+      if (g.type === 'flow' && g.moved) {
+        this.o.onScrub(g.beat, true);
+        return;
+      }
       if (cancelled) return;
+      if (g.type === 'flow') {
+        if (g.block) this.o.onSelect(g.block);
+        return;
+      }
       if (g.type === 'scrub') {
         this.scrub(this.local(e).x, true);
         return;
@@ -260,8 +289,9 @@
       const h = this.height;
       if (!w || !h) return;
       const beat = this.o.beat();
+      if (this.follow) this.clampView();
       // Keep the playhead in view while playing (unless a finger is on the strip).
-      if (this.o.playing() && !this.g) {
+      if (!this.follow && this.o.playing() && !this.g) {
         const x = this.xOf(beat);
         if (x > w * 0.85 || x < 0) this.show(beat);
       }
@@ -294,17 +324,19 @@
       // Colours: the screen's accent for the playhead and the music.
       const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#60a5fa';
       // Background: the song's length is lighter than beyond it.
-      g.fillStyle = '#0f1116';
-      g.fillRect(0, 0, w, h);
+      if (!this.follow) {
+        g.fillStyle = '#0f1116';
+        g.fillRect(0, 0, w, h);
+      }
       const x0 = Math.max(0, this.xOf(this.minBeat()));
       const x1 = Math.min(w, this.xOf(total));
-      g.fillStyle = '#161920';
-      g.fillRect(x0, RULER, Math.max(0, x1 - x0), h - RULER);
+      g.fillStyle = this.follow ? 'rgba(255,255,255,0.05)' : '#161920';
+      g.fillRect(x0, this.ruler, Math.max(0, x1 - x0), h - this.ruler);
 
       // Waveform.
       if (song && this.peaks) {
         const { perSecond, data } = this.peaks;
-        const mid = RULER + WAVE / 2;
+        const mid = this.ruler + WAVE / 2;
         const spb = 60 / song.bpm;
         g.fillStyle = accent;
         g.globalAlpha = 0.45;
@@ -321,7 +353,7 @@
       } else if (song) {
         g.fillStyle = '#6d7282';
         g.font = '12px -apple-system, system-ui, sans-serif';
-        g.fillText('Reading the music…', 8, RULER + WAVE / 2 + 4);
+        g.fillText('Reading the music…', 8, this.ruler + WAVE / 2 + 4);
       }
 
       // Beat and bar lines; bar numbers far enough apart to read.
@@ -337,18 +369,18 @@
         if (!bar && ppb < 7) continue;
         g.strokeStyle = bar ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)';
         g.beginPath();
-        g.moveTo(x, bar ? 0 : RULER);
+        g.moveTo(x, bar ? 0 : this.ruler);
         g.lineTo(x, h);
         g.stroke();
-        if (bar && (b / 4) % every === 0) {
+        if (this.ruler && bar && (b / 4) % every === 0) {
           g.fillStyle = '#8a90a0';
-          g.fillText(String(b / 4 + 1), x + 4, RULER / 2 + 1);
+          g.fillText(String(b / 4 + 1), x + 4, this.ruler / 2 + 1);
         }
       }
       g.strokeStyle = 'rgba(255,255,255,0.08)';
       g.beginPath();
-      g.moveTo(0, RULER + 0.5);
-      g.lineTo(w, RULER + 0.5);
+      g.moveTo(0, this.ruler + 0.5);
+      g.lineTo(w, this.ruler + 0.5);
       g.moveTo(0, top - GAP / 2);
       g.lineTo(w, top - GAP / 2);
       g.stroke();
@@ -365,7 +397,8 @@
         const x = bx0 + 1;
         const bw = Math.max(2, bx1 - bx0 - 2);
         g.fillStyle = move ? move.colour : '#888';
-        g.globalAlpha = sel && sel !== b ? 0.55 : 0.92;
+        const on = this.follow && playBeat >= b.beat && playBeat < b.beat + b.beats;
+        g.globalAlpha = this.follow ? (on ? 1 : 0.5) : sel && sel !== b ? 0.55 : 0.92;
         roundRect(g, x, top + 2, bw, bh, 8);
         g.fill();
         g.globalAlpha = 1;
@@ -388,8 +421,10 @@
         g.rect(x + 2, top, Math.max(0, bw - 4 - (sel === b ? HANDLE : 0)), bh + 4);
         g.clip();
         g.fillStyle = '#0a0b0f';
-        g.font = '650 12.5px -apple-system, system-ui, sans-serif';
-        g.fillText((b.mirror ? '⇆ ' : '') + (move ? move.name : 'Missing move'), x + 6, top + 2 + bh / 2);
+        g.font = this.follow ? '700 15px ui-rounded, -apple-system, system-ui, sans-serif' : '650 12.5px -apple-system, system-ui, sans-serif';
+        // While it's danced, its name stays in view as the block slides by.
+        const nx = this.follow ? Math.min(Math.max(x + 9, 8), x + bw - g.measureText(move ? move.name : '').width - 9) : x + 6;
+        g.fillText((b.mirror ? '⇆ ' : '') + (move ? move.name : 'Missing move'), Math.max(x + 6, nx), top + 2 + bh / 2);
         g.restore();
         if (sel === b) {
           g.lineWidth = 2.5;
@@ -423,7 +458,7 @@
           g.stroke();
         }
       }
-      if (!r.blocks.length) {
+      if (!r.blocks.length && !this.follow) {
         g.fillStyle = '#8a90a0';
         g.font = '13px -apple-system, system-ui, sans-serif';
         g.fillText('Empty: press “Add move” to put a move here.', 12, top + bh / 2 + 2);
@@ -439,9 +474,9 @@
         g.fillRect(lx0, 0, lx1 - lx0, top - GAP);
         g.globalAlpha = 1;
         g.fillRect(lx0, 0, lx1 - lx0, 4);
-        for (const x of [lx0, lx1]) {
+        for (const x of this.follow ? [] : [lx0, lx1]) {
           g.fillRect(Math.round(x) - 1, 0, 2, top - GAP);
-          roundRect(g, x - 5, 2, 10, RULER - 4, 4);
+          roundRect(g, x - 5, 2, 10, this.ruler - 4, 4);
           g.fill();
         }
       }

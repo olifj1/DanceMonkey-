@@ -86,6 +86,7 @@ const CORE_SHELL = [
   './game/main.js',
   './editors/icons.js',
   './editors/ui-kit.js',
+  './game/cam.js',
   './editors/deck.js',
   './editors/editor-shell.js',
   './editors/move-picker.js',

@@ -3,6 +3,12 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.34.0 dance screen and cameras:**
+  1. Open a dance: waveform and named blocks flow past the middle. In time with the music? Smooth?
+  2. Drag the strip back and forward, let go: it plays on from there. Tap a block. *Repeat* one.
+  3. Turn, pinch and slide the view: the button says *Free cam*. Tap it: back to *Dance cam*, facing her. The same in the studio's Routine.
+  4. A dance that travels across the floor: does Dance cam keep up?
+  5. Sideways too: she's clear of the controls.
 - **0.33.2 the grey strip:** close the app fully and open it again (twice, so the new version is in). Start screen, dance list, a dance, the studio: does each reach
   the very bottom, all buttons whole? It may grow into place in the first second. If a strip is still there: does it go when the phone is turned sideways
   and back?
@@ -284,7 +290,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 8. **Q. Sharing by file**, then decide about a community.
 
 Then the owner's notes of 26 Dec 2026, in `docs/PLAN.md` → *The owner's notes* (order agreed 27 Dec 2026):
-**R** mocap hands and arms and **V** fingers are done (0.32.0); next **S** the player and cameras (two-finger slide done in 0.33.0), **T** one card per dance and a lighting list, **U** light and camera blocks.
+**R** mocap hands and arms and **V** fingers are done (0.32.0); **S** the player and cameras (0.34.0); next **T** saved lights and one card per dance, then **N** backup, **U1** the lights track, **U2** saved cameras and their track.
 
 Other tasks, not in the plan's order:
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview

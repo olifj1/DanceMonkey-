@@ -1,0 +1,99 @@
+// Lights as pictures: a card for each saved light, with the dancer standing in it.
+//   DM.LightCards.grid({ on, pick(id), hold?(id) })   a grid; on: the id chosen
+//   DM.LightCards.menu(id, { done(id | null) })       rename, copy or delete one (done: what to show next)
+//   DM.LightCards.save(lighting, name?)               asks for a name and keeps it: a promise of the light, or null
+// The pictures are drawn one at a time once the card is showing, and kept until the dancer or the light changes.
+(function () {
+  const DM = window.DM;
+  const App = DM.App;
+  if (!App || !DM.Lights) return;
+  const { el, button } = DM.UI;
+  const drawn = new Map(); // light (as text) -> picture
+  App.on((what) => ['dressed', 'dancer', 'wardrobe'].includes(what) && drawn.clear());
+
+  function picture(lighting) {
+    const key = JSON.stringify(lighting);
+    if (!drawn.has(key)) {
+      const c = el('canvas');
+      c.width = 150;
+      c.height = 165;
+      const high = App.body().tall ? App.body().tall() : 1.5;
+      App.snapshot(c, {
+        pose: DM.TestPoses.stand(), lighting, ring: lighting.ring,
+        view: { target: [0, high / 2, 0], yaw: 0, pitch: 0.06, dist: (high + 0.2) / (2 * Math.tan(0.375)), fov: 0.75 },
+      });
+      drawn.set(key, c.toDataURL('image/jpeg', 0.8));
+    }
+    return drawn.get(key);
+  }
+
+  let queue = [];
+  let busy = false;
+  async function draw() {
+    if (busy) return;
+    busy = true;
+    await DM.Dancers.ready();
+    while (queue.length) {
+      const [im, id] = queue.shift();
+      await new Promise((r) => setTimeout(r, 0));
+      if (im.isConnected) im.src = picture(DM.Lights.lighting(id));
+    }
+    busy = false;
+  }
+
+  function grid({ on, pick, hold }) {
+    const cards = el('div', 'outfits lights');
+    for (const l of DM.Lights.list()) {
+      const c = button('', 'outfit' + (l.id === on ? ' on' : ''), () => pick(l.id));
+      c.dataset.light = l.id;
+      c.setAttribute('aria-pressed', l.id === on ? 'true' : 'false');
+      const im = el('img');
+      im.alt = '';
+      im.draggable = false;
+      const now = drawn.get(JSON.stringify(DM.Lights.lighting(l.id)));
+      if (now) im.src = now;
+      else queue.push([im, l.id]);
+      c.append(im, el('span', null, l.name));
+      if (hold) DM.UI.hold(c, () => hold(l.id));
+      cards.append(c);
+    }
+    draw();
+    return cards;
+  }
+
+  async function save(lighting, name = '') {
+    const names = new Set(DM.Lights.list().map((l) => l.name));
+    let n = 1;
+    while (names.has(`My lights ${n}`)) n++;
+    const given = await DM.Ask.name({ title: 'Name these lights', value: name || `My lights ${n}` });
+    return given ? DM.Lights.add(given, lighting) : null;
+  }
+
+  const many = (n) => (n === 1 ? 'one dance' : `${n} dances`);
+  function menu(id, { done }) {
+    const l = DM.Lights.get(id);
+    if (!l) return;
+    const copy = ['copy', 'Make a copy', async () => {
+      const made = await save(DM.Lights.lighting(id), `${l.name} 2`);
+      if (made) done(made.id);
+    }];
+    const items = l.builtIn ? [copy] : [
+      ['pencil', 'Rename', async () => {
+        const name = await DM.Ask.name({ title: 'Name these lights', value: l.name });
+        if (name) DM.Lights.rename(id, name);
+        done(id);
+      }],
+      copy,
+      ['trash', 'Delete', async () => {
+        const used = DM.Lights.uses(id).length;
+        const text = used ? `Used in ${many(used)}, which will keep looking the same.` : 'No dance uses it.';
+        if (!(await DM.Ask.sure(`Delete “${l.name}”?`, { text, yes: 'Delete' }))) return;
+        DM.Lights.remove(id);
+        done(null);
+      }, true],
+    ];
+    DM.Ask.menu({ title: l.name, sub: l.builtIn ? 'Comes with the app' : '', items });
+  }
+
+  DM.LightCards = { grid, menu, save, many };
+})();

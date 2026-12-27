@@ -208,7 +208,7 @@ next, not agreed yet:
 - *Lights:* choose a look first; lamps and sliders behind *Fine tune*.
 - *Maker tools* (3D pieces, mocap, two phones, T-pose, fit sliders, lamp positions) hidden until switched on, once, in one place.
 
-**T. Saved lights, and one card per dance.**
+**T. Saved lights, and one card per dance. Done in 0.38.0.**
 - Edited on the Lighting screen as now, then *Save* under a name; rename, update, delete. Ready-made looks are in the same list. One is the **base** every
   dance starts with.
 - A dance **follows** a saved light: changing the light changes every dance that uses it (agreed). *Make a copy* for one dance to be different.

@@ -4,6 +4,7 @@
 //
 //   DM.Dances.list()       a promise of the built-in dances
 //   DM.Dances.mine(dance)  the player's copy of it, made the first time
+//   DM.Dances.version(dance)  that copy if there is one, or null: it takes the original's place in the list
 (function () {
   const DM = (window.DM = window.DM || {});
   let library = null;
@@ -17,7 +18,10 @@
           // Copies made before 0.25.0 didn't take the dance's look with them.
           const bare = DM.Routines.list().filter((r) => r.from && !r.look && !r.lighting);
           for (const r of bare) r.look = (all.find((d) => d.id === r.from) || {}).look;
-          if (bare.length) DM.Routines.save();
+          // Before 0.38.0 a changed one was listed beside the original, so it needed a name of its own.
+          const old = DM.Routines.list().filter((r) => r.from && all.some((d) => d.id === r.from && r.name === `${d.name} (mine)`));
+          for (const r of old) r.name = r.name.slice(0, -7);
+          if (bare.length || old.length) DM.Routines.save();
           return all;
         })
         .catch(() => {
@@ -28,10 +32,11 @@
     return library;
   }
 
+  const version = (dance) => DM.Routines.list().find((r) => r.from === dance.id) || null;
   function mine(dance) {
-    const had = DM.Routines.list().find((r) => r.from === dance.id);
+    const had = version(dance);
     if (had) return had;
-    const r = DM.Routines.create(`${dance.name} (mine)`, dance.songId);
+    const r = DM.Routines.create(dance.name, dance.songId);
     r.from = dance.id;
     r.look = dance.look; // the same stage
     r.blocks = JSON.parse(JSON.stringify(dance.blocks));
@@ -39,5 +44,5 @@
     return r;
   }
 
-  DM.Dances = { list, mine };
+  DM.Dances = { list, mine, version };
 })();

@@ -1417,7 +1417,7 @@ with sync_playwright() as p:
             st = page.evaluate('''() => [DM.App.state.mode, DM.Editors.isOpen('routines'), DM.RoutineEditor.routine().name, DM.RoutineEditor.routine().from, DM.App.state.speed, DM.App.state.mirror,
                 [...document.querySelectorAll('.deck-tab')].map((t) => t.textContent.trim()).join(), [...document.querySelectorAll('.deck-tab')].every((t) => t.scrollWidth <= t.clientWidth)]''')
             print(f'{name}: edit opens a copy in the studio ->', st)
-            if st != ['make', True, 'Seize The Day (mine)', 'dance.seize-the-day.easy', 1, False, 'Dance,Film,Library,Dancer,Lights', True]:
+            if st != ['make', True, 'Seize The Day', 'dance.seize-the-day.easy', 1, False, 'Dance,Film,Library,Dancer,Lights', True]:
                 problems.append(f'{name}: edit wrong: {st}')
             page.screenshot(path=os.path.join(OUT, f'{name}-studio.png'))
             page.click('#scene-back')
@@ -1434,19 +1434,56 @@ with sync_playwright() as p:
             in_studio = page.evaluate(stage)
             page.screenshot(path=os.path.join(OUT, f'{name}-same-stage.png'))
             page.evaluate("DM.Editors.open('lighting')")
-            looks = page.locator('#deck-body .chip').all_text_contents()
+            looks = page.locator('#deck-body .outfit').all_text_contents()
             page.evaluate("DM.App.lighting.ambient = 0.77; DM.App.lightingChanged()")
             page.wait_for_timeout(500)
             page.click('#scene-back')
             page.wait_for_timeout(1200)
-            page.locator('.dance-own').last.click()
+            versions = page.locator('.dance-card b').all_text_contents()
+            page.locator('.dance-card').nth(1).click()
             page.wait_for_timeout(1500)
             changed = page.evaluate("[Math.abs(JSON.parse(JSON.stringify(DM.StageSetup.of(DM.DanceUI.dance()).lighting.ambient)) - 0.77) < 1e-6, Math.abs(DM.App.renderer.lighting.amb[2] - 0.77 * DM.Renderer.hex(DM.StageSetup.of(DM.DanceUI.dance()).lighting.ambientColour)[2]) < 1e-6, JSON.parse(localStorage.getItem('dancemonkey.lighting.v1')).ambient]")
             print(f'{name}: same stage in player and studio -> {in_player == in_studio}; looks {looks}; a change shows in the player -> {changed}')
-            if in_player != in_studio or looks != ['Neon', 'Sunset', 'Ocean', 'Violet', 'My old lighting'] or changed != [True, True, 0.9]:
+            if in_player != in_studio or looks != ['Neon', 'Sunset', 'Ocean', 'Violet', 'My old lighting'] or changed != [True, True, 0.9] or versions != ['Easy, my version', 'Medium, my version']:
                 problems.append(f'{name}: the stage differs: {in_player} {in_studio} {looks} {changed}')
-            page.evaluate("DM.DanceUI.showList(); DM.Routines.remove(DM.Routines.list().slice(-1)[0].id)")
-            page.wait_for_timeout(300)
+            # Saved lights: kept under a name, followed by every dance that uses them, changed in the Library, deleted
+            # without changing a dance, and what a new dance starts with.
+            amb = "(id) => DM.StageSetup.of(DM.Routines.get(id)).lighting.ambient"
+            page.locator('.player-edit').click()
+            page.wait_for_timeout(1000)
+            page.evaluate("DM.Editors.open('lighting')")
+            page.get_by_role('button', name='Save as new').click()
+            page.keyboard.type('Bright')
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(500)
+            two = page.evaluate('''() => { const l = DM.Lights.list().find((x) => x.name === 'Bright'); const a = DM.Project.active(), b = DM.Routines.create('Other', null);
+                b.look = l.id; return [l.id, a.id, b.id, a.look === l.id && !a.lighting, DM.Lights.uses(l.id).length]; }''')
+            page.evaluate("DM.App.setMode('library'); DM.Library.open('lights')")
+            page.wait_for_timeout(400)
+            page.locator('.outfit', has_text='Bright').click()
+            page.wait_for_timeout(400)
+            page.evaluate("DM.App.lighting.ambient = 0.31; DM.App.lightingChanged()")
+            lit = [two[3:], page.evaluate(amb, two[1]), page.evaluate(amb, two[2])]
+            page.get_by_label('New dances start with this').check(force=True)
+            lit.append(page.evaluate("(() => { const r = DM.Routines.create('Third', null); const is = r.look; DM.Routines.remove(r.id); return DM.Lights.get(is).name; })()"))
+            page.screenshot(path=os.path.join(OUT, f'{name}-lights.png'))
+            page.locator('.btn-row').get_by_role('button', name='Bright').click()
+            page.locator('.ask').get_by_role('button', name='Delete').click()
+            page.locator('.ask').get_by_role('button', name='Delete').click()
+            page.wait_for_timeout(400)
+            lit += [page.evaluate(amb, two[1]), page.evaluate("[DM.Lights.list().some((l) => l.name === 'Bright'), DM.Lights.base()]")]
+            print(f'{name}: saved lights ->', lit)
+            if lit != [[True, 2], 0.31, 0.31, 'Bright', 0.31, [False, 'neon']]:
+                problems.append(f'{name}: saved lights wrong: {lit}')
+            page.evaluate("(id) => { DM.Routines.remove(id); DM.App.setMode('dance'); }", two[2])
+            page.wait_for_timeout(1200)
+            # Back to the original: the player's version goes, the card is the built-in one again.
+            page.locator('.dance-card-more').last.click()
+            page.locator('.ask').get_by_role('button', name='Back to the original').click()
+            page.locator('.ask').get_by_role('button', name='Go back').click()
+            page.wait_for_timeout(1200)
+            if page.locator('.dance-card b').all_text_contents() != ['Easy, my version', 'Medium, 1:40']:
+                problems.append(f'{name}: not back to the original')
             page.locator('.dance-card').first.click()
             page.wait_for_timeout(300)
             page.locator('.player-edit').click()
@@ -1455,7 +1492,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(1500)
             st = page.evaluate("[DM.App.state.mode, document.querySelectorAll('.dance-own').length, DM.Routines.list().filter((r) => r.from).length, DM.Music.playing()]")
             print(f'{name}: back on the list (mode, own dances, copies, music) ->', st)
-            if st != ['dance', 2, 1, False]:
+            if st != ['dance', 1, 1, False]:
                 problems.append(f'{name}: back to the list wrong: {st}')
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the song list, Games is there.

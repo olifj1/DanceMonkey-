@@ -105,6 +105,16 @@
       render(b) {
         b.append(section('Who dances'), choices);
         showChoices();
+        // On its own there is no dance to take the lights from.
+        if (App.state.mode === 'dancer') {
+          b.append(section('Lights here'), DM.LightCards.grid({
+            on: DM.StageSetup.of(null).look,
+            pick(id) {
+              DM.Lights.setDressing(id);
+              DM.Sheet.render();
+            },
+          }));
+        }
         if (!DM.Dancers.isShapes()) {
           b.append(
             el('p', 'hint', 'Shapes is a dancer you build yourself from simple parts.'),

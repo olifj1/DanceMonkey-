@@ -88,33 +88,43 @@
     const [built, songs] = await Promise.all([DM.Dances.list(), DM.Songs.list().catch(() => [])]);
     if (mine !== ticket) return;
     const songOf = (d) => songs.find((s) => s.id === d.songId) || null;
-    cards.replaceChildren(...built.map((d) => card(d, songOf(d))));
+    // The player's version of a built-in dance takes its place.
+    const shownAs = built.map((d) => DM.Dances.version(d) || d);
+    cards.replaceChildren(...built.map((d, i) => card(d, shownAs[i], songOf(shownAs[i]))));
     if (!built.length) cards.append(el('p', 'dance-none', 'The dances couldn’t be loaded. Check the internet and come back.'));
-    const own = DM.Routines.list();
+    const own = DM.Routines.list().filter((r) => !shownAs.includes(r));
     mineTitle.hidden = !own.length;
     mineEl.replaceChildren(...own.map((d) => ownRow(d, songOf(d))));
     scroller.scrollTop = back;
     // Pictures last, one at a time, so the list shows at once.
     await DM.Dancers.ready();
     if (mine !== ticket) return;
-    for (const [d, node] of [...built.map((d, i) => [d, cards.children[i]]), ...own.map((d, i) => [d, mineEl.children[i]])]) {
+    for (const [d, node] of [...shownAs.map((d, i) => [d, cards.children[i]]), ...own.map((d, i) => [d, mineEl.children[i]])]) {
       await DM.Routines.loadTakes(d);
       await new Promise((r) => setTimeout(r, 0));
       if (mine !== ticket) return;
-      picture(d, node.querySelector('canvas'), node.classList.contains('dance-card'));
+      picture(d, node.querySelector('canvas'), node.classList.contains('dance-card-box'));
     }
   }
 
-  function card(d, s) {
+  // A built-in dance (d), or the player's version of it (own).
+  function card(d, own, s) {
+    const box = el('div', 'dance-card-box');
     const b = el('button', 'dance-card');
     b.type = 'button';
     b.dataset.dance = d.id;
     const words = el('span', 'dance-card-words');
-    words.append(el('strong', null, d.name), el('span', null, s ? s.artist || s.name : ''));
-    words.append(el('b', null, [LEVELS[d.difficulty], s && minutes(s.duration)].filter(Boolean).join(', ')));
+    words.append(el('strong', null, own.name), el('span', null, s ? s.artist || s.name : ''));
+    words.append(el('b', null, [LEVELS[d.difficulty], own === d ? s && minutes(s.duration) : 'my version'].filter(Boolean).join(', ')));
     b.append(el('canvas'), words);
-    b.addEventListener('click', () => openDance(d));
-    return b;
+    b.addEventListener('click', () => openDance(own));
+    box.append(b);
+    if (own !== d) {
+      const menu = () => DM.DanceCare.menu(own, { edit: toStudio, changed: showList });
+      DM.UI.hold(b, menu);
+      box.append(iconButton('more', `More for ${own.name}`, menu, 'dance-card-more'));
+    }
+    return box;
   }
 
   // One of the player's own: tap to dance it, ⋯ (or press and hold) to rename, change, copy or delete it.

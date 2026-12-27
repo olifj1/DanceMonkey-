@@ -45,12 +45,13 @@
     stage.setLighting(L);
   }
   applyLighting();
+  let showing = null; // a saved light on the stage by itself (the Library), instead of the dance's
   // Set the stage as the open dance has it: the same as when it's played (game/dance-ui.js).
   function useSetup() {
-    const setup = DM.StageSetup.of(alone() ? null : DM.Project && DM.Project.active());
+    const setup = showing ? { lighting: DM.Lights.lighting(showing) } : DM.StageSetup.of(alone() ? null : DM.Project && DM.Project.active());
     Object.keys(lighting).forEach((k) => delete lighting[k]);
     Object.assign(lighting, setup.lighting);
-    if (inScene()) stage.setAccent(setup.ring);
+    if (inScene()) stage.setAccent(lighting.ring);
     applyLighting();
   }
 
@@ -226,9 +227,22 @@
     },
     lightingChanged() {
       applyLighting();
-      const dance = DM.Project && DM.Project.active();
-      if (dance) DM.StageSetup.keep(dance, lighting);
+      stage.setAccent(lighting.ring);
+      const dance = !alone() && DM.Project && DM.Project.active();
+      if (showing) DM.Lights.change(showing, lighting);
+      else if (dance) DM.StageSetup.keep(dance, lighting);
+      emit('lighting');
     },
+    // Put a saved light on the stage by itself; changing the lamps then changes that light. null: back to the dance's.
+    showLight(id) {
+      const next = id && DM.Lights.get(id) ? id : null;
+      if (next === showing) return;
+      showing = next;
+      state.selectedLight = null;
+      useSetup();
+    },
+    // Can the lamps be tapped and changed now? (The Lights screen, or one of the player's own lights in the Library.)
+    lampsOpen: () => !!DM.Editors && (DM.Editors.isOpen('lighting') || !!(showing && !DM.Lights.get(showing).builtIn)),
     resetLighting() {
       const dance = DM.Project && DM.Project.active();
       if (dance) App.chooseLook(DM.StageSetup.of(dance).look);
@@ -411,7 +425,7 @@
     applyLighting();
   };
   DM.App = App;
-  App.on((what) => (what === 'project' || (what === 'mode' && inScene())) && useSetup());
+  App.on((what) => (what === 'project' || what === 'lights' || (what === 'mode' && inScene())) && useSetup());
   // The space above the deck changed shape (another view, or the phone turned): stay close, same angle.
   // While she's being dressed, the part being changed stays in view.
   const refit = () => {
@@ -471,7 +485,7 @@
   camera.onTap = (x, y, w, h) => {
     if (!inScene() || !lastMats) return;
     const ray = camera.ray(x, y, w, h);
-    if (DM.Editors && DM.Editors.isOpen('lighting')) {
+    if (App.lampsOpen()) {
       App.selectLight(stage.pick(ray));
       return;
     }
@@ -563,7 +577,7 @@
     renderer.renderShadows(casters, casters.length === own ? around(body, mats) : null);
     renderer.begin(camera.matrices(aspect));
     const pulse = 0.5 + 0.5 * Math.sin(now / 180);
-    stage.draw(lightingOpen ? state.selectedLight : null, pulse);
+    stage.draw(state.selectedLight, pulse);
     for (const l of layers) l.draw && l.draw(renderer, pulse);
 
     let highlight = null;

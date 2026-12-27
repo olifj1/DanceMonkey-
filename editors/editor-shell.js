@@ -8,7 +8,7 @@
   DM.Editors = {
     register: (ed) => DM.Deck.register(Object.assign({ mode: 'make' }, ed)),
     open: (id) => DM.Deck.open(id),
-    render: () => DM.Deck.render(),
+    render: (keep) => DM.Deck.render(keep),
     renderBar: () => DM.Deck.renderBar(),
     isOpen: (id) => DM.App.state.mode === 'make' && DM.Deck.isOpen(id),
   };

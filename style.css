@@ -675,7 +675,8 @@ button.row:active { background: var(--surface-3); }
 .camera-view .clip-actions { margin: 0; flex-wrap: nowrap; gap: 6px; }
 .camera-view .clip-actions .btn { flex: none; width: 40px; padding: 0; }
 .camera-view .clip-actions .btn span { display: none; }
-.library-tabs { flex: 1; max-width: 200px; }
+.library-tabs { flex: 1; max-width: 330px; }
+.library-tabs button { padding: 0 6px; }
 .deck-bar #record-mode { flex: none; }
 .processing { margin: 0 0 12px; }
 .processing-label { font-size: 13.5px; font-weight: 600; margin-bottom: 8px; }
@@ -891,6 +892,9 @@ body.home {
 .outfit span { display: block; padding: 5px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .outfit.on { border-color: var(--accent); }
 .outfit-keep { margin-bottom: 14px; }
+.lights { margin: 0 0 4px; }
+.lights .outfit img { background: var(--surface-3); }
+.lights-keep[hidden] { display: none; }
 .wear-colours > .btn { margin-top: 14px; }
 
 /* A question in a small card (editors/ask.js). Naming sits at the top, clear of the keyboard. */
@@ -1045,6 +1049,8 @@ body.home {
   color: var(--text);
   text-align: left;
 }
+.dance-card-box { position: relative; display: grid; }
+.dance-card-more { position: absolute; top: 8px; right: 8px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(10, 8, 24, 0.45); color: #fff; display: grid; place-items: center; }
 .dance-card canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dance-card-words { position: absolute; left: 18px; bottom: 16px; width: 46%; display: flex; flex-direction: column; gap: 4px; font-size: 14px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
 .dance-card-words strong { font-size: 25px; line-height: 27px; font-weight: 800; }

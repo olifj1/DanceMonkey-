@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.33.2 — 27 December 2026 (the grey strip, properly)
+- **The grey strip** along the bottom, which also cut off the dance list's buttons, should be gone on every screen: the page now asks for the whole screen, which
+  is what the iPhone needs.
+- **No scroll bars** anywhere.
+
 ## 0.33.1 — 27 December 2026 (start screen fits, new icon)
 - **Start screen:** fills the screen to the bottom, and the artwork goes on above the logo, so it's clear of the clock.
 - **New app icon** from the start artwork: the dancer without the name, since the name may change.
@@ -12,7 +17,7 @@
 - **Try moves while dressing her:** *Moves* shows every move and your own clips; she keeps dancing while you change her clothes.
 - **The camera goes to the part you pick** (hair, skin, top, legs, shoes). Move it from there as you like; picking another part goes to that one.
 - **Two fingers slide the view**, everywhere she's shown, as well as pinching to zoom. You can also zoom in much closer.
-- The dance list and the player should fill the empty strip along the bottom of some iPhones (`game/screen-fit.js`).
+- The dance list and the player reached down over the empty strip along the bottom of some iPhones (wrong: put right in 0.33.2).
 
 ## 0.32.1 — 27 December 2026 (a calmer ponytail)
 - **The ponytail is less sensitive:** small bounces no longer build up into flicks, and it settles about twice as fast. Spins and big head turns still flick it.

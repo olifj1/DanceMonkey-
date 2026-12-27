@@ -83,7 +83,6 @@ const CORE_SHELL = [
   './game/games.js',
   './game/catch-game.js',
   './game/face-game.js',
-  './game/screen-fit.js',
   './game/main.js',
   './editors/icons.js',
   './editors/ui-kit.js',

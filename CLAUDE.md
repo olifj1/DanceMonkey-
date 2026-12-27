@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.33.1** (see `CHANGELOG.md`).
+Current version: **0.33.2** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -97,7 +97,6 @@ Current version: **0.33.1** (see `CHANGELOG.md`).
 | `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
-| `game/screen-fit.js` | `--short`: how much too short an iPhone says the page is (Home Screen app only) |
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
@@ -476,6 +475,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `TASKS.md` → Needs iPhone testing.
 
 ## Gotchas
+- **iPhone's Home Screen app starts one status bar too short** (WebKit bugs 301108, 313800) and cuts off anything lower. Cured only by the page itself being
+  screen height (`@media (display-mode: standalone)` in `style.css`): never by reaching past the bottom, and never give `html` / `body` `height: 100%` or
+  `position: fixed` there. Can't be reproduced here: only the phone shows it.
 - An absolutely positioned `<canvas>` with `height: auto` uses its own pixel size, not the space between
   `top` and `bottom`: always give `#stage` an explicit width and height.
 - An element moved into the deck is detached when the deck re-renders: keep references (or park it, as `game/games.js`

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.37.2 — 27 December 2026 (thin hair)
+- **Braided ponytail:** partings and thin, wispy hair now show the skin colour through, instead of being the brightest part when the hair is coloured.
+- **Eyebrows:** no more dotted edge in bright colours.
+
 ## 0.37.1 — 27 December 2026 (tidier dressing screen)
 - The *All of her* button is gone. *Outfits* shows the whole dancer; a part (Hair, Top …) is close up.
 - The dancer always fits: below the clock, with feet in view, whatever the hair and shoes.

@@ -3,6 +3,7 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.37.2 thin hair:** *Hair* → Braided ponytail in pink, blonde and silver, on light and dark skin: do the partings and hairline look like skin? Eyebrow edges clean?
 - **0.37.1 framing:** *Customise dancer* → *Outfits*: is the whole dancer in view, clear of the clock, with buns and high-tops, upright and sideways? And *Hair*?
 - **0.37.0 outfits and colours:**
   1. *Customise dancer* → *Outfits*: save two outfits, then go through them with the arrows and by tapping the pictures. Quick enough?

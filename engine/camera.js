@@ -1,8 +1,10 @@
 // Orbit camera with touch: one finger turns round the dancer, two fingers
-// pinch to zoom. A quick tap calls onTap(x, y) with canvas pixel coordinates.
+// pinch to zoom and slide to move the view (pan: how far it has been slid off the dancer). A quick tap calls onTap(x, y) with canvas pixel coordinates.
 (function () {
   const DM = (window.DM = window.DM || {});
   const { v3, m4, clamp } = DM.Math;
+
+  const MOST_PAN = 1.5; // metres to a side: the dancer is never quite lost
 
   function OrbitCamera(opts = {}) {
     this.target = opts.target || [0, 0.68, 0];
@@ -10,7 +12,8 @@
     this.pitch = opts.pitch ?? 0.12;
     this.dist = opts.dist ?? 3.6;
     this.fov = opts.fov ?? 0.75;
-    this.minDist = 1.2;
+    this.pan = [0, 0, 0];
+    this.minDist = 0.55;
     this.maxDist = 5.2; // stay inside the cyclorama
     this.onTap = null;
   }
@@ -18,7 +21,37 @@
   // Glide to a framing: { target, yaw, pitch, dist, fov } (any of them).
   // Touching the screen stops the glide.
   OrbitCamera.prototype.glideTo = function (goal) {
+    if (goal.target) this.pan = [0, 0, 0];
     this.goal = Object.assign({}, goal);
+  };
+
+  // Where the view would be if it hadn't been slid.
+  OrbitCamera.prototype.centre = function () {
+    return v3.sub(this.target, this.pan);
+  };
+
+  // Keep with someone moving about the floor (x and z), slid view and all.
+  OrbitCamera.prototype.follow = function (x, z, dt) {
+    const k = 1 - Math.exp(-dt * 3);
+    this.target[0] += (x + this.pan[0] - this.target[0]) * k;
+    this.target[2] += (z + this.pan[2] - this.target[2]) * k;
+  };
+
+  // Slide the view by a drag of dx, dy pixels on a picture h pixels high: what's under the fingers stays under them.
+  OrbitCamera.prototype.slide = function (dx, dy, h) {
+    const fwd = v3.norm(v3.sub(this.target, this.eye()));
+    const right = v3.norm(v3.cross(fwd, [0, 1, 0]));
+    const up = v3.cross(right, fwd);
+    const k = (2 * this.dist * Math.tan(this.fov / 2)) / Math.max(1, h);
+    const want = v3.add(this.pan, v3.add(v3.scale(right, -dx * k), v3.scale(up, dy * k)));
+    const out = Math.hypot(want[0], want[2]);
+    const keep = out > MOST_PAN ? MOST_PAN / out : 1;
+    want[0] *= keep;
+    want[2] *= keep;
+    const c = this.centre();
+    want[1] = clamp(c[1] + want[1], 0.05, 2) - c[1];
+    this.pan = want;
+    this.target = v3.add(c, want);
   };
 
   // Call every frame with the seconds since the last one.
@@ -49,7 +82,7 @@
     const cp = Math.cos(this.pitch);
     return [
       this.target[0] + this.dist * cp * Math.sin(this.yaw),
-      this.target[1] + this.dist * Math.sin(this.pitch),
+      Math.max(0.06, this.target[1] + this.dist * Math.sin(this.pitch)), // never under the floor
       this.target[2] + this.dist * cp * Math.cos(this.yaw),
     ];
   };
@@ -78,6 +111,7 @@
   OrbitCamera.prototype.attach = function (el) {
     const pts = new Map();
     let pinch = 0;
+    let mid = null; // between the two fingers
     let tap = null;
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId);
@@ -87,6 +121,7 @@
       if (pts.size === 2) {
         const [a, b] = [...pts.values()];
         pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       }
     });
     el.addEventListener('pointermove', (e) => {
@@ -103,6 +138,9 @@
         const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
         if (pinch > 0) this.dist = clamp(this.dist * (pinch / d), this.minDist, this.maxDist);
         pinch = d;
+        const now = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        if (mid) this.slide(now[0] - mid[0], now[1] - mid[1], el.clientHeight);
+        mid = now;
       }
     });
     const end = (e) => {
@@ -113,11 +151,14 @@
       pts.delete(e.pointerId);
       tap = null;
       pinch = 0;
+      mid = null;
     };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', (e) => {
       pts.delete(e.pointerId);
       tap = null;
+      pinch = 0;
+      mid = null;
     });
     el.addEventListener(
       'wheel',

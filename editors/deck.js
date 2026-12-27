@@ -3,7 +3,7 @@
 // Under it, the navigation: a button for each of the mode's screens, all in view
 // (only screens that work are registered).
 //
-//   DM.Deck.register({ id, mode: 'make' | 'dancer' | 'game', label, icon, accent, order?,
+//   DM.Deck.register({ id, mode: 'make' | 'dancer' | 'library' | 'game', label, icon, accent, order?,
 //                      bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
 //     bar      fills the deck's top bar (the screen's main controls); without it
 //              the bar shows the label
@@ -236,7 +236,7 @@
   // Views, cycled by the button over the scene: 'deck' (normal) → 'mini' (the
   // Routine's bar and timeline in a low strip, no tabs) → 'full' (just the dancer) → 'deck'.
   const viewBtn = $('theatre-toggle');
-  const VIEWS = () => (App.state.mode === 'dancer' ? ['deck', 'full'] : ['deck', 'mini', 'full']);
+  const VIEWS = () => (App.alone() ? ['deck', 'full'] : ['deck', 'mini', 'full']);
   let view = 'deck';
   function setView(next) {
     view = next;

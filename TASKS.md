@@ -3,6 +3,12 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.33.0 bottom bar, Library, camera:**
+  1. **Dance list:** is the bar right at the bottom, with no grey strip under it, and nothing cut off by the home indicator? Scroll: it stays.
+  2. **Player:** open a dance. Does she fill the screen to the very bottom, controls all in view? (If this works, do the same for the studio: `--short`.)
+  3. **Library** from the bar: *Moves* (tap a few), *Clips* → a clip → *Make a dance with it*, *Songs*. Back goes to the list.
+  4. **Customise dancer:** pick each part and watch the camera. Slide with two fingers, pinch in close, turn. Pick another part.
+  5. *Moves* there: try some, slide back, change clothes while she dances.
 - **0.32.1 calmer ponytail:** *Bounce and wave* (hardly moves), *Star jumps* and *Spin* (still flicks). Calm enough, or too stiff now?
 - **0.32.0 hands, arms and heads:**
   1. **Library:** import the salsa clip (`61_01.bvh`) again and play it. Do the palms turn, and do the arms stay out of her body in the jacket and the tee?
@@ -271,7 +277,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 8. **Q. Sharing by file**, then decide about a community.
 
 Then the owner's notes of 26 Dec 2026, in `docs/PLAN.md` → *The owner's notes* (order agreed 27 Dec 2026):
-**R** mocap hands and arms and **V** fingers are done (0.32.0); next **S** the player and cameras, **T** one card per dance and a lighting list, **U** light and camera blocks.
+**R** mocap hands and arms and **V** fingers are done (0.32.0); next **S** the player and cameras (two-finger slide done in 0.33.0), **T** one card per dance and a lighting list, **U** light and camera blocks.
 
 Other tasks, not in the plan's order:
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview

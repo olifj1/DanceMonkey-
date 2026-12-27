@@ -56,9 +56,10 @@
     };
     // This project's takes first, then the rest.
     const pid = DM.Project.id();
-    const project = DM.Project.active();
-    const mine = rows.filter((t) => t.projectId && t.projectId === pid);
-    const rest = rows.filter((t) => !(t.projectId && t.projectId === pid));
+    // In the Library on its own no dance is open: one list.
+    const project = App.state.mode === 'library' ? null : DM.Project.active();
+    const mine = project ? rows.filter((t) => t.projectId && t.projectId === pid) : [];
+    const rest = project ? rows.filter((t) => !(t.projectId && t.projectId === pid)) : rows;
     const parts = waiting.map((v) => {
       const r = row({ icon: 'film', title: v.name, meta: `${v.pair && v.pair.view === 2 ? `Second camera${v.pair.lineup ? (v.pair.lineup.by === 'sound' ? ' · lined up by sound' : ' · lined up by clock') : ''}` : 'Video'} · not processed · ${mb(v.size)}`, onClick: () => videoSheet(v), chevron: true });
       r.classList.add('take-row', 'waiting');
@@ -177,7 +178,8 @@
           }, 'Speed'),
           toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
         );
-        b.append(button('Add to routine', 'btn primary wide', () => addToRoutine(t), 'plus'));
+        if (App.state.mode === 'library') b.append(button('Make a dance with it', 'btn primary wide', () => newDance(t), 'plus'));
+        else b.append(button('Add to routine', 'btn primary wide', () => addToRoutine(t), 'plus'));
           b.append(section('This clip'));
         const r = el('div', 'btn-row');
         r.style.marginTop = '0';
@@ -275,6 +277,16 @@
   }
 
   // ---- Into the open dance ----------------------------------------------------------
+  // From the Library on its own: a new dance, with this clip in it, opened in the studio.
+  async function newDance(t) {
+    DM.Sheet.close();
+    const r = DM.Project.create(t.name, t.songId || 'builtin.seize-the-day');
+    DM.Project.open(r.id);
+    App.startedAs = 'play';
+    App.setMode('make');
+    await addToRoutine(t);
+  }
+
   async function addToRoutine(t) {
     const project = DM.Project.active();
     const take = await DM.Takes.get(t.id);

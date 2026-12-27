@@ -1,5 +1,6 @@
 // The Dance layer (mode 'dance'): what START opens. Two screens over the scene:
-//   the list    a card for every dance built in, then "My dances", then a new one
+//   the list    a card for every dance built in, then "My dances"; along the bottom, always
+//               there: Customise dancer, New dance, Library
 //   the player  the dancer fills the screen; under her the name of the move she's
 //               doing, every move of the dance as a named block (tap one to go to
 //               it), and slower / play / repeat / mirror
@@ -47,14 +48,30 @@
   homeLink.href = 'index.html';
   homeLink.setAttribute('aria-label', 'Home');
   homeLink.append(DM.Icons.el('home', 20));
-  // Her look is the same in every dance, so it is changed from here, not inside one.
-  const dancerBtn = button('Dancer', 'dance-dancer', () => App.setMode('dancer'), 'user');
-  head.append(el('h1', null, 'Pick a dance'), dancerBtn, homeLink);
+  head.append(el('h1', null, 'Pick a dance'), homeLink);
   const cards = el('div', 'dance-cards');
   const mineTitle = el('h2', null, 'My dances');
   const mineEl = el('div', 'dance-mine');
-  const newBtn = button('Make a new dance', 'dance-new', newDance, 'plus');
-  list.append(head, cards, mineTitle, mineEl, newBtn);
+  list.append(head, cards, mineTitle, mineEl);
+  const scroller = el('div', 'dance-scroll');
+  scroller.append(list);
+  let scrolled = 0; // where the list was, for coming back to it
+  scroller.addEventListener('scroll', () => (scrolled = scroller.scrollTop), { passive: true });
+  // Always in reach along the bottom. Her look is the same in every dance, so it is changed from here, not inside one.
+  const foot = el('nav', 'dance-foot');
+  foot.setAttribute('aria-label', 'Make and change');
+  const footBtn = (icon, text, fn, cls = '') => {
+    const b = el('button', 'dance-foot-btn' + cls);
+    b.type = 'button';
+    b.append(DM.Icons.el(icon, 24), el('span', null, text));
+    b.addEventListener('click', fn);
+    return b;
+  };
+  foot.append(
+    footBtn('user', 'Customise dancer', () => App.setMode('dancer')),
+    footBtn('plus', 'New dance', newDance, ' main'),
+    footBtn('folder', 'Library', () => App.setMode('library'))
+  );
 
   async function showList() {
     const mine = ++ticket;
@@ -65,7 +82,8 @@
     App.setMirror(false);
     App.state.covered = true;
     root.className = 'dance-ui listing';
-    root.replaceChildren(list);
+    const back = scrolled;
+    root.replaceChildren(scroller, foot);
     const [built, songs] = await Promise.all([DM.Dances.list(), DM.Songs.list().catch(() => [])]);
     if (mine !== ticket) return;
     const songOf = (d) => songs.find((s) => s.id === d.songId) || null;
@@ -74,6 +92,7 @@
     const own = DM.Routines.list();
     mineTitle.hidden = !own.length;
     mineEl.replaceChildren(...own.map((d) => ownRow(d, songOf(d))));
+    scroller.scrollTop = back;
     // Pictures last, one at a time, so the list shows at once.
     await DM.Dancers.ready();
     if (mine !== ticket) return;
@@ -448,8 +467,8 @@
 
   // The button at the top left of the scene: the studio goes back to the dances, the games go home.
   const sceneBack = document.getElementById('scene-back');
-  // The studio, and her dressing room when it was opened from the list, go back to the dances.
-  const toDances = () => App.state.mode === 'make' || (App.state.mode === 'dancer' && App.state.from === 'dance');
+  // The studio, and her dressing room or the Library when opened from the list, go back to the dances.
+  const toDances = () => App.state.mode === 'make' || (App.alone() && App.state.from === 'dance');
   sceneBack.addEventListener('click', (e) => {
     if (!toDances()) return;
     e.preventDefault();

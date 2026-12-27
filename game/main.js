@@ -1,8 +1,9 @@
-// The play page: one scene, four modes.
+// The play page: one scene, five modes.
 //   Dance (?mode=dance) the song list and the player (game/dance-ui.js); START opens it.
 //   The studio (?mode=make; ?mode=play opens it on the Routine): the routine,
 //                      the avatar, capture, songs, lighting … as screens of the deck.
 //   My dancer (?mode=dancer) the Avatar screen on its own: no dance open, no tabs.
+//   The Library (?mode=library) on its own, the same way.
 //   Games (?mode=game) the games.
 // (Inside, the studio is still called mode 'make'.)
 // The deck (editors/deck.js) holds each mode's screens; they talk to the scene
@@ -46,15 +47,24 @@
   applyLighting();
   // Set the stage as the open dance has it: the same as when it's played (game/dance-ui.js).
   function useSetup() {
-    const setup = DM.StageSetup.of(state.mode === 'dancer' ? null : DM.Project && DM.Project.active());
+    const setup = DM.StageSetup.of(alone() ? null : DM.Project && DM.Project.active());
     Object.keys(lighting).forEach((k) => delete lighting[k]);
     Object.assign(lighting, setup.lighting);
     if (inScene()) stage.setAccent(setup.ring);
     applyLighting();
   }
 
+  // Looking at one part of her: height, turn, tilt, distance.
+  const PARTS = {
+    hair: [1.2, 0.7, 0.08, 1.6],
+    skin: [1.12, 0.25, 0.04, 1.75],
+    top: [0.98, 0.3, 0.06, 1.55],
+    legs: [0.46, 0.35, 0.08, 1.95],
+    shoes: [0.2, 0.6, 0.22, 1.5],
+  };
+
   const state = {
-    mode: 'make', // 'dance' (the song list and player), 'make' (the studio), 'dancer' (dressing her) or 'game'
+    mode: 'make', // 'dance' (the song list and player), 'make' (the studio), 'dancer' (dressing her), 'library' or 'game'
     from: null, // the mode this one was opened from (null: the start screen)
     covered: false, // the song list covers the scene: don't draw it
     playing: true,
@@ -81,7 +91,9 @@
 
   let started = false; // a mode has been opened
   // The scene with the deck under it, not a game.
-  const inScene = () => state.mode === 'make' || state.mode === 'dancer';
+  const inScene = () => state.mode === 'make' || alone();
+  // A place of its own opened from the dance list: one screen, no dance open.
+  const alone = () => state.mode === 'dancer' || state.mode === 'library';
 
   const listeners = new Set();
   const layers = new Set();
@@ -150,22 +162,25 @@
       return () => layers.delete(layer);
     },
     // Camera framings: 'dancer' (the usual view), 'rig' (wide, showing the lamps),
-    // 'behind' (over the dancer's shoulder, for games), 'head' and 'feet' (dressing her).
+    // 'behind' (over the dancer's shoulder, for games), and a part of her (PARTS: dressing her).
     frame(view) {
-      if (view === 'face') camera.glideTo({ yaw: 0, pitch: 0.04, dist: 1.25, fov: 0.5, target: [camera.target[0], 1.24, camera.target[2]] });
-      else if (view === 'head') camera.glideTo({ target: [camera.target[0], 1.2, camera.target[2]], yaw: 0.3, pitch: 0.06, dist: 1.75, fov: 0.6 });
-      else if (view === 'feet') camera.glideTo({ target: [camera.target[0], 0.3, camera.target[2]], yaw: 0.45, pitch: 0.2, dist: 2, fov: 0.6 });
-      else if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [camera.target[0], 1.0, camera.target[2]] });
+      const at = camera.centre();
+      if (view === 'face') camera.glideTo({ yaw: 0, pitch: 0.04, dist: 1.25, fov: 0.5, target: [at[0], 1.24, at[2]] });
+      else if (PARTS[view]) {
+        const [height, ...rest] = PARTS[view];
+        const [yaw, pitch, dist] = rest;
+        camera.glideTo({ target: [at[0], height, at[2]], yaw, pitch, dist, fov: 0.6 });
+      } else if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [at[0], 1.0, at[2]] });
       else if (view === 'show') {
         // The player: the whole screen, with the controls over the bottom of it.
         const wide = innerWidth > innerHeight;
-        camera.glideTo({ target: [camera.target[0], wide ? 0.5 : 0.45, camera.target[2]], yaw: 0.3, pitch: 0.1, dist: wide ? 3.3 : 4.2, fov: 0.75 });
+        camera.glideTo({ target: [at[0], wide ? 0.5 : 0.45, at[2]], yaw: 0.3, pitch: 0.1, dist: wide ? 3.3 : 4.2, fov: 0.75 });
       } else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
       else {
         // The studio: the player's angle ('show'), close enough to fill the space above the
         // deck. 'fit' only changes the distance (a new shape of space), not where you look from.
         const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-        const goal = { target: [camera.target[0], 0.74, camera.target[2]], dist: Math.max(3.1, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
+        const goal = { target: [at[0], 0.74, at[2]], dist: Math.max(3.1, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
         camera.glideTo(view === 'fit' ? goal : Object.assign(goal, { yaw: 0.3, pitch: 0.1 }));
       }
     },
@@ -295,10 +310,10 @@
     },
     setMode(mode) {
       const before = state.mode;
-      state.mode = ['game', 'dance', 'dancer'].includes(mode) ? mode : 'make';
+      state.mode = ['game', 'dance', 'dancer', 'library'].includes(mode) ? mode : 'make';
       state.from = started && before !== state.mode ? before : null;
       started = true;
-      if (state.mode === 'dancer') {
+      if (alone()) {
         // Nothing of the last dance: "Dance" is the test dance.
         state.routine = null;
         state.clip = null;
@@ -307,7 +322,7 @@
       state.covered = false;
       document.body.classList.toggle('dance', state.mode === 'dance');
       document.body.classList.toggle('studio', inScene());
-      document.body.classList.toggle('dressing', state.mode === 'dancer');
+      document.body.classList.toggle('alone', alone());
       document.body.classList.toggle('game', state.mode === 'game');
       const url = new URL(location.href);
       url.searchParams.set('mode', state.mode);
@@ -369,7 +384,12 @@
   DM.App = App;
   App.on((what) => (what === 'project' || (what === 'mode' && inScene())) && useSetup());
   // The space above the deck changed shape (another view, or the phone turned): stay close, same angle.
-  const refit = () => inScene() && !(DM.Editors && DM.Editors.isOpen('lighting')) && App.frame('fit');
+  // While she's being dressed, the part being changed stays in view.
+  const refit = () => {
+    if (!inScene() || (DM.Editors && DM.Editors.isOpen('lighting'))) return;
+    if (DM.Dressing && DM.Dressing.looking()) DM.Dressing.look();
+    else App.frame('fit');
+  };
   App.on((what) => what === 'view' && requestAnimationFrame(refit));
   window.addEventListener('resize', () => requestAnimationFrame(refit));
 
@@ -383,6 +403,7 @@
   }
   Object.assign(App, {
     setHint,
+    alone,
     togglePlay() {
       state.playing = !state.playing;
       setHint('');
@@ -501,9 +522,7 @@
     const lightingOpen = state.mode === 'make' && DM.Editors && DM.Editors.isOpen('lighting');
     if (!lightingOpen && !camera.goal) {
       const hips = mats[skel.index.hips];
-      const k = 1 - Math.exp(-dt * 3);
-      camera.target[0] += (hips[12] - camera.target[0]) * k;
-      camera.target[2] += (hips[14] - camera.target[2]) * k;
+      camera.follow(hips[12], hips[14], dt);
     }
 
     const aspect = renderer.resize();

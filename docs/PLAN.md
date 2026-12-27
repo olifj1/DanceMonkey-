@@ -195,8 +195,12 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
 - *The player* shows the studio's timeline: waveform, the dance's named blocks moving under a playhead, drag to scrub. No add buttons, no tabs.
   The same `DM.Timeline`, read-only. Slow, mirror and repeat stay.
 - *Dance cam / Free cam:* one button, named after the camera in use. Dance cam faces her and follows her (later: the dance's own camera blocks).
-  Dragging or pinching switches to Free; tapping the button goes back. In Free, two fingers pan as well as zoom, so the
+  Dragging or pinching switches to Free; tapping the button goes back. (Sliding with two fingers: done in 0.33.0.) In Free, two fingers pan as well as zoom, so the
   point it turns round moves. The camera stays inside the stage. The same in the studio.
+
+**Library from the list (on trial since 0.33.0).** The owner wants to see whether it stays. The idea behind it: dances, dancers, moves and clips each have
+a place, so later each can be shared and other people's downloaded. Sharing by file comes first (step Q); children's safety (no open sharing between
+strangers without checks) is part of that decision.
 
 **T. One card per dance, and a lighting list.**
 - *Now:* editing a built-in dance makes a copy, *(mine)*, so its lighting changes the copy, and deleting the copy leaves the original as it was.

@@ -431,17 +431,7 @@
     return list;
   }
 
-  function moveTiles(onId, pick) {
-    const grid = el('div', 'tile-grid');
-    for (const m of DM.Moves.list()) {
-      const t = button('', 'tile' + (m.id === onId ? ' on' : ''), () => pick(m));
-      t.dataset.move = m.id;
-      t.style.setProperty('--c', m.colour);
-      t.append(el('span', 'tile-name', m.name), el('span', 'tile-meta', m.hold ? 'An ending' : `${m.beats} beats`));
-      grid.append(t);
-    }
-    return grid;
-  }
+  const moveTiles = DM.MovePicker.tiles;
 
   // ---- The moves sheet: see a move, then add it at the playhead -------------------
   function openMoves() {

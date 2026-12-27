@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.37.1** (see `CHANGELOG.md`).
+Current version: **0.37.2** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -209,6 +209,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   Its colours are the look's `hair` and `ties`, never the piece's own. `paint` in the library tells cloth from trim (`trim` hue, `keepWhite`, `skin`: pale
   partings take her skin colour).
 - **No real brands:** model makers copy logos (the trainers came with one). Wipe them before shipping.
+- **Thin hair** (`skin: true`, `scalp` in `game/paint.js`): how much pale scalp shows in each spot of the paint is how much skin is blended in, so partings and wisps are
+  skin, never the brightest hair. New hair of this kind: saturated hair on pale grey scalp. Brow edges in the body's paint are blended the same way (`mixed`).
 - **Colours of a piece:** cloth (`colour`), accent (`trim`) and white parts (`light`, only where `paint.keepWhite`); `names` in `wardrobe/library.json` says what each is
   called on its button. A new piece should be painted in at most these three, clearly apart.
 - **Outfits** are in the look (`outfits`): what's worn in every slot, extras too, plus all colours except her skin. A piece's colours are the piece's own, so `putOn` writes

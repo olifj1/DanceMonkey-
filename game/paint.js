@@ -11,7 +11,8 @@
 //   const p = DM.Paint.piece(canvas, uvs, indices, { trim: '#7a2fd0', keepWhite: true })
 //                                           trim: its trim is this hue, not any colour (brown hair with
 //                                           purple ties); keepWhite: white and cream parts stay so (soles);
-//                                           skin: greys are her skin between the strands
+//                                           skin: greys are the scalp between the strands; where hair is thin
+//                                           the two are blended, by how much scalp shows
 //   p.main, p.trim, p.light                 their usual colours (null if it has none); light: the white parts
 //                                           kept by keepWhite, which can still be given a colour
 //   p.colours(main, trim, skin, light)      a canvas; null leaves that one as it was
@@ -90,6 +91,24 @@
     const marks = pixels(zonesImage, w, h, false).data.data;
     for (let i = 0; i < zones.length; i++) zones[i] = Math.min(ZONES.length - 1, Math.round(marks[i * 4] / STEP));
     const usual = averages(base.data.data, zones);
+    // Where hair (her brows) meets skin, the paint is a bit of both: those spots, and how much of each is skin.
+    const HAIR = ZONES.indexOf('hair');
+    const SKIN = ZONES.indexOf('skin');
+    const mixed = [];
+    const [dark, pale] = [usual[HAIR], usual[SKIN]].map((c) => lightOf(...c));
+    if (pale > dark + 20) {
+      const near = (i, zone) => {
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (zones[i + y * w + x] === zone) return true;
+        return false;
+      };
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        if ((z !== HAIR && z !== SKIN) || !near(i, z === HAIR ? SKIN : HAIR)) continue;
+        const p = base.data.data;
+        const v = lightOf(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]);
+        mixed.push([i * 4, Math.max(0, Math.min(1, (v - dark) / (pale - dark)))]);
+      }
+    }
     let out = null;
     return {
       zones,
@@ -99,6 +118,11 @@
       colours(want) {
         if (!out) out = base.context.createImageData(w, h);
         repaint(base.data.data, out.data, zones, usual, ZONES.map((z) => (z && want[z] ? rgbOf(want[z]) : null)));
+        if (want.hair || want.skin) {
+          const hair = want.hair ? rgbOf(want.hair) : usual[HAIR];
+          const skin = want.skin ? rgbOf(want.skin) : usual[SKIN];
+          for (const [j, a] of mixed) for (let k = 0; k < 3; k++) out.data[j + k] = hair[k] * (1 - a) + skin[k] * a;
+        }
         base.context.putImageData(out, 0, 0);
         return base.canvas;
       },
@@ -134,6 +158,15 @@
       return off < 40 ? 2 : 1;
     };
   }
+  // How much scalp shows through the hair here, 0 to 1. Hair is a strong brown, so little of its paint is blue; the scalp is pale grey.
+  const ramp = (a, b, v) => {
+    const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  function scalp(r, g, b) {
+    const low = Math.min(r, g, b);
+    return ramp(48, 125, low) * ramp(0.42, 0.72, low / Math.max(1, r, g, b));
+  }
   function piece(canvas, uvs, indices, options) {
     const sort = sorter(options);
     const w = canvas.width;
@@ -163,6 +196,22 @@
     if (several) for (let i = 0, j = 0; i < zones.length; i++, j += 4) zones[i] = sort(from[j], from[j + 1], from[j + 2]);
     // Dark cloth's folds would blow up on a light colour, so they are drawn in.
     const softness = usual.map((c, z) => (z === 3 ? 0.4 : Math.max(...c) < 90 ? 0.5 : 1));
+    const thin = options && options.skin ? new Uint8Array(w * h) : null;
+    if (thin) for (let i = 0, j = 0; i < thin.length; i++, j += 4) thin[i] = zones[i] === 3 ? 255 : Math.round(255 * scalp(from[j], from[j + 1], from[j + 2]));
+    // Thin hair: the hair's colour, never lighter than the rest of it, over the skin.
+    function blend(to, hair, skin) {
+      const middle = Math.max(1, lightOf(...usual[main]));
+      const pale = Math.max(1, lightOf(...usual[3]));
+      const soft = softness[main];
+      for (let i = 0, j = 0; i < thin.length; i++, j += 4) {
+        const a = thin[i] / 255;
+        if (a < 0.02) continue;
+        const v = lightOf(from[j], from[j + 1], from[j + 2]);
+        const h = 1 - soft + (soft * Math.min(v, v + (middle * 0.8 - v) * Math.min(1, a * 3))) / middle;
+        const s = 0.62 + 0.38 * Math.min(1, v / pale);
+        for (let k = 0; k < 3; k++) to[j + k] = hair[k] * h * (1 - a) + skin[k] * s * a;
+      }
+    }
     let out = null;
     return {
       main: hexOf(usual[main]),
@@ -174,11 +223,12 @@
         if (wantMain) want[main] = rgbOf(wantMain);
         if (wantTrim && hasTrim) want[other] = rgbOf(wantTrim);
         repaint(from, out.data, zones, usual, want, softness, true);
+        if (thin && wantSkin) blend(out.data, want[main] || usual[main], want[3]);
         base.context.putImageData(out, 0, 0);
         return base.canvas;
       },
     };
   }
 
-  DM.Paint = { ZONES, open, averages, repaint, piece, colourful };
+  DM.Paint = { ZONES, open, averages, repaint, piece, colourful, scalp };
 })();

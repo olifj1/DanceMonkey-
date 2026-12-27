@@ -151,6 +151,7 @@ for (const [name, sleeve] of [['varsity-jacket', 0.36], ['flash-tee', 0.2]]) {
   check('the library lists every piece’s size rightly', wrong.length === 0, wrong.map((p) => p.id).join());
 }
 // Cloth and trim are told apart.
+check('hair is hair, scalp is scalp, thin hair between', DM.Paint.scalp(110, 60, 40) < 0.02 && DM.Paint.scalp(40, 22, 18) === 0 && DM.Paint.scalp(190, 185, 185) > 0.98 && DM.Paint.scalp(130, 95, 82) > 0.15 && DM.Paint.scalp(130, 95, 82) < 0.85);
 check('greys are cloth, colours are trim', DM.Paint.colourful(40, 38, 44) === 1 && DM.Paint.colourful(5, 2, 9) === 1 && DM.Paint.colourful(240, 238, 245) === 1 && DM.Paint.colourful(160, 75, 220) === 2);
 const grown = F.boxOf(F.shape(fitted.skirt.mesh, fitted.skirt.start, { size: 1.5, y: 0.1 }).positions);
 check('size and moves work about the piece’s middle', Math.abs(grown.size[0] / fitted.skirt.box.size[0] - 1.5) < 0.01 && Math.abs(grown.mid[1] - fitted.skirt.box.mid[1] - 0.1) < 1e-3);

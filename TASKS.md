@@ -3,6 +3,10 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.36.0 clothes and light:**
+  1. *Customise dancer*: arrows and swipes through hair, tops, trousers and shoes. Quick enough? Colours under each.
+  2. *All of her*, then change something, then *Close up*.
+  3. The light on her face, jaw and arms, in each look and in a dance: soft enough, or too soft now? Is it as smooth as before?
 - **0.35.0 names and new dances:**
   1. Dance list: `⋯` on one of your dances, then the same with a press and hold. Rename: does the keyboard come up at once with the old name selected?
   2. Open a dance and tap its name at the top. In the studio, hold its name.

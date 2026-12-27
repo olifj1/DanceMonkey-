@@ -74,6 +74,7 @@
   }
 
   function render(body) {
+    document.body.classList.toggle('shapes', DM.Dancers.isShapes());
     if (!DM.Dancers.isShapes()) {
       DM.Dressing.render(body);
       return;

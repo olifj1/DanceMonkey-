@@ -20,7 +20,8 @@
   let slot = 'hair';
 
   // Look at the part being changed.
-  const look = () => App.frame(slot === 'extras' ? 'dancer' : slot);
+  let whole = false; // all of her, whichever part is being changed
+  const look = () => App.frame(whole || slot === 'extras' ? 'whole' : slot);
   const looking = () => !DM.Dancers.isShapes() && (DM.Editors.isOpen('avatar') || DM.Deck.isOpen('dancer'));
 
   // A row of colours: as it came, the ready-made ones, then any colour at all.
@@ -93,33 +94,92 @@
     }
   });
 
+  // What she can wear there: one at a time with arrows (or a swipe), or for Extras, which go together, buttons.
+  const NONE = { hair: 'No hair', shoes: 'Barefoot' };
   let drawn = 0;
-  async function pieces(box, s) {
+  async function pieces(box, more, s) {
     const mine = ++drawn;
     const list = await W.list(s.id);
     if (mine !== drawn) return;
-    const grid = el('div', 'part-grid');
-    const tile = (text, on, fn, icon) => {
-      const b = button('', 'part-chip piece' + (on ? ' on' : ''), fn);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.append(el('span', null, text));
-      if (icon) b.append(DM.Icons.el(icon, 16));
-      grid.append(b);
-      return b;
-    };
-    if (list.length) tile(s.many ? 'Nothing' : s.id === 'shoes' ? 'Barefoot' : s.id === 'hair' ? 'No hair' : 'Her own', !list.some((i) => W.wears(i.id)), () => W.bare(s.id));
-    for (const i of list) {
-      const on = W.wears(i.id);
-      const t = tile(i.name, on, () => (on ? openPiece(i) : W.wear(i.id, true)), on ? 'pencil' : null);
-      t.dataset.piece = i.id;
-    }
-    box.replaceChildren(section('To wear'), ...(list.length ? [grid] : []));
+    if (s.many) together(box, list);
+    else if (list.length) oneOf(box, list, s);
+    const worn = s.many ? null : list.find((i) => W.wears(i.id));
+    colours(more, s, worn);
     const add = button(busy ? 'Opening it…' : 'Add a 3D piece', 'btn wide', () => fileInput.click(), 'plus');
     add.disabled = busy;
     add.id = 'piece-add';
-    box.append(add);
-    if (problem) box.append(el('p', 'hint warn', problem));
-    else if (!list.length) box.append(el('p', 'hint', 'A .glb file from Files, made over her model.'));
+    more.append(add);
+    if (problem) more.append(el('p', 'hint warn', problem));
+    else if (!list.length) more.append(el('p', 'hint', 'A .glb file from Files, made over her model.'));
+  }
+
+  function together(box, list) {
+    const grid = el('div', 'part-grid');
+    for (const i of list) {
+      const on = W.wears(i.id);
+      const b = button('', 'part-chip piece' + (on ? ' on' : ''), () => (on ? openPiece(i) : W.wear(i.id, true)));
+      b.dataset.piece = i.id;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.append(el('span', null, i.name));
+      if (on) b.append(DM.Icons.el('pencil', 16));
+      grid.append(b);
+    }
+    if (list.length) box.append(grid);
+  }
+
+  function oneOf(box, list, s) {
+    const all = [null, ...list];
+    let at = Math.max(0, all.findIndex((i) => i && W.wears(i.id)));
+    const name = el('strong');
+    const dots = el('span', 'wear-dots');
+    all.forEach(() => dots.append(el('i')));
+    const middle = button('', 'wear-name', () => all[at] && openPiece(all[at]));
+    middle.append(name, dots);
+    const show = () => {
+      const i = all[at];
+      name.textContent = i ? i.name : NONE[s.id] || 'Her own';
+      [...dots.children].forEach((d, k) => d.classList.toggle('on', k === at));
+      middle.dataset.piece = i ? i.id : '';
+      middle.setAttribute('aria-label', i ? `${i.name}. Change its size and place` : name.textContent);
+    };
+    const go = (by) => {
+      at = (at + by + all.length) % all.length;
+      show(); // the name at once; she changes a moment later
+      if (all[at]) W.wear(all[at].id, true);
+      else W.bare(s.id);
+    };
+    const strip = el('div', 'wear');
+    const arrow = (icon, label, by) => {
+      const b = DM.UI.iconButton(icon, label, () => go(by), 'wear-arrow');
+      return b;
+    };
+    strip.append(arrow('prev', 'The one before', -1), middle, arrow('next', 'The next one', 1));
+    let x0 = null;
+    strip.addEventListener('touchstart', (e) => (x0 = e.touches.length === 1 ? e.touches[0].clientX : null), { passive: true });
+    strip.addEventListener('touchend', (e) => {
+      const dx = x0 === null ? 0 : e.changedTouches[0].clientX - x0;
+      x0 = null;
+      if (Math.abs(dx) < 40) return;
+      e.preventDefault(); // a swipe, not a tap
+      go(dx < 0 ? 1 : -1);
+    });
+    show();
+    box.append(strip);
+  }
+
+  // The colours of what's showing: the piece she wears there, and her own colours where they aren't covered.
+  function colours(more, s, worn) {
+    const paint = worn && s.id !== 'hair' ? W.paintOf(worn.id) : null;
+    if (paint) {
+      more.append(swatches('Colour', paint.main, CLOTHES, worn.colour, (hex) => W.recolourPiece(worn.id, 'colour', hex)));
+      if (paint.trim) more.append(swatches('Trim', paint.trim, CLOTHES, worn.trim, (hex) => W.recolourPiece(worn.id, 'trim', hex)));
+    }
+    const hidden = worn && (s.id === 'legs' || worn.closed);
+    if (!W.canPaint() || hidden) return;
+    for (const [zone, label] of s.zones) {
+      if (!W.usual(zone)) continue;
+      more.append(swatches(worn && zone === 'top' ? 'Vest underneath' : label, W.usual(zone), COLOURS[zone], W.look().colours[zone], (hex) => W.setColour(zone, hex)));
+    }
   }
 
   function openPiece(item) {
@@ -135,10 +195,6 @@
         const start = W.start(id);
         if (start && start.guessed) b.append(el('p', 'hint', 'It wasn’t made in her place or size, so this is a guess. Move it until it fits.'));
         if (item.triangles > 40000) b.append(el('p', 'hint warn', 'It’s very detailed, so dances may stutter. Under 15,000 triangles is best.'));
-        const paint = W.paintOf(id);
-        // Hair takes the hair colour chosen for her, not one of its own.
-        if (item.slot !== 'hair') b.append(swatches('Colour', paint.main, CLOTHES, item.colour, (hex) => W.recolourPiece(id, 'colour', hex)));
-        if (paint.trim && item.slot !== 'hair') b.append(swatches('Trim', paint.trim, CLOTHES, item.trim, (hex) => W.recolourPiece(id, 'trim', hex)));
         b.append(section('Fit'));
         const f = item.fit;
         const move = (label, key, min, max, step, show, none = 0) => b.append(slider(label, f[key] ?? none, min, max, step, show, (v) => W.refit(id, { [key]: v })));
@@ -187,18 +243,25 @@
     }, 'Part');
     tabs.classList.add('slots');
     body.append(tabs);
-    if (W.canPaint()) {
-      for (const [zone, label] of s.zones) {
-        if (!W.usual(zone)) continue;
-        body.append(swatches(label, W.usual(zone), COLOURS[zone], W.look().colours[zone], (hex) => W.setColour(zone, hex)));
-      }
-    }
-    if (s.pieces !== false) {
-      const box = el('div', 'pieces');
-      body.append(box);
-      pieces(box, s);
-    }
+    const box = el('div', 'pieces');
+    const more = el('div', 'wear-colours');
+    body.append(box, more);
+    if (s.pieces === false) colours(more, s, null);
+    else pieces(box, more, s);
   }
+
+  // Over the scene: all of her, or close up on the part being changed.
+  const wholeBtn = el('button', 'cam-btn whole-btn');
+  wholeBtn.type = 'button';
+  wholeBtn.append(DM.Icons.el('person', 18), el('span'));
+  const label = () => DM.UI.setText(wholeBtn.querySelector('span'), whole ? 'Close up' : 'All of her');
+  wholeBtn.addEventListener('click', () => {
+    whole = !whole;
+    label();
+    look();
+  });
+  label();
+  document.querySelector('.scene-right').prepend(wholeBtn);
 
   DM.Dressing = { render, look, looking, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
 })();

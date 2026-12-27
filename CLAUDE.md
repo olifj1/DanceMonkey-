@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.35.0** (see `CHANGELOG.md`).
+Current version: **0.36.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -107,7 +107,7 @@ Current version: **0.35.0** (see `CHANGELOG.md`).
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`); the shape avatar's parts |
 | `editors/move-picker.js` | `DM.MovePicker`: moves (and clips) to watch her do: `tiles`, `play`, `stop`, the *Try some moves* sheet |
-| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time |
+| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; *All of her* / *Close up* over the scene |
 | `editors/clips.js` | `DM.Clips`: the list of clips (takes and unprocessed videos, this project's first), their sheets, `addToRoutine`, `remove` (also out of routines) |
 | `editors/library-editor.js` | `DM.Library`: the Library screen, *Moves*, *Clips* and *Songs*, and the one Import picker (`open('moves' | 'clips' | 'songs')`, `isOpen`) |
 | `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
@@ -216,11 +216,12 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Lights** (`game/lighting-data.js`): fill light (`ambient` × `ambientColour`) plus up to two spotlights
   (`Renderer.MAX_LIGHTS`). Left / right are as the audience sees the stage (the dancer's right). Beam = degrees
   from the centre to the edge (the editor shows the full width); soft edge blends the outer part of the beam.
-- **Shading:** a soft two-step toon response per light, faded by the beam, then `compress` rolls bright light off
+- **Shading:** on the stage a soft two-step toon response per light; on the dancer (`SKIN` shader) one wide, gentle fall-off (the owner found the two-step harsh on arms and
+  jaw), and her own shadow fades out where she turns away from the light (`turned`) so it draws no second edge. Faded by the beam, then `compress` rolls bright light off
   instead of clipping. Shadow maps: 1024², distance from the light in metres (÷ `RANGE`) packed into RGBA (works on every phone).
   `renderShadows(casters, focus)` aims each map at a ball round the dancer (about 2 mm a texel); without a focus (a game's things
   spread about) it covers the beam. Faces towards the light go into the map, with 4–18 mm of slack and a 6 mm normal offset, so
-  the dancer **shadows herself** (the owner asked for this: keep it). 16 smoothed samples on a character, 9 elsewhere. Only the
+  the dancer **shadows herself** (the owner asked for this: keep it). 16 smoothed samples on a character, spread `SOFT` (3) texels apart for a 2 cm soft edge, 9 elsewhere. Only the
   dancer and game things cast shadows; the cyclorama and lamps don't. Lamps don't receive shadows.
 - **Skin in coloured light:** the skinned shader keeps 30% of the light uncoloured, so skin doesn't turn green.
 - Changing lighting: edit `App.lighting` (the open dance's), then `App.lightingChanged()` (re-applies and saves it with the dance). The Lighting tab glides

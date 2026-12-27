@@ -21,6 +21,7 @@
   const MAX_LIGHTS = 2;
   const SHADOW_SIZE = 1024;
   const RANGE = 16; // metres a shadow map can measure
+  const SOFT = 3; // how much wider shadow samples are spread on the dancer
   const MAX_BONES = 44; // 3 vectors each: well inside what phones allow
 
   // Bending with the skeleton: each point follows up to four bones.
@@ -108,15 +109,16 @@ float shadowAt(sampler2D map, mat4 vp, vec3 wpos, float bias) {
 #ifdef SKIN
   // On the dancer, where shadows are seen close: 4 x 4 samples, weighted by where the
   // point falls between them, so edges are smooth instead of stepped.
-  vec2 at = uv / uTexel - 0.5;
+  float cell = uTexel * SOFT; // a wider net of samples: a softer edge, about 2 cm
+  vec2 at = uv / cell - 0.5;
   vec2 f = fract(at);
-  vec2 base = (floor(at) - 0.5) * uTexel;
+  vec2 base = (floor(at) - 0.5) * cell;
   vec4 wx = vec4(1.0 - f.x, 1.0, 1.0, f.x);
   vec4 wy = vec4(1.0 - f.y, 1.0, 1.0, f.y);
   float t = 0.0;
   for (int y = 0; y < 4; y++) {
     vec4 row;
-    for (int x = 0; x < 4; x++) row[x] = lit(map, base + vec2(float(x), float(y)) * uTexel, d);
+    for (int x = 0; x < 4; x++) row[x] = lit(map, base + vec2(float(x), float(y)) * cell, d);
     t += dot(row, wx) * wy[y];
   }
   return t / 9.0;
@@ -133,9 +135,24 @@ float shadowAt(sampler2D map, mat4 vp, vec3 wpos, float bias) {
 vec3 spot(vec3 n, vec3 lpos, vec3 ldir, vec3 lcol, vec2 cone, out float ndl) {
   vec3 L = normalize(lpos - vWorld);
   ndl = dot(n, L);
+#ifdef SKIN
+  // On the dancer, light goes gently round her, as it does on skin and cloth.
+  float diff = smoothstep(-0.4, 0.85, ndl);
+#else
   float diff = smoothstep(-0.05, 0.3, ndl) * 0.8 + smoothstep(0.2, 0.7, ndl) * 0.2;
+#endif
   float beam = smoothstep(cone.x, cone.y, dot(-L, ldir));
   return lcol * diff * beam;
+}
+
+// Where she turns away from a light, the light has already faded: her own shadow doesn't draw a second,
+// hard edge there. Shadows that fall across her stay.
+float turned(float s, float ndl) {
+#ifdef SKIN
+  return mix(1.0, s, smoothstep(-0.1, 0.35, ndl));
+#else
+  return s;
+#endif
 }
 
 // Bright light rolls off smoothly instead of clipping to white.
@@ -157,11 +174,11 @@ void main() {
 
   vec3 c0 = spot(n, uLPos[0], uLDir[0], uLCol[0], uLCone[0], ndl);
   if (uLShadow[0] > 0.5 && uReceive > 0.5 && dot(c0, c0) > 0.0) {
-    c0 *= shadowAt(uShadow0, uLVP0, sp, 0.004 + 0.014 * (1.0 - clamp(ndl, 0.0, 1.0)));
+    c0 *= turned(shadowAt(uShadow0, uLVP0, sp, 0.006 + 0.016 * (1.0 - clamp(ndl, 0.0, 1.0))), ndl);
   }
   vec3 c1 = spot(n, uLPos[1], uLDir[1], uLCol[1], uLCone[1], ndl);
   if (uLShadow[1] > 0.5 && uReceive > 0.5 && dot(c1, c1) > 0.0) {
-    c1 *= shadowAt(uShadow1, uLVP1, sp, 0.004 + 0.014 * (1.0 - clamp(ndl, 0.0, 1.0)));
+    c1 *= turned(shadowAt(uShadow1, uLVP1, sp, 0.006 + 0.016 * (1.0 - clamp(ndl, 0.0, 1.0))), ndl);
   }
   light = compress(light + c0 + c1);
 #ifdef SKIN
@@ -228,7 +245,7 @@ void main() {
     };
 
     // Two of each program: for plain shapes, and for a skinned, textured character.
-    const RANGES = `#define RANGE ${RANGE.toFixed(1)}\n`;
+    const RANGES = `#define RANGE ${RANGE.toFixed(1)}\n#define SOFT ${SOFT.toFixed(1)}\n`;
     const make = (skin) => {
       const top = (skin ? '#define SKIN\n' : '') + RANGES;
       const main = program(top + VS, top + FS, ['aPos', 'aNor', skin && 'aUv', skin && 'aJoint', skin && 'aWeight']);

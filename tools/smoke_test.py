@@ -1005,9 +1005,43 @@ with sync_playwright() as p:
             page.wait_for_timeout(1800)
             pictures = "[...document.querySelectorAll('.dance-list canvas')].map((c) => c.toDataURL())"
             before = page.evaluate(pictures)
-            page.get_by_role('button', name='Dancer', exact=True).click()
+            page.get_by_role('button', name='Customise dancer', exact=True).click()
             page.wait_for_timeout(500)
             st = page.evaluate("[DM.App.state.mode, getComputedStyle(document.querySelector('.deck-nav')).display, document.getElementById('scene-back').getAttribute('aria-label'), document.querySelectorAll('.slots button').length]")
+            # Choosing a part looks at it; two fingers slide the view, and it stays slid; another part starts afresh.
+            page.locator('.slots').get_by_role('button', name='Shoes').click()
+            page.wait_for_timeout(2000)
+            cam = "(() => { const c = DM.App.camera; return [c.target[1], c.pan[0], c.pan[1], c.dist, c.yaw]; })()"
+            shoes = page.evaluate(cam)
+            touch = page.context.new_cdp_session(page)
+            def fingers(kind, x, y):
+                touch.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if kind == 'touchEnd' else [{'x': x - 40, 'y': y, 'id': 1}, {'x': x + 40, 'y': y, 'id': 2}]})
+            fingers('touchStart', 190, 200)
+            for k in range(1, 11):
+                fingers('touchMove', 190 + 6 * k, 200 + 12 * k)
+            fingers('touchEnd', 0, 0)
+            page.wait_for_timeout(1200)
+            slid = page.evaluate(cam)
+            page.locator('.slots').get_by_role('button', name='Hair').click()
+            page.wait_for_timeout(2000)
+            hair = page.evaluate(cam)
+            ok = [abs(shoes[0] - 0.2) < 0.02, slid[0] > shoes[0] + 0.15, abs(slid[1]) > 0.05, abs(slid[3] - shoes[3]) < 0.05, abs(slid[4] - shoes[4]) < 0.01, abs(hair[0] - 1.2) < 0.02, hair[1] == 0]
+            print(f'{name}: camera (shoes, slid up, across, same distance, same angle, hair, slide forgotten) ->', ok)
+            if not all(ok):
+                problems.append(f'{name}: looking at a part wrong: {shoes} {slid} {hair}')
+            # Moves to try while dressing her.
+            page.get_by_role('button', name='Moves', exact=True).click()
+            page.wait_for_timeout(400)
+            page.locator('#sheet .tile', has_text='Star jumps').click()
+            page.wait_for_timeout(400)
+            tried = page.evaluate("[DM.MovePicker.playing(), DM.App.state.pose, DM.App.state.beat > 0, document.querySelectorAll('#sheet .tile.on').length]")
+            page.locator('#sheet-close').click()
+            page.wait_for_timeout(300)
+            still = page.evaluate("DM.MovePicker.playing()")
+            page.get_by_role('button', name='Stand', exact=True).click()
+            print(f'{name}: trying a move ->', tried, still)
+            if tried != ['test.star-jump', 'dance', True, 1] or still != 'test.star-jump' or page.evaluate("DM.MovePicker.playing()") is not None:
+                problems.append(f'{name}: trying a move wrong: {tried} {still}')
             page.get_by_label('Hair colour 4').click()
             page.locator('.slots').get_by_role('button', name='Legs').click()
             page.wait_for_timeout(300)
@@ -1148,6 +1182,32 @@ with sync_playwright() as p:
             if st != [2, 1, True, 'none', True, 'Easy, 1:40']:
                 problems.append(f'{name}: song list wrong: {st}')
             page.screenshot(path=os.path.join(OUT, f'{name}-list.png'))
+            # The Library on its own, from the bottom bar: moves to watch, clips, songs, and back.
+            page.get_by_role('button', name='Library', exact=True).click()
+            page.wait_for_timeout(500)
+            page.locator('.tile', has_text='Robot').click()
+            page.wait_for_timeout(400)
+            lib = page.evaluate("[DM.App.state.mode, DM.MovePicker.playing(), getComputedStyle(document.querySelector('.deck-nav')).display]")
+            page.evaluate('''async () => {
+                const r = new DM.Takes.Recorder(DM.App.skel); for (let i = 0; i < 40; i++) r.add(i / 30, DM.Moves.pose(DM.Moves.list()[0], i / 15), null);
+                const t = r.toTake('List clip'); await DM.Takes.save(t); }''')
+            page.get_by_role('button', name='Clips', exact=True).click()
+            page.wait_for_timeout(500)
+            page.locator('.take-row', has_text='List clip').click()
+            page.wait_for_timeout(600)
+            lib += [page.get_by_role('button', name='Make a dance with it').count(), page.evaluate("document.querySelectorAll('.takes .section-title').length")]
+            page.get_by_role('button', name='Make a dance with it').click()
+            page.wait_for_timeout(1200)
+            lib += page.evaluate("[DM.App.state.mode, DM.Project.active().name, DM.Project.active().blocks.length, DM.Deck.isOpen('routines')]")
+            page.evaluate("async () => { const r = DM.Project.active(); DM.App.setMode('library'); DM.Library.open('songs'); }")
+            page.wait_for_timeout(500)
+            lib.append(page.locator('.deck .row').count() > 0)
+            page.evaluate("async () => { DM.Project.remove(DM.Project.active().id); for (const t of await DM.Takes.list()) await DM.Clips.remove(t.id); DM.App.setMode('dance'); }")
+            page.wait_for_timeout(1500)
+            foot = page.evaluate('''() => { const f = document.querySelector('.dance-foot').getBoundingClientRect(); return [Math.round(f.bottom) === innerHeight, [...document.querySelectorAll('.dance-foot-btn')].map((b) => b.textContent.trim()).join()]; }''')
+            print(f'{name}: the Library on its own ->', lib, 'bottom bar ->', foot)
+            if lib != ['library', 'test.robot', 'none', 1, 0, 'make', 'List clip', 1, True, True] or foot != [True, 'Customise dancer,New dance,Library']:
+                problems.append(f'{name}: the Library or the bottom bar wrong: {lib} {foot}')
             # A card: count-in, then she dances to the music, with the moves' names.
             page.locator('.dance-card').first.click()
             page.wait_for_timeout(500)

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.33.0 — 27 December 2026 (a bottom bar, the Library from the list, a camera that looks where you're working)
+- **The dance list** has a bar along the bottom that's always there: *Customise dancer*, *New dance* and *Library*. The list keeps its place when you come back.
+- **The Library opens from the list** too, with a new *Moves* tab: tap a move and she dances it. A clip there can start a new dance (*Make a dance with it*).
+- **Try moves while dressing her:** *Moves* shows every move and your own clips; she keeps dancing while you change her clothes.
+- **The camera goes to the part you pick** (hair, skin, top, legs, shoes). Move it from there as you like; picking another part goes to that one.
+- **Two fingers slide the view**, everywhere she's shown, as well as pinching to zoom. You can also zoom in much closer.
+- The dance list and the player should fill the empty strip along the bottom of some iPhones (`game/screen-fit.js`).
+
 ## 0.32.1 — 27 December 2026 (a calmer ponytail)
 - **The ponytail is less sensitive:** small bounces no longer build up into flicks, and it settles about twice as fast. Spins and big head turns still flick it.
 

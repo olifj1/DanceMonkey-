@@ -83,6 +83,8 @@
       recInfo.textContent = 'The music couldn’t start; recording without it.';
     }
   }
+  // The dance a new clip belongs to (none in the Library on its own).
+  const dance = () => (App.state.mode === 'library' ? null : DM.Project.id());
   function stopMusic() {
     if (recSong || settings.music !== 'none') DM.Music.pause();
   }
@@ -103,7 +105,7 @@
     recInfo.textContent = `Importing “${name}”…`;
     try {
       const take = DM.BVH.toTake(DM.BVH.parse(await file.text()), App.skel, name);
-      take.projectId = DM.Project.id();
+      take.projectId = dance();
       await DM.Takes.save(take);
       recInfo.textContent = `Imported “${name}” (${time(take.duration)}).`;
       App.emit('takes');
@@ -612,7 +614,7 @@
       const isClip = was && was.stop !== null;
       const take = rec.toTake(isClip ? `${DM.Project.active().name}: ${bars(was.from, was.to)}` : `Take ${count + 1}`);
       if (recSong && recSong.start !== null) take.song = recSong;
-      take.projectId = DM.Project.id();
+      take.projectId = dance();
       if (isClip) take.clip = { from: was.from, to: was.to };
       await DM.Takes.save(take);
       const placed = isClip && take.song && placeClip(take, take.clip, was.song);
@@ -729,7 +731,7 @@
     syncButtons();
     let id = videoId;
     try {
-      if (!id) id = await DM.Takes.saveVideo(blob, name, { song, projectId: DM.Project.id(), pair });
+      if (!id) id = await DM.Takes.saveVideo(blob, name, { song, projectId: dance(), pair });
       // A two-phone recording: wait for the second camera's video, then put both views together.
       if (pair && !videoId) {
         waitForPair(pair.id, { name, clip, songInfo, blob, song, videoId: id });
@@ -755,7 +757,7 @@
         aspect,
       });
       if (song) take.song = song;
-      take.projectId = projectId || DM.Project.id();
+      take.projectId = projectId || dance();
       if (clip) take.clip = clip;
       await DM.Takes.attachVideo(take, id);
       const placed = !!(clip && take.song && songInfo && placeClip(take, clip, songInfo));

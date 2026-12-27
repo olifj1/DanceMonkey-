@@ -49,7 +49,16 @@
     const shapes = DM.Dancers.isShapes();
     barEl.append(
       DM.Deck.titleBlock(App.state.mode === 'dancer' ? 'Dancer' : 'Avatar', shapes ? 'Tap a part to change it' : 'In every dance'),
-      seg([['stand', 'Stand'], ['tpose', 'T-pose'], ['dance', 'Dance']], App.state.pose, (v) => App.setPose(v), 'Pose'),
+      seg([['stand', 'Stand'], ['tpose', 'T-pose'], ['dance', 'Moves']], App.state.pose, (v) => {
+        if (v !== 'dance') {
+          DM.MovePicker.stop();
+          App.setPose(v);
+          return;
+        }
+        if (!DM.MovePicker.playing()) DM.MovePicker.play(DM.Moves.list()[0].id);
+        DM.MovePicker.open();
+        App.frame('dancer'); // all of her, to see her dance; choosing a part looks at it again
+      }, 'What she does'),
       iconButton('more', 'More', openOptions)
     );
   }
@@ -200,6 +209,7 @@
       look();
     },
     leave() {
+      DM.MovePicker.stop();
       App.useLighting(null);
       App.select(null);
       if (App.state.mode === 'make') App.frame('dancer');

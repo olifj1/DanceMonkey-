@@ -20,7 +20,8 @@
   let slot = 'hair';
 
   // Look at the part being changed.
-  const look = () => App.frame(slot === 'hair' || slot === 'skin' ? 'head' : slot === 'shoes' ? 'feet' : 'dancer');
+  const look = () => App.frame(slot === 'extras' ? 'dancer' : slot);
+  const looking = () => !DM.Dancers.isShapes() && (DM.Editors.isOpen('avatar') || DM.Deck.isOpen('dancer'));
 
   // A row of colours: as it came, the ready-made ones, then any colour at all.
   function swatches(label, usual, list, now, onPick) {
@@ -199,5 +200,5 @@
     }
   }
 
-  DM.Dressing = { render, look, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
+  DM.Dressing = { render, look, looking, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
 })();

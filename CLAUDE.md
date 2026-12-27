@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.32.1** (see `CHANGELOG.md`).
+Current version: **0.33.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -43,7 +43,7 @@ Current version: **0.32.1** (see `CHANGELOG.md`).
 | Path | What |
 |---|---|
 | `index.html` | Start screen: the artwork (`art/start-dance-break.jpg`), a neon START (the song list) and a small Games button |
-| `play.html` | The scene. `?mode=dance` (the song list and player), `?mode=make` (the studio), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her) or `?mode=game` (games, `&game=catch` or `face`) |
+| `play.html` | The scene. `?mode=dance` (the song list and player), `?mode=make` (the studio), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her), `?mode=library` (the Library on its own) or `?mode=game` (games, `&game=catch` or `face`) |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
 | `engine/glb.js` | `DM.GLB`: reads a `.glb` (`parse`: meshes, skin, nodes, images), `picture` |
@@ -51,7 +51,7 @@ Current version: **0.32.1** (see `CHANGELOG.md`).
 | `engine/rig.js` | `DM.Rig`: biped skeleton, `worldMatrices(skel, pose)`, `mirrorPose`, `blendPoses` |
 | `engine/qr.js` | `DM.QR`: QR codes made (`encode`, `draw`) plus shared tables, function patterns, Reed–Solomon |
 | `engine/qr-read.js` | `DM.QRRead`: reading a QR code from a picture (`gray`, `decode`) or a grid (`decodeGrid`) |
-| `engine/camera.js` | `DM.OrbitCamera`: drag to orbit, pinch to zoom, tap → `onTap`, `ray()` for picking, `glideTo` framings |
+| `engine/camera.js` | `DM.OrbitCamera`: drag to orbit, pinch to zoom, two fingers to slide (`pan`, `follow`), tap → `onTap`, `ray()` for picking, `glideTo` framings |
 | `game/storage.js` | `DM.Storage`: read (through migrations), write, debounced saves |
 | `game/avatar-data.js` | `DM.AvatarData`: default parts, load/save (`dancemonkey.avatar.v1`) |
 | `game/avatar.js` | `DM.Avatar`: builds a mesh per part, draws it on its bone, shadow `casters`, tap picking |
@@ -97,15 +97,17 @@ Current version: **0.32.1** (see `CHANGELOG.md`).
 | `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
+| `game/screen-fit.js` | `--short`: how much too short an iPhone says the page is (Home Screen app only) |
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
 | `editors/deck.js` | `DM.Deck` (screens per mode, their buttons, accent, full screen) and `DM.Sheet` (details sliding in from the right) |
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`); the shape avatar's parts |
+| `editors/move-picker.js` | `DM.MovePicker`: moves (and clips) to watch her do: `tiles`, `play`, `stop`, the *Try some moves* sheet |
 | `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time |
 | `editors/clips.js` | `DM.Clips`: the list of clips (takes and unprocessed videos, this project's first), their sheets, `addToRoutine`, `remove` (also out of routines) |
-| `editors/library-editor.js` | `DM.Library`: the Library screen, *Clips* and *Songs*, and the one Import picker (`open('clips' | 'songs')`, `isOpen`) |
+| `editors/library-editor.js` | `DM.Library`: the Library screen, *Moves*, *Clips* and *Songs*, and the one Import picker (`open('moves' | 'clips' | 'songs')`, `isOpen`) |
 | `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
 | `editors/capture-editor.js` | Capture: camera, live copying, recording, the clip just made; also `DM.CaptureEditor.importFile` / `processVideo` / `processPair` / `progress` for the Library |
 | `editors/lighting-editor.js` | Lighting tab |
@@ -417,7 +419,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 
 ## Interface
 - **Modes:** the Dance layer (`dance`: see below), the studio (`state.mode === 'make'`, body class `studio`), her own place (`dancer`: classes
-  `studio dressing`, the default stage, no tabs or mini view; `state.from` says where the back button goes) and games (`game`). There is no Play mode:
+  `studio alone`, the default stage, no tabs or mini view; `state.from` says where the back button goes) and games (`game`). There is no Play mode:
   watching happens in the screens (the Routine, a take's sheet, a song's sheet); `?mode=play` opens the studio on the
   Routine. `syncMusic` (old Play path) does nothing in the studio.
 - **Layout** (`style.css`): `#stage` and `.scene-ui` (Home, the full-screen button, the hint toast, the countdown, game
@@ -437,6 +439,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   studio (`useSetup` in `game/main.js`, on `project` and entering the studio) all use it; never light a screen another way. The
   studio's `dancer` framing has the player's (`show`) angle; `fit` changes only the distance. Exceptions: games set their own
   lighting with `App.useLighting`, and the Avatar screen uses `Looks.plain()` for the shape avatar only.
+- **Places of their own** (`App.alone()`: modes `dancer` and `library`, class `alone`): opened from the dance list's bottom bar, no dance open, no tabs, the
+  default stage. Each is the studio's screen registered a second time (`dancer`, `own-library`). New clips there belong to no dance.
+- **Camera:** `App.frame('hair' | 'skin' | 'top' | 'legs' | 'shoes')` looks at a part (`PARTS`). A framing forgets the slide (`camera.pan`); following her keeps it.
 - **Deck** (`editors/deck.js`): a stack (`.deck-pane`: `bar` + body; the sheet) over the navigation (`.deck-nav`): a button per
   screen of the mode, by `order`, all in view. Only register screens that work (no *Soon* tabs). A screen has `bar` (one row
   of its main controls), `render`, optional `flush`, `enter` / `leave` (also on mode changes). The last screen per mode is

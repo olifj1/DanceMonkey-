@@ -6,7 +6,7 @@ window.DM = {};
 DM.Storage = { read: () => null, write: () => true, debounced: () => ({ save() {}, flush() {} }) };
 global.addEventListener = () => {};
 global.document = { addEventListener() {} };
-for (const f of ['game/looks.js', 'game/lighting-data.js', 'game/lights.js', 'game/stage-setup.js', 'game/cues.js']) eval(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+for (const f of ['game/looks.js', 'game/lighting-data.js', 'game/lights.js', 'game/stage-setup.js', 'game/cues.js', 'game/shots.js']) eval(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
 let bad = 0;
 const check = (name, ok, more = '') => {
   if (!ok) bad++;
@@ -61,5 +61,31 @@ for (let beat = 3; beat < 8; beat += 1 / 60) {
   before = now;
 }
 check('a blend has no jumps', worst <= 6, worst);
+// ---- Cameras
+const S = DM.Shots;
+const near = (a, z, by = 1e-6) => Math.abs(a - z) < by;
+const front = { yaw: 0, pitch: 0.1, dist: 3, fov: 0.75, target: [1, 0.74, 2] };
+const film = { id: 'f', cams: [b('close', 0, 4, 0), b('round', 4, 8, 0), b('in', 16, 4, 2)] };
+const see = (beat, r = film) => S.viewAt(r, beat, [1, 2], front);
+check('no cameras: Dance cam looks from the front as ever', S.viewAt({ cams: [] }, 0, [0, 0], front) === null && S.viewAt({}, 0, [0, 0], front) === null);
+check('a camera keeps with the dancer', near(see(1).target[0], 1) && near(see(1).target[2], 2) && see(1).dist === S.get('close').view.dist);
+check('one that stays put doesn’t', S.look({ how: 'still', view: S.get('close').view }, { at: [1, 2] }).target[0] === 0);
+check('going round: a whole turn in 8 bars', near(see(8).yaw - see(4).yaw, Math.PI / 4));
+check('a gap looks from the front', see(13) === front);
+check('moving in: closer at its end', see(19.9).dist < see(18.1).dist * 0.8);
+check('half way through a blend is half way between', near(see(17).pitch, (front.pitch + S.get('in').view.pitch) / 2, 1e-3));
+const turned = S.mix({ ...front, yaw: 3 }, { ...front, yaw: -3 }, 0.5).yaw;
+check('blends turn the short way round', near(Math.abs(turned), Math.PI, 0.01), turned.toFixed(2));
+// The same picture in the upper part of the screen: what was at its top and bottom is at the top and bottom of that part.
+const flat = { yaw: 0.4, pitch: 0, dist: 2, fov: 0.6, target: [0, 1, 0] };
+const small = S.into(flat, 0.05, 0.7);
+const onScreen = (w, y) => 0.5 - (y - w.target[1]) / w.dist / Math.tan(w.fov / 2) / 2;
+const edge = 2 * Math.tan(0.3);
+check('fitted above the controls', near(onScreen(small, 1 + edge), 0.05, 1e-6) && near(onScreen(small, 1 - edge), 0.7, 1e-6));
+const added = S.add('Mine', 'circle', flat);
+const gone = { id: 'g', cams: [b(added.id, 0, 4, 0)] };
+DM.Routines = { list: () => [gone], save() {} };
+S.remove(added.id);
+check('a deleted camera stays in the dance', S.get(added.id) === null && gone.cams[0].name === 'Mine' && see(0, gone).dist === 2);
 console.log(bad ? `${bad} FAILED` : 'All passed');
 process.exit(bad ? 1 : 0);

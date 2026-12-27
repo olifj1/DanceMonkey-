@@ -1,5 +1,6 @@
 // Lights as pictures: a card for each saved light, with the dancer standing in it.
 //   DM.LightCards.grid({ on, pick(id), hold?(id) })   a grid; on: the id chosen
+//   DM.LightCards.tiles(items, { on, pick, hold })    the same cards for other things (editors/shot-cards.js)
 //   DM.LightCards.menu(id, { done(id | null) })       rename, copy or delete one (done: what to show next)
 //   DM.LightCards.save(lighting, name?)               asks for a name and keeps it: a promise of the light, or null
 // The pictures are drawn one at a time once the card is showing, and kept until the dancer or the light changes.
@@ -11,8 +12,9 @@
   const drawn = new Map(); // light (as text) -> picture
   App.on((what) => ['dressed', 'dancer', 'wardrobe'].includes(what) && drawn.clear());
 
-  function picture(lighting) {
-    const key = JSON.stringify(lighting);
+  // The dancer standing in this light, seen from the front (or from `view`).
+  function picture(lighting, view) {
+    const key = JSON.stringify([lighting, view]);
     if (!drawn.has(key)) {
       const c = el('canvas');
       c.width = 150;
@@ -20,7 +22,7 @@
       const high = App.body().tall ? App.body().tall() : 1.5;
       App.snapshot(c, {
         pose: DM.TestPoses.stand(), lighting, ring: lighting.ring,
-        view: { target: [0, high / 2, 0], yaw: 0, pitch: 0.06, dist: (high + 0.2) / (2 * Math.tan(0.375)), fov: 0.75 },
+        view: view || { target: [0, high / 2, 0], yaw: 0, pitch: 0.06, dist: (high + 0.2) / (2 * Math.tan(0.375)), fov: 0.75 },
       });
       drawn.set(key, c.toDataURL('image/jpeg', 0.8));
     }
@@ -34,25 +36,26 @@
     busy = true;
     await DM.Dancers.ready();
     while (queue.length) {
-      const [im, id] = queue.shift();
+      const [im, item] = queue.shift();
       await new Promise((r) => setTimeout(r, 0));
-      if (im.isConnected) im.src = picture(DM.Lights.lighting(id));
+      if (im.isConnected) im.src = picture(item.lighting(), item.view);
     }
     busy = false;
   }
 
-  function grid({ on, pick, hold }) {
+  // items: [{ id, name, lighting(), view? }]
+  function tiles(items, { on, pick, hold }) {
     const cards = el('div', 'outfits lights');
-    for (const l of DM.Lights.list()) {
+    for (const l of items) {
       const c = button('', 'outfit' + (l.id === on ? ' on' : ''), () => pick(l.id));
-      c.dataset.light = l.id;
+      c.dataset.card = l.id;
       c.setAttribute('aria-pressed', l.id === on ? 'true' : 'false');
       const im = el('img');
       im.alt = '';
       im.draggable = false;
-      const now = drawn.get(JSON.stringify(DM.Lights.lighting(l.id)));
+      const now = drawn.get(JSON.stringify([l.lighting(), l.view]));
       if (now) im.src = now;
-      else queue.push([im, l.id]);
+      else queue.push([im, l]);
       c.append(im, el('span', null, l.name));
       if (hold) DM.UI.hold(c, () => hold(l.id));
       cards.append(c);
@@ -60,6 +63,7 @@
     draw();
     return cards;
   }
+  const grid = (o) => tiles(DM.Lights.list().map((l) => ({ id: l.id, name: l.name, lighting: () => DM.Lights.lighting(l.id) })), o);
 
   async function save(lighting, name = '') {
     const names = new Set(DM.Lights.list().map((l) => l.name));
@@ -95,5 +99,5 @@
     DM.Ask.menu({ title: l.name, sub: l.builtIn ? 'Comes with the app' : '', items });
   }
 
-  DM.LightCards = { grid, menu, save, many };
+  DM.LightCards = { grid, tiles, menu, save, many };
 })();

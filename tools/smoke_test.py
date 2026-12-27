@@ -537,6 +537,59 @@ with sync_playwright() as p:
                 print(f'{name}: lights along the song ->', lit, kept)
                 if lit != [True, True, True, '0.85,0.85,0.85'] or kept != [['sunset', '', 4, 4, 0, False], [None, 'Mine', 12, 8, 1, True]] or moves != 1:
                     problems.append(f'{name}: the lights track went wrong: {lit} {kept} {moves} {seen} {own}')
+                # The camera track: a ready-made camera, then a view framed by hand and saved from the same sheet. Dance cam plays them;
+                # moving the view is still Free cam.
+                cam = "(() => { const c = DM.App.camera; return [+c.yaw.toFixed(2), +c.dist.toFixed(2), DM.Cam.isFree()]; })()"
+                page.mouse.click(*page.evaluate(on_track, ['cams', 2]))
+                page.wait_for_timeout(200)
+                page.click('#add-cue')
+                page.locator('#sheet-body .outfit', has_text='Close up').click()
+                page.wait_for_timeout(300)
+                page.evaluate("DM.RoutineEditor.timeline.o.onScrub(8)")
+                page.click('#block-done')
+                page.click('#add-cue')
+                page.wait_for_timeout(300)
+                page.mouse.move(150, 150)
+                page.mouse.down()
+                page.mouse.move(230, 150, steps=5)
+                page.mouse.up()
+                mine = page.evaluate(cam)
+                page.get_by_role('button', name='Use the view I see now').click()
+                page.keyboard.type('Swoosh')
+                page.keyboard.press('Enter')
+                page.wait_for_timeout(300)
+                views = []
+                for beat in (2, 10, 20):
+                    page.evaluate("(b) => DM.RoutineEditor.timeline.o.onScrub(b)", beat)
+                    page.wait_for_timeout(250)
+                    views.append(page.evaluate(cam))
+                cams = [mine[2], views[0], views[1] == [mine[0], mine[1], False], views[2][0]]
+                page.mouse.move(150, 150)
+                page.mouse.down()
+                page.mouse.move(100, 150, steps=5)
+                page.mouse.up()
+                cams.append(page.evaluate(cam)[2])
+                page.evaluate("DM.App.setMode('dance')")
+                page.wait_for_timeout(1000)
+                page.evaluate("(id) => DM.DanceUI.openDance(DM.Routines.get(id))", page.evaluate("DM.Routines.list().find((r) => r.name === 'Test routine').id"))
+                page.wait_for_timeout(700)
+                cams.append(page.evaluate(cam)[0])  # the player looks through them too
+                page.evaluate("DM.App.setMode('library'); DM.Library.open('cameras')")
+                page.wait_for_timeout(400)
+                page.locator('.outfit', has_text='Swoosh').click()
+                page.wait_for_timeout(300)
+                bars = page.evaluate("[...document.querySelectorAll('.deck-bar *')].every((n) => n.getBoundingClientRect().right <= innerWidth + 1)")
+                page.evaluate("DM.Library.open('lights')")
+                bars = bars and page.evaluate("[...document.querySelectorAll('.deck-bar *')].every((n) => n.getBoundingClientRect().right <= innerWidth + 1)")
+                page.evaluate("DM.Library.open('cameras')")
+                page.get_by_role('button', name='Circles').click()
+                page.wait_for_timeout(1200)
+                cams += [page.evaluate("DM.Shots.list().slice(-1)[0].how"), page.evaluate(cam)[0] != mine[0], bars]
+                print(f'{name}: cameras along the song ->', cams)
+                if cams != [True, [0.15, 1.75, False], True, 0, True, 0.15, 'circle', True, True]:
+                    problems.append(f'{name}: the camera track went wrong: {cams} {mine} {views}')
+                page.evaluate("DM.App.setMode('make'); DM.Editors.open('routines')")
+                page.wait_for_timeout(1000)
                 # Leave it showing the demo for the screenshot.
                 page.evaluate("DM.Project.open(DM.Routines.list().find((r) => r.name === 'Demo routine').id)")
                 page.wait_for_timeout(2000)

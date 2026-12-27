@@ -4,7 +4,9 @@
 //                    A light deleted since leaves { name, lighting } in the block, so the dance looks the same.
 // fade: how many beats it takes to come in (0: a straight cut); a gap after it comes back as gently.
 //
-//   DM.Cues.TRACKS                    the names of the tracks: ['lights']
+//   routine.cams     id: a saved camera (game/shots.js). In the gaps Dance cam looks from the front.
+//
+//   DM.Cues.TRACKS                    the names of the tracks: ['lights', 'cams']
 //   DM.Cues.at(list, beat)            { index, block (null in a gap), prev (what was there before; null: a gap), t (0 to 1: how far it has come in) }
 //   DM.Cues.place(list, block)        put a block in: what it covers is cut back or goes
 //   DM.Cues.tidy(list)
@@ -12,7 +14,7 @@
 //   DM.Cues.mixLighting(a, b, t)
 (function () {
   const DM = (window.DM = window.DM || {});
-  const TRACKS = ['lights'];
+  const TRACKS = ['lights', 'cams'];
   const FADE = 1;
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = (t) => t * t * (3 - 2 * t);

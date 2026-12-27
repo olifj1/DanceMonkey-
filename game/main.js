@@ -58,13 +58,37 @@
 
   // Looking at one part of her: height, turn, tilt, distance.
   const PARTS = {
-    hair: [1.2, 0.7, 0.08, 1.6],
+    hair: [0.8, 0.7, 0.08],
     skin: [1.12, 0.25, 0.04, 1.75],
     top: [0.98, 0.3, 0.06, 1.55],
     legs: [0.46, 0.35, 0.08, 1.95],
     shoes: [0.2, 0.6, 0.22, 1.5],
-    whole: [0.7, 0.25, 0.06, 2.75],
+    whole: [0, 0.25, 0.06],
   };
+  // Those with three numbers reach from a height up to the top of the hair, whatever is worn: fitted to the
+  // space between the clock and the deck.
+  function fitted(from, yaw, pitch, at) {
+    const r = canvas.getBoundingClientRect();
+    const home = $('scene-back').getBoundingClientRect(); // it sits below the clock
+    const h = r.height || 1;
+    const clear = Math.max(14, home.height ? home.top - r.top : 0);
+    const body = dancer();
+    const top = (body.tall ? body.tall() : 1.5) + 0.02;
+    const want = [1 - (2 * clear) / h, -1 + 2 * (from > 0 ? 0 : 16 / h)]; // top and bottom, on the camera's scale of 1 to -1
+    const view = new DM.OrbitCamera({ target: [at[0], (from + top) / 2, at[2]], yaw, pitch, dist: 2.5, fov: 0.6 });
+    const up = (m, y, out) => {
+      const p = [at[0] + Math.sin(yaw) * out, y, at[2] + Math.cos(yaw) * out];
+      return (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / (m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]);
+    };
+    for (let i = 0; i < 14; i++) {
+      const m = view.matrices(1).viewProj;
+      const hi = up(m, top, 0);
+      const lo = up(m, from, from > 0 ? 0 : 0.17); // toes, towards the camera
+      view.target[1] += ((hi + lo - want[0] - want[1]) / 2) * view.dist * Math.tan(view.fov / 2);
+      view.dist = Math.max(0.8, Math.min(camera.maxDist, (view.dist * (hi - lo)) / (want[0] - want[1])));
+    }
+    return { target: view.target, yaw, pitch, dist: view.dist, fov: view.fov };
+  }
 
   const state = {
     mode: 'make', // 'dance' (the song list and player), 'make' (the studio), 'dancer' (dressing her), 'library' or 'game'
@@ -166,14 +190,15 @@
     },
     // Camera framings: 'dancer' (the usual view), 'rig' (wide, showing the lamps),
     // 'behind' (over the dancer's shoulder, for games), and a part of her (PARTS: dressing her).
-    frame(view) {
+    // keep: only closer or further, from where you're looking now.
+    frame(view, keep = false) {
       const at = camera.centre();
       if (view !== 'fit') emit('frame');
       if (view === 'face') camera.glideTo({ yaw: 0, pitch: 0.04, dist: 1.25, fov: 0.5, target: [at[0], 1.24, at[2]] });
       else if (PARTS[view]) {
-        const [height, ...rest] = PARTS[view];
-        const [yaw, pitch, dist] = rest;
-        camera.glideTo({ target: [at[0], height, at[2]], yaw, pitch, dist, fov: 0.6 });
+        const [height, yaw, pitch, dist] = PARTS[view];
+        if (dist === undefined) camera.glideTo(fitted(height, keep ? camera.yaw : yaw, keep ? camera.pitch : pitch, at));
+        else camera.glideTo({ target: [at[0], height, at[2]], yaw, pitch, dist, fov: 0.6 });
       } else if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [at[0], 1.0, at[2]] });
       else if (view === 'show') {
         // The player: the whole screen, with the controls over the bottom of it.

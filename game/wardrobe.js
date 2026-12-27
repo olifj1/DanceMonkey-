@@ -23,7 +23,7 @@
 //   DM.Wardrobe.outfits()              { list, now (the outfit she has on exactly, or null), draft, from }
 //   DM.Wardrobe.putOn(outfit), keepOutfit(name, picture), updateOutfit(id, patch), removeOutfit(id)
 //                                      updateOutfit(id, { name }) or (id, { picture }, true): what she wears now
-// Event on DM.App: 'wardrobe' (a piece was added, changed, put on or taken off).
+// Events on DM.App: 'wardrobe' (a piece was added, changed, put on or taken off), 'dressed' (what's worn is now showing).
 (function () {
   const DM = (window.DM = window.DM || {});
   const { tx, req } = DM.DB;
@@ -236,6 +236,7 @@
     ids.forEach((id) => tint(items.get(id), built.get(id))); // an outfit brings its colours
     paintHer();
     her.wear(worn);
+    if (DM.App) DM.App.emit('dressed');
   }
 
   // ---- Outfits ------------------------------------------------------------------------------

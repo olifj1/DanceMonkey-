@@ -4,7 +4,7 @@ Not iPhone acceptance — always test on the phone too.
 
 Usage: python3 tools/smoke_test.py [screenshot folder]
 """
-import functools, http.server, os, sys, threading
+import functools, http.server, os, re, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1037,22 +1037,29 @@ with sync_playwright() as p:
             page.locator('.slots').get_by_role('button', name='Hair').click()
             page.wait_for_timeout(2000)
             hair = page.evaluate(cam)
-            ok = [abs(shoes[0] - 0.2) < 0.02, slid[0] > shoes[0] + 0.15, abs(slid[1]) > 0.05, abs(slid[3] - shoes[3]) < 0.05, abs(slid[4] - shoes[4]) < 0.01, abs(hair[0] - 1.2) < 0.02, hair[1] == 0]
+            ok = [abs(shoes[0] - 0.2) < 0.02, slid[0] > shoes[0] + 0.15, abs(slid[1]) > 0.05, abs(slid[3] - shoes[3]) < 0.05, abs(slid[4] - shoes[4]) < 0.01, 1 < hair[0] < 1.4, hair[1] == 0]
             print(f'{name}: camera (shoes, slid up, across, same distance, same angle, hair, slide forgotten) ->', ok)
             if not all(ok):
                 problems.append(f'{name}: looking at a part wrong: {shoes} {slid} {hair}')
-            # All of her, whichever part is chosen; then close up again.
-            page.get_by_role('button', name='All of her').click()
-            page.locator('.slots').get_by_role('button', name='Shoes').click()
+            # Outfits shows the whole dancer; a part is close up again.
+            page.locator('.slots').get_by_role('button', name='Outfits').click()
             page.wait_for_timeout(2500)
-            all_of = [abs(page.evaluate(cam)[0] - 0.7) < 0.03]
-            page.get_by_role('button', name='Close up').click()
+            # Head and feet in view, below the back button's top edge (where the clock ends), close to filling the space.
+            fits = '''() => { const s = document.getElementById('stage').getBoundingClientRect(); const c = DM.App.camera; const at = c.centre();
+                const m = c.matrices(s.width / s.height).viewProj; const y = (h) => (0.5 - (m[1] * at[0] + m[5] * h + m[9] * at[2] + m[13]) / (m[3] * at[0] + m[7] * h + m[11] * at[2] + m[15]) / 2) * s.height;
+                const top = Math.max(12, document.getElementById('scene-back').getBoundingClientRect().top - s.top); const head = y(DM.App.body().tall()), feet = y(0);
+                return head >= top - 1 && head < top + 25 && feet < s.height - 10 && feet > s.height * 0.85; }'''
+            all_of = [page.evaluate(fits)]
+            page.locator('.slots').get_by_role('button', name='Shoes').click()
             page.wait_for_timeout(2500)
             all_of.append(abs(page.evaluate(cam)[0] - 0.2) < 0.03)
             page.locator('.slots').get_by_role('button', name='Hair').click()
-            print(f'{name}: all of her, close up ->', all_of)
+            said = page.evaluate("document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join(' ')")
+            if re.search(r'\b(she|her|he|his|him)\b', said, re.I):
+                problems.append(f'{name}: the wording says he or she')
+            print(f'{name}: outfits whole, shoes close up ->', all_of)
             if all_of != [True, True]:
-                problems.append(f'{name}: all of her wrong: {all_of}')
+                problems.append(f'{name}: framing wrong: {all_of}')
             # Moves to try while dressing her.
             page.get_by_role('button', name='Moves', exact=True).click()
             page.wait_for_timeout(400)

@@ -892,9 +892,6 @@ body.home {
 .outfit.on { border-color: var(--accent); }
 .outfit-keep { margin-bottom: 14px; }
 .wear-colours > .btn { margin-top: 14px; }
-.whole-btn { display: none; }
-body[data-screen='dancer'] .whole-btn, body[data-screen='avatar'] .whole-btn { display: inline-flex; }
-body.shapes .whole-btn, body.game .whole-btn { display: none; }
 
 /* A question in a small card (editors/ask.js). Naming sits at the top, clear of the keyboard. */
 .ask {

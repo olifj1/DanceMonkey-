@@ -3,13 +3,14 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.37.1 framing:** *Customise dancer* → *Outfits*: is the whole dancer in view, clear of the clock, with buns and high-tops, upright and sideways? And *Hair*?
 - **0.37.0 outfits and colours:**
   1. *Customise dancer* → *Outfits*: save two outfits, then go through them with the arrows and by tapping the pictures. Quick enough?
   2. Change something she has on, go back to *Outfits*: *Save as new* or *Change “…”*.
   3. Colour the jacket's stripes and sleeves, the tee's flash and the shoes' white parts. Any patches that don't take the colour?
 - **0.36.0 clothes and light:**
   1. *Customise dancer*: arrows and swipes through hair, tops, trousers and shoes. Quick enough? Colours under each.
-  2. *All of her*, then change something, then *Close up*.
+  2. *Outfits* shows the whole dancer, any part is close up. Tap *Outfits* again after turning the view: back to the full view?
   3. The light on her face, jaw and arms, in each look and in a dance: soft enough, or too soft now? Is it as smooth as before?
 - **0.35.0 names and new dances:**
   1. Dance list: `⋯` on one of your dances, then the same with a press and hold. Rename: does the keyboard come up at once with the old name selected?
@@ -82,7 +83,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   5. **Legs → Add a 3D piece:** choose a `.glb` from Files (are `.glb` files selectable, not grey?). It appears on her; tap
      **Dance**. Does it tear, or does skin poke through? *Looser* should help.
   6. Try hair, a top and shoes. Move and size one, close the app, reopen: kept.
-  7. The … button: *Dancer* / *Shapes* still swap, and *Put her back to how she came* works.
+  7. The … button: *Dancer* / *Shapes* still swap, and *Back to the first look* works.
   8. Play a whole dance with several pieces on: still smooth?
 - **0.25.0 the same stage in the studio:**
   1. Play a dance, tap **Edit**: same lighting, ring colour and angle. Try the orange one too.

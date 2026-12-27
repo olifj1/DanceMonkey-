@@ -180,7 +180,7 @@
   }
 
   // ---- Outfits ------------------------------------------------------------------------------
-  // A small picture of her as she is now.
+  // A small picture of the dancer as dressed now.
   function photo() {
     const c = el('canvas');
     c.width = 150;
@@ -373,5 +373,5 @@
     else pieces(box, more, s);
   }
 
-  DM.Dressing = { render, look, looking, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
+  DM.Dressing = { render, photo, look, looking, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
 })();

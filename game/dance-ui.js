@@ -4,7 +4,7 @@
 //   the player  the dancer fills the screen; under her the name of the move she's
 //               doing, the song's waveform and the dance's named blocks flowing past a
 //               playhead (drag to move, tap a block to go to it), and slower / play / repeat /
-//               mirror. Dance cam / Free cam above them (game/cam.js)
+//               mirror. Dance cam / Free cam (game/cam.js) and who dances (the saved looks) at the top
 // Edit opens the dance in the studio (a built-in one as the player's own copy).
 // The music is the clock (game/main.js); this file only starts, stops and seeks it.
 (function () {
@@ -234,7 +234,58 @@
   }, 'player-mirror');
   controls.append(slowBtn, playBtn, repeatBtn, mirrorBtn);
   panel.append(names, strip, controls);
-  player.append(top, DM.Cam.button('player-cam'), panel);
+  // ---- Who dances: the player's saved looks as pictures, tapped without stopping the dance.
+  const lookBtn = el('button', 'cam-btn player-look');
+  lookBtn.type = 'button';
+  lookBtn.append(DM.Icons.el('user', 18), el('span'));
+  const lookRow = el('div', 'player-looks');
+  lookRow.setAttribute('role', 'group');
+  lookRow.setAttribute('aria-label', 'Who dances');
+  let choosing = false;
+  lookBtn.addEventListener('click', () => {
+    choosing = !choosing;
+    renderLooks();
+  });
+  function renderLooks() {
+    // The shape dancer has no looks; and with none saved there is nothing to choose.
+    const { list, now, draft } = DM.Dancers.isShapes() ? { list: [] } : DM.Wardrobe.outfits();
+    lookBtn.hidden = !list.length;
+    if (!list.length) choosing = false;
+    setText(lookBtn.querySelector('span'), now ? now.name : 'Dancer');
+    lookBtn.setAttribute('aria-label', `Who dances: ${now ? now.name : 'not saved yet'}`);
+    lookBtn.setAttribute('aria-expanded', choosing ? 'true' : 'false');
+    lookRow.hidden = !choosing;
+    if (!choosing) return;
+    const at = [lookRow.scrollLeft, lookRow.scrollTop];
+    // What was on before, if it wasn't saved, comes first.
+    const first = !now ? [null] : draft ? [draft] : [];
+    lookRow.replaceChildren(...[...first, ...list].map((o) => {
+      const on = o === now;
+      const c = button('', 'outfit' + (on ? ' on' : ''), () => o && !on && wear(o));
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const pic = o ? o.picture : DM.Dressing.photo();
+      if (pic) {
+        const im = el('img');
+        im.src = pic;
+        im.alt = '';
+        im.draggable = false;
+        c.append(im);
+      } else c.append(DM.Icons.el('user', 30));
+      c.append(el('span', null, (o && o.name) || 'Not saved'));
+      return c;
+    }));
+    [lookRow.scrollLeft, lookRow.scrollTop] = at;
+  }
+  function wear(o) {
+    const before = DM.Wardrobe.outfits().now ? null : DM.Dressing.photo();
+    DM.Wardrobe.putOn(o);
+    const { draft } = DM.Wardrobe.outfits();
+    if (before && draft) draft.picture = before; // so it can be found again
+    renderLooks();
+  }
+  App.on((what) => open && dance && (what === 'wardrobe' || what === 'dancer') && renderLooks());
+
+  player.append(top, lookBtn, lookRow, DM.Cam.button('player-cam'), panel);
 
   function renderControls() {
     const state = (b, on) => {
@@ -321,6 +372,8 @@
     line.setPeaks(null);
     held = false;
     renderControls();
+    choosing = false;
+    renderLooks();
     cancelAnimationFrame(raf);
     tick();
     await Promise.all([DM.Routines.loadTakes(d), App.chooseSong(d.songId || null)]);

@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.38.0** (see `CHANGELOG.md`).
+Current version: **0.39.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -452,7 +452,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   the scene) → `deck`; event `view`.
 - **Dance layer** (`game/dance-ui.js`, `#dance-ui` over the scene; the deck and `.scene-top` are hidden): the list sets
   `state.covered` (the scene isn't drawn) and draws each card with `App.snapshot(canvas, { pose, lighting, ring, view })`, using
-  the real avatar. The player sets `state.routine` itself and lets the music drive the beat. States: `stopped`, `counting`
+  the real avatar. The player sets `state.routine` itself and lets the music drive the beat. `.player-look` / `.player-looks` choose a saved look (`Wardrobe.putOn`) while it plays. States: `stopped`, `counting`
   (4 beats, only from the top), `playing`. `DM.Music.prime()` runs inside the tap so iPhone allows the music after the
   count-in. Moves are always shown by **name**, as blocks (the owner's rule), never as numbers: the strip is `DM.Timeline` with `follow` (watch only: playhead
   in the middle, no bar numbers; a drag stops the music and plays on when let go; a tap goes to a block). `repeat` is one block. Built-in

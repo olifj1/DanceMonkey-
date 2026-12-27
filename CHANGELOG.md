@@ -3,6 +3,10 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.39.0 — 27 December 2026 (choose who dances)
+- **Dance screen:** a button at the top left names the look that is dancing. Tap it for pictures of your saved looks, and tap one to change dancer, without stopping the
+  dance. A look that isn't saved keeps its place in the row. (It shows once you have saved a look in *Customise dancer*.)
+
 ## 0.38.0 — 27 December 2026 (saved lights, one card per dance)
 - **Saved lights:** the Lights screen shows every light as a picture of the dancer in it. Change the lamps, then *Save as new*. A dance follows the light it uses: change
   that light and every dance using it changes, except dances with changes of their own.

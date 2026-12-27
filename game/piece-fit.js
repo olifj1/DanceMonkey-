@@ -476,5 +476,5 @@
     return out;
   };
 
-  DM.PieceFit = { body, place, shape, weights, under, join, split, pick, boxOf };
+  DM.PieceFit = { body, place, shape, weights, under, welded, join, split, pick, boxOf };
 })();

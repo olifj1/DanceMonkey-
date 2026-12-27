@@ -1078,6 +1078,17 @@ with sync_playwright() as p:
             page.locator('.piece', has_text='Space buns').click()
             page.wait_for_timeout(500)
             hair.append(page.evaluate("DM.Wardrobe.wears('builtin.space-buns')"))
+            # The ponytail swings while she dances, and space buns go back on after.
+            page.evaluate("DM.Wardrobe.wear('builtin.braided-ponytail', true)")
+            page.wait_for_timeout(1200)
+            page.evaluate("DM.App.setPose('dance')")
+            page.wait_for_timeout(1500)
+            swing = page.evaluate("(() => { const s = DM.App.body().pieces.find((p) => p.swing).swing; return [s.bones.every(Number.isFinite), Math.hypot(...DM.Math.v3.sub(s.at[5], s.want[5])) > 0.001]; })()")
+            print(f'{name}: ponytail (drawn, swinging) ->', swing)
+            if swing != [True, True]:
+                problems.append(f'{name}: ponytail wrong: {swing}')
+            page.evaluate("DM.Wardrobe.wear('builtin.space-buns', true)")
+            page.wait_for_timeout(500)
             # Tops take each other's place, and a small print still has a colour of its own.
             page.locator('.slots').get_by_role('button', name='Top').click()
             page.wait_for_timeout(300)

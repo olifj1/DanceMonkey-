@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.31.0 — 27 December 2026 (her ponytail swings)
+- **The braided ponytail moves:** it trails behind as she turns, swings through and settles, and hangs down when she tips her head. It keeps
+  out of her face, shoulders and back. It works in every dance, clip and game; nothing in saved dances changes.
+- The owner's notes on lighting, cameras, the player and motion capture are in `docs/PLAN.md` as steps R to V.
+
 ## 0.30.0 — 26 December 2026 (four new things to wear)
 - **Varsity jacket** and **Flash tee** (*Top*), **Cargo trousers** (*Legs*) and a **Braided ponytail** (*Hair*), all built in and all
   recolourable. The jacket hangs open over her own vest, which keeps its own colour. She wears one top at a time.

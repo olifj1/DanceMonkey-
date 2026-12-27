@@ -153,7 +153,8 @@
     b.positions = s.positions;
     b.normals = s.normals;
     if (!quick || !b.parts) {
-      const w = F.weights(who.shape, b.mesh, s.positions, item.slot);
+      if (item.swing && !b.tail) b.tail = DM.Swing.tail(b.mesh, item.swing);
+      const w = b.tail || F.weights(who.shape, b.mesh, s.positions, item.slot);
       if (b.parts) b.parts.forEach((p) => r.release(p.gpu));
       b.parts = [];
       for (const g of b.mesh.groups) {
@@ -168,6 +169,7 @@
         }
       }
     } else b.parts.forEach((p) => r.reshape(p.gpu, F.pick(s.positions, p.points, 3), F.pick(s.normals, p.points, 3)));
+    if (b.tail) b.swing = new DM.Swing(who, b.tail, s.positions);
     tint(item, b);
     b.slot = item.slot;
     b.close = item.slot !== 'extras';

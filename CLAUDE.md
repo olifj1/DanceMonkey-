@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.30.0** (see `CHANGELOG.md`).
+Current version: **0.31.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -58,6 +58,7 @@ Current version: **0.30.0** (see `CHANGELOG.md`).
 | `game/character.js` | `DM.Character`: a skinned model that dances (`load`, `fit(pose)`, `update`, `draw`, `casters`) |
 | `game/paint.js` | `DM.Paint`: recolours a character's texture by zone (hair, ties, skin, top, legs) from its zones picture |
 | `game/piece-fit.js` | `DM.PieceFit`: a piece put on a body: `place`, `shape`, `weights`, `under` (her own shape under it), `join` / `split` |
+| `game/swing.js` | `DM.Swing`: hair that swings: finds a piece's tail (`tail`), a chain of 5 links with its own bones (`step`, `bones`) |
 | `game/wardrobe.js` | `DM.Wardrobe`: her look (colours, what she wears) and the pieces (`SLOTS`, `dress`, `setColour`, `importFile`, `wear`, `refit`, `update`, `remove`); event `wardrobe` |
 | `game/dancers.js` | `DM.Dancers`: who dances — a character from `characters/library.json` or the shape avatar; `body`, `ready`, `choose` |
 | `game/lighting-data.js` | `DM.LightingData`: `complete` a lighting object; `saved`: the one shared lighting from before 0.25.0 (read only) |
@@ -122,6 +123,7 @@ Current version: **0.30.0** (see `CHANGELOG.md`).
 | `tools/clean_piece.py` | Makes a piece small enough to ship (one shrunk picture, only the paint it uses) |
 | `tools/paint_zones.py` | Makes `characters/x.zones.png`: which paint is hair, skin … |
 | `tools/make_test_pieces.py`, `tools/test_pieces.js` | Made-up pieces (`tools/fixtures/pieces`) and the checks of paint and fitting |
+| `tools/test_swing.js` | Swinging hair on the real dancer: swings, never stretches, settles, sane in every move |
 | `tools/test_character.js` | The dancer's file, skeleton, feet on the floor in every move, arm twist |
 | `tools/smoke_test.py` | Headless check of every page |
 | `tools/test_retarget.js` | Round-trip test of the retargeting (no camera needed) |
@@ -183,6 +185,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Tops** (slot `top`, one at a time): `weights` follows only skin facing the same way as the cloth, and `followRim` gives the last 3 cm
   before an opening the weights of the cloth it's sewn to (a turned-in hem faces the wrong way). `under` runs twice: trousers tuck under a top
   (and into shoes) first, then her body under everything. `closed: true` in the library = it hides her vest, which then takes its colour.
+- **Swinging hair** (`swing: { tip, length }` in the library): the tail is what lies within `length` metres of `tip`, walking over the surface, so
+  it must only join the head at the hair tie. Drawn with its own bones (her head + 5 links), so it uses none of the 24. `body.swing(mats, dt)` runs once a
+  frame in `game/main.js`; `App.snapshot` passes `null` (hanging still). Never stored in a dance. It avoids her skull, shoulders and back, not her arms.
 - **A piece's colours:** `Paint.piece` splits its picture into plain cloth and colourful trim (`item.colour`, `item.trim`). `paintHer` gives her
   leggings the colour of long trousers over them. Built-in pieces (`builtIn`, `file`) store only the player's changes.
 - **Hair is a piece** (slot `hair`): the base has none. `wearing()` adds the library's `usual` hair unless another is worn or `look.bald`.
@@ -448,7 +453,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
   block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and choosing Shapes. The `dressing` page checks colours and a piece from the dance list, the cards redrawn, and both kept. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

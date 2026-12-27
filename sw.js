@@ -30,6 +30,7 @@ const CORE_SHELL = [
   './game/paint.js',
   './game/piece-fit.js',
   './game/character.js',
+  './game/swing.js',
   './game/wardrobe.js',
   './game/dancers.js',
   './characters/library.json',

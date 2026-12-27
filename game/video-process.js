@@ -172,13 +172,15 @@
   // ---- 3. Into a take ---------------------------------------------------------------
   function toTake(frames, skel, name, { smoothing = 'medium', travel = 1, aspect = 4 / 3, source = 'video', model = 'heavy', footLock = true } = {}) {
     const cleaned = clean(frames, { smoothing });
-    const retargeter = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand());
+    const seen = cleaned.map((f) => f.world && DM.Retarget.convert(f.world, f.image));
+    const head = { camera: true, level: DM.Retarget.headLevel(seen.filter(Boolean)) };
+    const retargeter = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand(), { head });
     const mover = new DM.Travel({ amount: travel || 1 });
     const recorder = new DM.Takes.Recorder(skel, { model, source });
     const out = [];
-    for (const f of cleaned) {
+    for (const [i, f] of cleaned.entries()) {
       if (!f.world) continue;
-      const pose = retargeter.pose(DM.Retarget.convert(f.world));
+      const pose = retargeter.pose(seen[i]);
       if (!pose) continue;
       const move = f.image ? mover.update(f.image, f.world, f.t, aspect) : null;
       if (move) {
@@ -197,5 +199,26 @@
     return recorder.toTake(name);
   }
 
-  DM.VideoProcess = { FPS, track, clean, toTake };
+  // A take made from a camera before 0.32.0, with its head worked out again from the points kept in it. Only the
+  // head and neck change.
+  function redoHead(take, skel) {
+    const n = take.times.length;
+    const L = take.landmarks;
+    const frames = Array.from({ length: n }, (_, f) => ({
+      t: take.times[f],
+      world: Array.from({ length: 33 }, (_, i) => ({ x: L[(f * 33 + i) * 4], y: L[(f * 33 + i) * 4 + 1], z: L[(f * 33 + i) * 4 + 2], visibility: L[(f * 33 + i) * 4 + 3] })),
+      image: null,
+    }));
+    const seen = clean(frames).map((f) => DM.Retarget.convert(f.world));
+    const retargeter = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand(), { head: { camera: true, level: DM.Retarget.headLevel(seen) } });
+    const stride = 3 + take.bones.length * 4;
+    const poses = take.poses.slice();
+    seen.forEach((pts, f) => {
+      const pose = retargeter.pose(pts);
+      if (pose) for (const bone of ['neck', 'head']) poses.set(pose.rot[bone], f * stride + 3 + take.bones.indexOf(bone) * 4);
+    });
+    return { ...take, poses, head: 2 };
+  }
+
+  DM.VideoProcess = { FPS, track, clean, toTake, redoHead };
 })();

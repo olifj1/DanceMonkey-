@@ -232,7 +232,13 @@
       image: null,
     }));
     const cleaned = DM.VideoProcess.clean(frames, { smoothing });
-    const retargeter = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand());
+    const centred = cleaned.map((f) => {
+      const w = f.world;
+      if (!w || w[23].visibility < 0.1 || w[24].visibility < 0.1) return null;
+      return w.map((l) => ({ p: [l.x - (w[23].x + w[24].x) / 2, l.y - (w[23].y + w[24].y) / 2, l.z - (w[23].z + w[24].z) / 2], v: l.visibility }));
+    });
+    const head = { camera: true, level: DM.Retarget.headLevel(centred.filter(Boolean)) };
+    const retargeter = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand(), { head });
     const recorder = new DM.Takes.Recorder(skel, { model: 'heavy', source: 'multi' });
     // The avatar's size against the dancer's: hips to ankles.
     const legs = [];
@@ -247,13 +253,12 @@
     const k = ours / theirs;
     let first = null;
     const out = [];
-    for (const f of cleaned) {
+    for (const [i, f] of cleaned.entries()) {
       const w = f.world;
-      if (!w || w[23].visibility < 0.1 || w[24].visibility < 0.1) continue;
+      if (!centred[i]) continue;
       if (first === null) first = f.t;
       const hip = [(w[23].x + w[24].x) / 2, (w[23].y + w[24].y) / 2, (w[23].z + w[24].z) / 2];
-      const pts = w.map((l) => ({ p: [l.x - hip[0], l.y - hip[1], l.z - hip[2]], v: l.visibility }));
-      const pose = retargeter.pose(pts);
+      const pose = retargeter.pose(centred[i]);
       if (!pose) continue;
       pose.root[0] = hip[0] * k;
       pose.root[2] = hip[2] * k;

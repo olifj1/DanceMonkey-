@@ -1286,6 +1286,17 @@ with sync_playwright() as p:
             print(f'{name}: after ▶ (stays in the studio, plays in its sheet) ->', state)
             if state != ['make', take_id, 'Test take', True]:
                 problems.append(f'{name}: take did not start dancing: {state}')
+            # A clip from before heads were tracked properly offers to put it right, once.
+            page.evaluate("async (id) => { const t = await DM.Takes.get(id); delete t.head; await DM.Takes.save(t); DM.Sheet.close(); DM.App.emit('takes'); }", take_id)
+            page.wait_for_timeout(700)
+            page.locator('.take-row .row-trail .btn').first.click()
+            page.wait_for_timeout(900)
+            page.get_by_role('button', name='Fix the head').click()
+            page.wait_for_timeout(700)
+            fixed = page.evaluate("async (id) => { const t = await DM.Takes.get(id); return [t.head, t.poses.every(Number.isFinite), document.querySelectorAll('.sheet button').length > 0 && ![...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Fix the head')]; }", take_id)
+            print(f'{name}: fix the head ->', fixed)
+            if fixed != [2, True, True]:
+                problems.append(f'{name}: fixing the head went wrong: {fixed}')
         if action == 'tap':
             # The shape avatar: tap its head in the scene, which should open that part.
             choose_dancer(page, 'Shapes')

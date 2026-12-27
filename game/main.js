@@ -492,7 +492,7 @@
 
     const pose = poseNow();
     const body = dancer();
-    const mats = DM.Rig.worldMatrices(body.skel, body.fit(pose));
+    const mats = DM.Rig.worldMatrices(body.skel, body.fit(pose, dt));
     lastMats = mats;
     if (body.swing) body.swing(mats, dt);
     for (const l of layers) l.update && l.update(dt, mats);

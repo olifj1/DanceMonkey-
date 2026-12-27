@@ -11,7 +11,7 @@ JOINTS  where the joints are in the source: { "scale", "texture" (pixels), "tint
         { bone: [x, y] or [x, y, z], "tip.head", "tip.hand.L", "tip.foot.L" … } }. The left
         side is mirrored for the right; without z a joint sits in the middle of the body there.
 OUT     a small .glb: the mesh as it was, a skin on our 17 bones (engine/rig.js) plus
-        four twist bones (game/character.js), and the colour texture as a JPEG.
+        four twist bones and, if the joints file has them, two bones a finger (game/character.js), and the colour texture as a JPEG.
 
 Weights: every point starts on its nearest bone, then spreads over the surface by heat
 diffusion, so bends are smooth; the head is stiff and only the neck bends ("neck" in the joints file). The skin's bind matrices turn the A-pose to our T-pose.
@@ -74,17 +74,25 @@ for s in ('.L', '.R'):
     for a, b, c, top in (('upperArm', 'lowerArm', 'hand', 'chest'), ('upperLeg', 'lowerLeg', 'foot', 'hips')):
         END.update({a + s: b + s, b + s: c + s, c + s: 'tip.' + c + s})
         PARENT.update({a + s: top, b + s: a + s, c + s: b + s})
+# Fingers: two bones each, if the joints file has them ("index1.L", "index2.L", "tip.index2.L" …).
+FINGERS = [f + k + s for s in ('.L', '.R') for f in ('thumb', 'index', 'middle', 'ring', 'pinky') for k in '12' if f + k + s in J]
+for b in FINGERS:
+    END[b] = b.replace('1.', '2.') if '1.' in b else 'tip.' + b
+    PARENT[b] = 'hand' + b[-2:] if '1.' in b else b.replace('2.', '1.')
+SOLID = BONES + FINGERS
 tip = lambda b: J[END[b]]
 
 # ---- Weights ---------------------------------------------------------------------
 U, inv = np.unique(np.round(P, 5), axis=0, return_inverse=True)  # points split by the texture's seams, joined up
 inv = inv.ravel()
 T = inv[I]
+def away(a, b):
+    t = np.clip((U - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+    return np.linalg.norm(U - a - t[:, None] * (b - a), axis=1)
 D = []
-for b in BONES:
-    ab = tip(b) - J[b]
-    t = np.clip((U - J[b]) @ ab / (ab @ ab), 0, 1)
-    d = np.linalg.norm(U - J[b] - t[:, None] * ab, axis=1)
+for b in SOLID:
+    knuckles = [J[f] for f in FINGERS if b.startswith('hand') and f.endswith('1' + b[-2:])]
+    d = np.min([away(J[b], k) for k in knuckles], 0) if knuckles else away(J[b], tip(b))  # a palm is as wide as its knuckles
     D.append(np.maximum(0.004, d - 0.05) if b in ('hips', 'spine', 'chest') else d)  # the torso is thick
 D = np.array(D).T
 D[:, [BONES.index('neck'), BONES.index('head')]] = 9  # these two are set by hand below
@@ -103,7 +111,7 @@ for k in range(3):
     np.add.at(area, T[:, k], tri)
 H = area / np.maximum(dist, 0.008) ** 2 / SOFT
 lu = splu((L + sp.diags(H)).tocsc())
-W = np.stack([lu.solve(H * (near == k)) for k in range(len(BONES))], 1).clip(0)
+W = np.stack([lu.solve(H * (near == k)) for k in range(len(SOLID))], 1).clip(0)
 
 # The head is stiff: everything from the jaw up, with the hair and earrings, follows the head bone and
 # nothing else, or the face warps. Only the neck bends: chest to neck, then neck to head below the jaw.
@@ -125,8 +133,8 @@ W[:, BONES.index('head')] = headness
 # Twist bones share an arm's weight along its length: the shoulder end of the upper arm
 # doesn't twist with the elbow, the wrist end of the forearm twists with the hand.
 TWIST = [f'twist.{b}{s}' for s in ('.L', '.R') for b in ('upperArm', 'lowerArm')]
-NAMES = BONES + TWIST
-W = np.concatenate([W, np.zeros((len(U), 4))], 1)
+NAMES = BONES + TWIST + FINGERS
+W = np.concatenate([W[:, :len(BONES)], np.zeros((len(U), 4)), W[:, len(BONES):]], 1)
 for t in TWIST:
     b = t[6:]
     ab = tip(b) - J[b]
@@ -151,10 +159,10 @@ def turn(a, b):
     return np.eye(3) + K + K @ K / (1 + a @ b)
 
 align, rest = {}, {}
-for b in BONES:
+for b in SOLID:
     v = tip(b) - J[b]
     side = 1 if b.endswith('.L') else -1
-    align[b] = turn(v, np.array([side, 0, 0.0])) if 'Arm' in b or 'hand' in b else turn(v, np.array([0, -1.0, 0])) if 'Leg' in b else np.eye(3)
+    align[b] = align['hand' + b[-2:]] if b in FINGERS else turn(v, np.array([side, 0, 0.0])) if 'Arm' in b or 'hand' in b else turn(v, np.array([0, -1.0, 0])) if 'Leg' in b else np.eye(3)
     p = PARENT[b]
     rest[b] = np.array([0, J[b][1], 0]) if p is None else rest[p] + align[p] @ (J[b] - J[p])
 # Standing on the floor: the legs are straighter now, so lift the body to suit.
@@ -164,7 +172,7 @@ for s in ('.L', '.R'):
     on = (P[:, 1] < 0.03) & (P[:, 0] * (1 if s == '.L' else -1) > 0)
     sole[s] = P[on]
 lift = J['foot.L'][1] - rest['foot.L'][1]
-for b in BONES:
+for b in SOLID:
     rest[b] = rest[b] + [0, lift, 0]
 
 def bind(b):
@@ -207,17 +215,17 @@ attributes = {
     'WEIGHTS_0': add(WEIGHTS, 'VEC4', 5121, 34962, normalized=True),
 }
 idx = add(I.astype('<u2').reshape(-1, 1), 'SCALAR', 5123, 34963)
-ibm = np.stack([bind(b if b in BONES else b[6:]).T.ravel() for b in NAMES]).astype('<f4')
+ibm = np.stack([bind(b if b in SOLID else b[6:]).T.ravel() for b in NAMES]).astype('<f4')
 ibm_a = add(ibm, 'MAT4', 5126)
 nodes = []
 for b in NAMES:
-    if b in BONES:
+    if b in SOLID:
         p = PARENT[b]
         nodes.append({'name': b, 'translation': ((rest[b] - (rest[p] if p else 0)) * SCALE).tolist()})
     else:
         nodes.append({'name': b, 'translation': [0, 0, 0]})
 for i, b in enumerate(NAMES):
-    p = PARENT[b] if b in BONES else b[6:]
+    p = PARENT[b] if b in SOLID else b[6:]
     if p:
         nodes[NAMES.index(p)].setdefault('children', []).append(i)
 # What the app wants to know besides the skin: bone tips, and where the soles touch the floor.

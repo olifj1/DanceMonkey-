@@ -155,6 +155,12 @@
     if (!quick || !b.parts) {
       if (item.swing && !b.tail) b.tail = DM.Swing.tail(b.mesh, item.swing);
       const w = b.tail || F.weights(who.shape, b.mesh, s.positions, item.slot);
+      // The bone each point follows most.
+      if (!b.tail) b.main = Array.from({ length: s.positions.length / 3 }, (_, i) => {
+        let k = i * 4;
+        for (let n = 1; n < 4; n++) if (w.weights[i * 4 + n] > w.weights[k]) k = i * 4 + n;
+        return who.shape.names[w.joints[k]];
+      });
       if (b.parts) b.parts.forEach((p) => r.release(p.gpu));
       b.parts = [];
       for (const g of b.mesh.groups) {

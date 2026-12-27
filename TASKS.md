@@ -3,6 +3,13 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.32.0 hands, arms and heads:**
+  1. **Library:** import the salsa clip (`61_01.bvh`) again and play it. Do the palms turn, and do the arms stay out of her body in the jacket and the tee?
+  2. The built-in dances: pointing in *Disco point*, fists in *Arm rolls* and *March*, open hands in *Star jumps*.
+  3. **Capture:** film a short clip with your whole body and head in view. Look up, down and to each side. Does her head follow without folding back?
+  4. Film one with your head out of the picture: her head should stay upright.
+  5. An older filmed clip: open it in the Library and press *Fix the head*.
+  6. Does everything still draw (the hands need more from the graphics chip), and is it as smooth as before?
 - **0.31.0 swinging ponytail:**
   1. **My dancer → Hair → Braided ponytail**, then **Dance**. Does the swing look right: too floppy, too stiff, too slow?
   2. A dance with a spin or star jumps, and a mocap clip: does the hair go through her face, hood or back anywhere?
@@ -262,9 +269,8 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 7. **P. Looks:** lighting looks, stages, camera shots.
 8. **Q. Sharing by file**, then decide about a community.
 
-Then the owner's notes of 26 Dec 2026, in `docs/PLAN.md` → *The owner's notes* (proposed order, waiting for his yes):
-**R** mocap hands and arms, **S** the player and cameras, **T** one card per dance and a lighting list, **U** light and camera blocks,
-**V** fingers.
+Then the owner's notes of 26 Dec 2026, in `docs/PLAN.md` → *The owner's notes* (order agreed 27 Dec 2026):
+**R** mocap hands and arms and **V** fingers are done (0.32.0); next **S** the player and cameras, **T** one card per dance and a lighting list, **U** light and camera blocks.
 
 Other tasks, not in the plan's order:
 - **Moves from takes:** a *Moves* tab to cut moves out of takes on the beat (in / out on the beat grid, preview

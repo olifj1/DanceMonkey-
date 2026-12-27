@@ -16,7 +16,7 @@
     return {
       opts,
       smoother: new DM.Retarget.Smoother(opts.smoothing || 'medium'),
-      retargeter: new DM.Retarget.Retargeter(skel, DM.TestPoses.stand()),
+      retargeter: new DM.Retarget.Retargeter(skel, DM.TestPoses.stand(), { head: { camera: true } }),
       travel: new DM.Travel({ amount: opts.travel || 1 }),
       travelAmount: opts.travel ?? 1,
     };
@@ -27,7 +27,7 @@
       s.opts.onFrame(null);
       return;
     }
-    const pts = s.smoother.apply(DM.Retarget.convert(r.world), r.t);
+    const pts = s.smoother.apply(DM.Retarget.convert(r.world, r.image), r.t);
     const pose = s.retargeter.pose(pts);
     if (!pose) {
       s.opts.onFrame({ pose: null, image: r.image, world: r.world, t: r.t });

@@ -180,9 +180,9 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
   people want it.
 
 ### The owner's notes (26 Dec 2026): steps R to V
-*Proposed order, each its own PR. Not agreed yet.*
+*Order agreed 27 Dec 2026, each its own PR.*
 
-**R. Motion capture: hands and arms.** Checked on the CMU sample in the repo, not on the owner's own clips.
+**R. Motion capture: hands and arms. Done in 0.32.0**, with the camera capture's head (`game/head-track.js`). Checked on the CMU sample in the repo, not on the owner's own clips.
 - *Hands:* our side. The file's palms roll by 60 to 80°; ours by 0°. `BVH.toTake` gives the index and little finger the same point, so the
   roll is lost (bending at the wrist survives). Fix: place them either side of the hand using the hand joint's own turn. Clips already
   imported kept the same two points, so they must be imported again.
@@ -210,8 +210,9 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
 shot, shown by name, placed, dragged and stretched like a move. Neighbours blend over an adjustable time (or cut). Gaps use the dance's own lighting and
 the Dance cam. To keep the timeline small, only the track being edited is full height. Needs S and T.
 
-**V. Fingers.** She has none that move: each hand is one bone. Needs finger bones in the rig, and few sources have finger data (the sample
-has almost none). A few ready-made hand shapes (open, fist, point, peace) as blocks may be worth more than real capture.
+**V. Fingers. Done in 0.32.0** (`game/fingers.js`): two bones a finger, ready-made shapes, and real finger data from files that have it. CMU's
+files don't: their finger joint moves by a few degrees at most. Still open: choosing a hand shape for a block, and fingers from the camera (the
+tracker's hand model needs hands large in the picture, so probably only close up).
 
 ### Order and testing
 - I comes first: it's the biggest improvement for the least risk. J to M follow in order. N can move earlier if useful.

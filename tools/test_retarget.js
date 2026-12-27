@@ -8,7 +8,7 @@ const vm = require('vm');
 const root = path.join(__dirname, '..');
 const ctx = { window: {}, console, Math, Number, Infinity, Float32Array, Array, Object, Set, Map, JSON };
 vm.createContext(ctx);
-for (const f of ['engine/math.js', 'engine/rig.js', 'game/test-poses.js', 'game/retarget.js']) {
+for (const f of ['engine/math.js', 'engine/rig.js', 'game/test-poses.js', 'game/head-track.js', 'game/retarget.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 }
 const DM = ctx.window.DM;
@@ -28,6 +28,11 @@ function fakeLandmarks(pose) {
   const pts = new Array(33).fill(null).map(() => [0, 0, 0]);
   const dy = 0.15 * Math.tan(0.3);
   pts[LM.nose] = at('head', [0, 0.13 - dy, 0.15]);
+  for (const s of [1, -1]) {
+    // Eyes and mouth.
+    [0.032, 0.064, 0.092].forEach((x, k) => (pts[(s > 0 ? 1 : 4) + k] = at('head', [x * s, 0.19, 0.12])));
+    pts[s > 0 ? 9 : 10] = at('head', [0.048 * s, 0.03, 0.12]);
+  }
   pts[LM.earL] = at('head', [0.15, 0.13, 0]);
   pts[LM.earR] = at('head', [-0.15, 0.13, 0]);
   for (const s of ['L', 'R']) {
@@ -155,6 +160,67 @@ for (const turn of [0.6, -0.9, 1.4]) {
   const restLocal = DM.TestPoses.stand().rot['upperArm.L'] || [0, 0, 0, 1];
   const d = q.mul([-out.rot['upperArm.L'][0], -out.rot['upperArm.L'][1], -out.rot['upperArm.L'][2], out.rot['upperArm.L'][3]], restLocal);
   check(Math.abs(d[3]) > 0.999, 'after a couple of seconds it has eased back to standing');
+}
+
+// The head: with the wobbly depths a camera gives, a lean in all of them, and faces lost.
+{
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 2;
+  const headTurn = (out) => DM.Rig.worldMatrices(skel, out)[skel.index.head];
+  const facing = (m) => v3.sub(m4.point(m, [0, 0, 1]), m4.point(m, [0, 0, 0]));
+  const camera = (level = null) => new DM.Retarget.Retargeter(skel, DM.TestPoses.stand(), { head: { camera: true, level } });
+  const nod = (t) => {
+    const p = DM.TestPoses.stand();
+    p.rot.head = q.euler(0.25 * Math.sin(t * 2), 0.5 * Math.sin(t * 1.3), 0);
+    return p;
+  };
+  // Every face point guessed too near by an amount that grows down the face: the head seems to look up 25 degrees.
+  const leaning = (pose, noise) => {
+    const pts = fakeLandmarks(pose);
+    const y0 = (pts[7].y + pts[8].y) / 2;
+    const z0 = (pts[7].z + pts[8].z) / 2;
+    return pts.map((l, i) => {
+      if (i > 10) return l;
+      const [dy, dz] = [l.y - y0, l.z - z0];
+      const [c, s] = [Math.cos(0.44), Math.sin(0.44)];
+      return { ...l, y: y0 + dy * c + dz * s + rnd() * noise * 0.3, z: z0 + dz * c - dy * s + rnd() * noise };
+    });
+  };
+  const list = Array.from({ length: 300 }, (_, i) => DM.Retarget.convert(leaning(nod(i / 30), 0.03)));
+  const level = DM.Retarget.headLevel(list);
+  check(level < -0.3 && level > -0.6, `a steady lean is found (${((level * 180) / Math.PI).toFixed(0)}°)`);
+  for (const [name, r] of [['video', camera(level)], ['live', camera()]]) {
+    let sum = 0;
+    let n = 0;
+    list.forEach((pts, i) => {
+      const e = angle(facing(headTurn(r.pose(pts))), facing(headTurn(nod(i / 30))));
+      if (i > 90) {
+        sum += e;
+        n++;
+      }
+    });
+    check(sum / n < 9, `${name}: the head follows, without the lean (${(sum / n).toFixed(1)}° off on average)`);
+  }
+  // Nonsense never folds a neck.
+  const r = camera(0);
+  let back = 0;
+  for (let i = 0; i < 200; i++) {
+    const wild = fakeLandmarks(DM.TestPoses.stand()).map((l, k) => (k > 10 ? l : { ...l, x: l.x + rnd() * 0.1, y: l.y + rnd() * 0.1, z: l.z + rnd() * 0.3 }));
+    const out = r.pose(DM.Retarget.convert(wild));
+    if (out) back = Math.max(back, (Math.asin(Math.max(-1, Math.min(1, facing(headTurn(out))[1]))) * 180) / Math.PI);
+  }
+  check(back <= 30, `wild guesses never fold the head back (${back.toFixed(0)}° at most)`);
+  // Out of the picture: held, then upright.
+  const lost = camera(0);
+  const tipped = nod(0.6);
+  const pts = fakeLandmarks(tipped);
+  lost.pose(DM.Retarget.convert(pts));
+  const image = pts.map((_, i) => ({ x: 0.5, y: i <= 10 ? -0.1 : 0.5 }));
+  let out;
+  for (let i = 0; i < 10; i++) out = lost.pose(DM.Retarget.convert(pts, image));
+  check(angle(facing(headTurn(out)), facing(headTurn(tipped))) < 4, 'a head out of the picture keeps still at first');
+  for (let i = 0; i < 40; i++) out = lost.pose(DM.Retarget.convert(pts, image));
+  check(angle(facing(headTurn(out)), [0, 0, 1]) < 2, 'then it eases upright');
 }
 
 // Smoothing settles on a still point and follows a move.

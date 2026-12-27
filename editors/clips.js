@@ -199,6 +199,22 @@
           }, 'trash')
         );
         b.append(r);
+        // Filmed before the head was tracked properly.
+        if (/^(live|video|multi)$/.test(t.source) && (t.head || 1) < 2) {
+          const fix = button('Fix the head', 'btn wide', async () => {
+            const take = await DM.Takes.get(t.id);
+            if (!take) return;
+            const done = DM.VideoProcess.redoHead(take, App.skel);
+            await DM.Takes.save(done);
+            t.head = 2;
+            App.state.clip = done;
+            App.emit('takes');
+            note.textContent = 'Done. It has changed wherever this clip is used.';
+            fix.remove();
+          }, 'wand');
+          const note = el('p', 'hint', 'This clip was made before heads were tracked properly. This works out just the head again.');
+          b.append(note, fix);
+        }
         if (v) {
           b.append(section('Its video'), el('p', 'hint', `The video it was made from is kept (${mb(v.size)}), so it can be processed again with today’s settings.`));
           const extra = el('div', 'take-extra btn-row');

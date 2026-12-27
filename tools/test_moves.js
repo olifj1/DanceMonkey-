@@ -11,7 +11,7 @@ const root = path.join(__dirname, '..');
 const store = {};
 const ctx = { window: {}, console, Math, Number, Infinity, Float32Array, Array, Object, Set, Map, JSON, String, Date };
 vm.createContext(ctx);
-for (const f of ['engine/math.js', 'engine/rig.js', 'game/test-poses.js', 'game/retarget.js', 'game/moves.js']) {
+for (const f of ['engine/math.js', 'engine/rig.js', 'game/test-poses.js', 'game/head-track.js', 'game/retarget.js', 'game/fingers.js', 'game/moves.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 }
 const DM = ctx.window.DM;

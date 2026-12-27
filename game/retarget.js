@@ -9,7 +9,7 @@
 // Only directions are used, so the avatar keeps its own proportions:
 //   hips / chest   from the hip and shoulder lines plus the body's up direction
 //   spine / neck   halfway between their neighbours
-//   head           from the ears and the nose
+//   head           from the whole face (game/head-track.js)
 //   arms, legs,    each bone is turned from where its parent left it to point
 //   hands, feet    along the tracked segment (the smallest turn, so no twist)
 // Limbs the camera can't see stay in a resting position. The whole body is
@@ -29,7 +29,6 @@
   const SEEN = 0.5; // visibility needed to trust a landmark
   const HOLD = 20; // a lost limb keeps its last pose this many frames (2/3 s at 30 a second)…
   const FADE = 15; // …then eases to the standing pose over this many
-  const HEAD_PITCH = 0.3; // the nose sits below the ears: tilt the head back up by this (radians)
   const FLOOR_Y = 0.02; // lowest foot point in the rest pose
 
   const conj = (r) => [-r[0], -r[1], -r[2], r[3]];
@@ -64,9 +63,11 @@
     return q.normalise(r);
   }
 
-  // Convert MediaPipe landmarks to our axes: [{ p: [x, y, z], v: visibility }].
-  function convert(world) {
-    return world.map((l) => ({ p: [l.x, -l.y, -l.z], v: l.visibility ?? 1 }));
+  // Convert MediaPipe landmarks to our axes: [{ p: [x, y, z], v: visibility }]. With the picture's own points
+  // too, a face outside the picture counts as unseen: the tracker makes one up.
+  function convert(world, image = null) {
+    const gone = (i) => image && i <= 10 && image[i] && (image[i].x < 0 || image[i].x > 1 || image[i].y < 0 || image[i].y > 1);
+    return world.map((l, i) => ({ p: [l.x, -l.y, -l.z], v: gone(i) ? 0 : l.visibility ?? 1 }));
   }
 
   // ---- Smoothing: a One Euro filter per coordinate -------------------
@@ -117,7 +118,9 @@
   };
 
   // ---- Landmarks -> pose ---------------------------------------------
-  function Retargeter(skel, restPose) {
+  // head: { camera, level } for points guessed from a camera picture (game/head-track.js).
+  function Retargeter(skel, restPose, { head } = {}) {
+    this.head = new DM.HeadTrack.Tracker(head);
     this.skel = skel;
     this.rest = restPose || { root: [0, 0, 0], rot: {} };
     this.dir = {};
@@ -143,14 +146,7 @@
     W.hips = frame(v3.sub(P(LM.hipL), P(LM.hipR)), up);
     W.chest = frame(v3.sub(P(LM.shoulderL), P(LM.shoulderR)), up);
     W.spine = q.slerp(W.hips, W.chest, 0.5);
-    if (seen(LM.earL, LM.earR) || seen(LM.nose)) {
-      const earMid = mid(LM.earL, LM.earR);
-      const side = v3.sub(P(LM.earL), P(LM.earR));
-      const fwd = v3.sub(P(LM.nose), earMid);
-      W.head = q.mul(frame(side, v3.cross(fwd, side)), q.axisAngle([1, 0, 0], -HEAD_PITCH));
-    } else {
-      W.head = W.chest;
-    }
+    W.head = this.head.turn(pts, W.chest);
     W.neck = q.slerp(W.chest, W.head, 0.5);
 
     // A limb the tracker lost: hold its last pose for a moment (HOLD calls, about a second), then ease to the
@@ -250,5 +246,14 @@
     return Number.isFinite(low) ? FLOOR_Y - low : 0;
   }
 
-  DM.Retarget = { LM, convert, Smoother, Retargeter, frame, fromBasis, groundOffset };
+  // How far down a face looks through a whole recording: lists of converted points.
+  function headLevel(list) {
+    const upright = (pts) => {
+      const mid = (a, b) => v3.scale(v3.add(pts[a].p, pts[b].p), 0.5);
+      return frame(v3.sub(pts[LM.shoulderL].p, pts[LM.shoulderR].p), v3.sub(mid(LM.shoulderL, LM.shoulderR), mid(LM.hipL, LM.hipR)));
+    };
+    return DM.HeadTrack.level(list.filter((pts) => pts[LM.shoulderL].v >= SEEN && pts[LM.shoulderR].v >= SEEN).map((pts) => DM.HeadTrack.fit(pts, upright(pts))));
+  }
+
+  DM.Retarget = { headLevel, LM, convert, Smoother, Retargeter, frame, fromBasis, groundOffset };
 })();

@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.31.0** (see `CHANGELOG.md`).
+Current version: **0.32.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -58,6 +58,9 @@ Current version: **0.31.0** (see `CHANGELOG.md`).
 | `game/character.js` | `DM.Character`: a skinned model that dances (`load`, `fit(pose)`, `update`, `draw`, `casters`) |
 | `game/paint.js` | `DM.Paint`: recolours a character's texture by zone (hair, ties, skin, top, legs) from its zones picture |
 | `game/piece-fit.js` | `DM.PieceFit`: a piece put on a body: `place`, `shape`, `weights`, `under` (her own shape under it), `join` / `split` |
+| `game/fingers.js` | `DM.Fingers`: finger bones (`thumb1.L` … `pinky2.R`), hand `SHAPES`, `set(rot, side, shape)`, the relaxed hand |
+| `game/arm-room.js` | `DM.ArmRoom`: keeps her arms out of her body when she's drawn (`measure`, `clear`) |
+| `game/head-track.js` | `DM.HeadTrack`: the head from a camera's face points (`fit`, `level`, `Tracker`) |
 | `game/swing.js` | `DM.Swing`: hair that swings: finds a piece's tail (`tail`), a chain of 5 links with its own bones (`step`, `bones`) |
 | `game/wardrobe.js` | `DM.Wardrobe`: her look (colours, what she wears) and the pieces (`SLOTS`, `dress`, `setColour`, `importFile`, `wear`, `refit`, `update`, `remove`); event `wardrobe` |
 | `game/dancers.js` | `DM.Dancers`: who dances — a character from `characters/library.json` or the shape avatar; `body`, `ready`, `choose` |
@@ -168,7 +171,13 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **`App.skel` is the standard skeleton** (`engine/rig.js`): recording, retargeting and moves always use it, so one dance works on
   everyone. `fit` keeps the turns, scales root x / z by leg length (`stride`), and sets the height so the lowest sole point is as far
   off the floor as the standard dancer's foot. It never changes the stored pose. A character's bones are in the standard order.
-- **Skin:** up to 4 bones a point, `MAX_BONES` 24, sent as 3 rows each. The file's inverse bind matrices turn the model's A-pose to our
+- **Fingers** aren't in the standard skeleton: a pose's `rot` may name them, or leave them out (then `Fingers.relaxed`, curling more as the wrist bends
+  back). `Rig.REST` makes blends go by way of the relaxed hand. A move's `hands` is a shape or `(b, side) => [shape, amount]`. A take has them only
+  if its file did (`Recorder` option `more`). `Character.update` works them out from the hand's matrix.
+- **Arms out of the body:** `fit(pose, dt)` first runs `ArmRoom.clear`: slices (ellipses, 2 cm apart) of hips, spine, chest, thighs and head, plus half the
+  thickness of her clothes (`Wardrobe` gives each piece `main`). The whole arm swings from its shoulder. With `dt` (the frame loop) the correction eases
+  over 60 ms. Never stored.
+- **Skin:** up to 4 bones a point, `MAX_BONES` 44, sent as 3 rows each. The file's inverse bind matrices turn the model's A-pose to our
   T-pose. Four extra joints `twist.upperArm.*` (doesn't twist at the shoulder) and `twist.lowerArm.*` (twists with the hand) are
   worked out in `Character.update`, not stored in dances.
 - **The head is stiff** (the owner's rule): from the jaw up, only the head bone; the neck alone blends (`neck` in the joints file, `rig_character.py`).
@@ -219,7 +228,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Axes:** MediaPipe world landmarks are metres from the mid-hip, x image-right, y down, z away from the
   camera; `convert` makes them (x, −y, −z). A person facing the camera then matches our rest pose (left = +X).
 - **Retargeting** uses directions only: torso frames from the hip / shoulder lines and the body's up direction,
-  head from ears and nose (tilted back by `HEAD_PITCH`), every limb bone turned the smallest amount from its
+  head from the whole face (`game/head-track.js`: a face shape laid over up to 11 points; for cameras `{ head: { camera: true, level } }` takes out the usual
+  pitch — learnt live, a median for videos — limits it to a neck's reach, and holds then eases upright when lost; `convert(world, image)` marks a face outside the picture unseen), every limb bone turned the smallest amount from its
   parent to point along its tracked segment, then **twisted** about its length: upper arms so the elbow's hinge (rest:
   bending forwards, side = dir × +Z) matches the arm's bend plane, thighs likewise for the knee (bending backwards,
   side = dir × −Z), trusted only from 15° of bend (fully at 35°); hands so their rest across-the-knuckles direction
@@ -259,7 +269,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   (each video starts 1 s after the landmarker's `lastStamp`).
 - **BVH import** (`game/bvh.js`): joint names matched loosely (`NAMES`, `SIDES`); file units scaled so its hip
   height matches our rig; joint positions become tracker-style body points (ears and nose placed from the head
-  joint's turn) and go through `Retargeter`, then root x/z travel is added, centred on the clip's average.
+  joint's turn; index and little finger either side of the hand, on its thumb's side, so palms turn; whole fingers via `bend` when the file has three joints each) and go through `Retargeter`, then root x/z travel is added, centred on the clip's average.
   Resampled to 30 fps. Takes keep `source: 'bvh'`, `sourceFile`, `sourceFps`. No smoothing (mocap is clean).
   The file picker has no `accept` filter because iPhone greys out .bvh files it doesn't recognise.
 - **Mocap licences:** CMU (`mocap.cs.cmu.edu`) is free for research and commercial use. Bandai Namco's set

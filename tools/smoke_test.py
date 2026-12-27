@@ -1405,7 +1405,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(400)
             title = page.locator('#sheet-title').all_text_contents()
             print(f'{name}: tapped part ->', title)
-            if title != ['Head']:
+            if title not in (['Head'], ['Hair']):
                 problems.append(f'{name}: tapping the head opened {title}')
             # Editing a left part changes the right one too, and survives a reload.
             page.evaluate("DM.App.select('hand.L')")

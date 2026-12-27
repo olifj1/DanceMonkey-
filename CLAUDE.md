@@ -130,6 +130,8 @@ Current version: **0.37.2** (see `CHANGELOG.md`).
 | `tools/extract_piece.py` | Cuts trousers (`legs`), `shoes`, a `top`, `hair`, or `scalp` (hair with skin showing between braids) off a whole figure in grey with one item in colour, sized and placed by matching its body to the dancer's (figures come scaled to one height, so hair or soles change everything's size). `LOW HIGH` paints over logos. Then `clean_piece.py`; list with `placed: true` |
 | `tools/figures.py` | Shared by the makers' tools: read / write a figure, `match` bodies, `where_is`, `paint_over` |
 | `tools/clean_piece.py` | Makes a piece small enough to ship (one shrunk picture, only the paint it uses) |
+| `tools/check_piece.py` | Checks a piece before it's added: size, place, and how the app will sort its paint. Its rules copy `sorter` in `game/paint.js`: change both |
+| `tools/fitting_body.py` | Makes `characters/dancer.fitting.glb`, the boneless A-pose body clothes are made on (not loaded by the app) |
 | `tools/paint_zones.py` | Makes `characters/x.zones.png`: which paint is hair, skin … |
 | `tools/make_test_pieces.py`, `tools/test_pieces.js` | Made-up pieces (`tools/fixtures/pieces`) and the checks of paint and fitting |
 | `tools/test_swing.js` | Swinging hair on the real dancer: swings, never stretches, settles, sane in every move |
@@ -171,6 +173,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   added to it. Only raise `DESIGN` for a real new look, and say so in the PR.
 
 ## Characters
+- **What to ask for, how it must be painted and how to check it:** `docs/MAKING_CHARACTERS.md`, the guide for everyone who makes models. Add new lessons there.
 - **Who dances:** `App.body()` = `DM.Dancers.body(...)`: a `DM.Character` or the shape `DM.Avatar`; both have `skel`, `fit(pose)`, `draw`,
   `casters`, `pick`. World matrices are always `worldMatrices(body.skel, body.fit(pose))`. While a character loads nothing is drawn;
   if it can't load, or a face has to move (pose `'face'`), the shape avatar stands in. Choice in `dancemonkey.dancer.v1`; event `dancer`.

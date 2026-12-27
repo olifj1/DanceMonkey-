@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.33.1 — 27 December 2026 (start screen fits, new icon)
+- **Start screen:** fills the screen to the bottom, and the artwork goes on above the logo, so it's clear of the clock.
+- **New app icon** from the start artwork: the dancer without the name, since the name may change.
+
 ## 0.33.0 — 27 December 2026 (a bottom bar, the Library from the list, a camera that looks where you're working)
 - **The dance list** has a bar along the bottom that's always there: *Customise dancer*, *New dance* and *Library*. The list keeps its place when you come back.
 - **The Library opens from the list** too, with a new *Moves* tab: tap a move and she dances it. A clip there can start a new dance (*Make a dance with it*).

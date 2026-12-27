@@ -11,7 +11,7 @@ const CORE_SHELL = [
   './',
   './index.html',
   './play.html',
-  './art/start-dance-break.jpg?v=1',
+  './art/start-dance-break-tall.jpg?v=1',
   './style.css',
   './manifest.json',
   './register-sw.js',
@@ -101,8 +101,9 @@ const CORE_SHELL = [
   './editors/routine-editor.js',
   './music/library.json',
   './music/seize-the-day.mp3',
-  './icon2-192.png',
-  './icon2-512.png',
+  './icon3-180.png',
+  './icon3-192.png',
+  './icon3-512.png',
 ];
 
 self.addEventListener('install', (event) => {

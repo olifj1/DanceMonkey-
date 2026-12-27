@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.33.0** (see `CHANGELOG.md`).
+Current version: **0.33.1** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -42,7 +42,7 @@ Current version: **0.33.0** (see `CHANGELOG.md`).
 ## Layout
 | Path | What |
 |---|---|
-| `index.html` | Start screen: the artwork (`art/start-dance-break.jpg`), a neon START (the song list) and a small Games button |
+| `index.html` | Start screen: the artwork (`art/start-dance-break-tall.jpg`), a neon START (the song list) and a small Games button |
 | `play.html` | The scene. `?mode=dance` (the song list and player), `?mode=make` (the studio), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her), `?mode=library` (the Library on its own) or `?mode=game` (games, `&game=catch` or `face`) |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
@@ -119,7 +119,8 @@ Current version: **0.33.0** (see `CHANGELOG.md`).
 | `wardrobe/` | Built-in clothes: `library.json` and one small `.glb` each (`tools/clean_piece.py`). A changed file needs a new `?v=` there and in `sw.js` |
 | `content/` | Built-in dances (`dances.json`: routines plus `difficulty`, `look`, `picture`) |
 | `music/` | Built-in songs (`library.json` lists them with BPM and first beat) |
-| `art/` | Artwork (the start screen). Cache-first by URL: a changed picture needs a new `?v=` (in `style.css` and `sw.js`) |
+| `icon3-*.png` | The app icon (the start artwork's dancer, no name on it). A new icon needs new file names; an installed app keeps its old icon |
+| `art/` | Artwork (the start screen; the top 150 rows were added so the logo clears the clock). Cache-first by URL: a changed picture needs a new `?v=` (in `style.css` and `sw.js`) |
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/rig_character.py` | Makes a dancer: big source model + joints → small rigged `.glb` (numpy, scipy, Pillow) |

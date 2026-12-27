@@ -1294,7 +1294,7 @@ with sync_playwright() as p:
             # The start screen: the artwork loaded, Start goes to the song list, Games is there.
             st = page.evaluate('''async () => {
                 const img = new Image();
-                img.src = 'art/start-dance-break.jpg?v=1';
+                img.src = 'art/start-dance-break-tall.jpg?v=1';
                 await img.decode().catch(() => {});
                 const start = document.querySelector('.start-btn').getBoundingClientRect();
                 return [img.naturalWidth, document.querySelector('.start-btn').getAttribute('href'),

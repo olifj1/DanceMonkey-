@@ -3,6 +3,10 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.33.1 start screen and icon:**
+  1. Start screen: logo clear of the clock, no empty space at the bottom.
+  2. The icon already on the Home Screen won't change by itself. **Don't remove the app to get it**: that deletes the dances and clips on the
+     phone. Wait for Backup (step N).
 - **0.33.0 bottom bar, Library, camera:**
   1. **Dance list:** is the bar right at the bottom, with no grey strip under it, and nothing cut off by the home indicator? Scroll: it stays.
   2. **Player:** open a dance. Does she fill the screen to the very bottom, controls all in view? (If this works, do the same for the studio: `--short`.)

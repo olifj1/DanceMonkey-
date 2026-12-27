@@ -766,7 +766,7 @@ body.game-busy .deck-tab { pointer-events: none; opacity: 0.35; }
 /* ---------- Home: the start screen ---------- */
 body.home {
   position: fixed;
-  inset: 0;
+  inset: 0 0 calc(0px - var(--short, 0px)); /* game/screen-fit.js */
   overflow: hidden;
   background: #0a031b;
   display: flex;
@@ -779,7 +779,7 @@ body.home {
   flex: 1;
   min-height: 0;
   width: 100%;
-  background: url('art/start-dance-break.jpg?v=1') center bottom / cover no-repeat;
+  background: url('art/start-dance-break-tall.jpg?v=1') center 35% / cover no-repeat;
 }
 .start-art::after {
   content: '';
@@ -793,7 +793,7 @@ body.home {
 /* Landscape: the artwork on the left, fading into the page; the buttons on the right. */
 @media (orientation: landscape) {
   body.home { flex-direction: row; }
-  .start-art { flex: none; width: 58%; height: 100%; background-position: center 4%; }
+  .start-art { flex: none; width: 58%; height: 100%; background-position: center 12%; }
   .start-art::after { top: 0; left: auto; width: 30%; height: auto; background: linear-gradient(to right, rgba(10, 3, 27, 0), #0a031b); }
 }
 .start-foot {
@@ -803,7 +803,7 @@ body.home {
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding: 6px 24px calc(var(--safe-b) + 18px);
+  padding: 6px 24px calc(var(--safe-b) + 10px);
 }
 @media (orientation: landscape) { .start-foot { flex: 1; justify-content: center; padding: var(--safe-t) calc(var(--safe-r) + 24px) var(--safe-b) 8px; } .start-btn { width: min(300px, 34vw); } }
 

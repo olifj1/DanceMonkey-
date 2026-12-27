@@ -3,6 +3,11 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.40.0 backup (please do this one soon):**
+  1. End of the dance list → *Backup* → *Make a backup* → *Save it* → *Save to Files*. Does the share sheet open, and is the file in Files?
+  2. *Put a backup back*, choose that file, *Add to what's here*: it should say nothing needed adding.
+  3. With filmed videos switched on: does it cope with their size?
+  4. Only when 1 and 2 work: it is safe to delete and add the app again (for the new icon), then put the backup back.
 - **0.39.0 choose who dances:** open a dance, tap the name at the top left, tap another look. Does it change quickly, while dancing? Is the row clear of the dancer, upright and sideways?
 - **0.38.0 saved lights:**
   1. *Lights*: tap the pictures, change a lamp, *Save as new*. Use it in a second dance. Then *Library* → *Lights*, change it there: do both dances change?

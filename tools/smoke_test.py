@@ -56,6 +56,7 @@ PAGES = [
     ('home-portrait', 'index.html', 'home', (390, 844)),
     ('dance', 'play.html?mode=dance', 'dance', (390, 844)),
     ('dance-landscape', 'play.html?mode=dance', 'dance', (844, 390)),
+    ('backup', 'play.html?mode=dance', 'backup', (390, 844)),
     ('play-landscape', 'play.html?mode=play', None, (844, 390)),
     ('make-landscape', 'play.html?mode=make', 'tap', (844, 390)),
     ('make-portrait', 'play.html?mode=make', None, (390, 844)),
@@ -1514,6 +1515,57 @@ with sync_playwright() as p:
             print(f'{name}: back on the list (mode, own dances, copies, music) ->', st)
             if st != ['dance', 1, 1, False]:
                 problems.append(f'{name}: back to the list wrong: {st}')
+        if action == 'backup':
+            # Everything made here goes into a file, and comes back on another phone: added to what is there, or in its place.
+            page.evaluate('''async () => {
+                await DM.Dancers.ready(); const W = DM.Wardrobe; await W.wear('builtin.high-tops', true); W.setColour('skin', '#764630'); W.keepOutfit('Party', DM.Dressing.photo());
+                const l = DM.Lights.add('Red', Object.assign(DM.Lights.lighting('neon'), { ambient: 0.3 }));
+                const r = new DM.Takes.Recorder(DM.App.skel); for (let i = 0; i < 40; i++) r.add(i / 30, DM.Moves.pose(DM.Moves.list()[0], i / 15), null);
+                const t = r.toTake('My clip'); await DM.Takes.save(t);
+                const d = DM.Routines.create('Clip dance', 'builtin.seize-the-day'); d.look = l.id; DM.Routines.placeTake(d, t, 0, 8, { bpm: 120, takeFrom: 0 }); DM.Routines.save();
+                await DM.Takes.saveVideo(new Blob([new Uint8Array(300000)], { type: 'video/mp4' }), 'Film'); DM.DanceUI.showList(); }''')
+            page.wait_for_timeout(1000)
+            page.locator('.dance-backup').click()
+            page.get_by_role('button', name='Make a backup').click()
+            page.wait_for_timeout(500)
+            page.screenshot(path=os.path.join(OUT, f'{name}-make.png'))
+            page.get_by_text('Filmed videos too').click()
+            page.locator('.ask').get_by_role('button', name='Make it').click()
+            page.locator('.ask').get_by_role('button', name='Save it').wait_for()
+            with page.expect_download() as got:
+                page.locator('.ask').get_by_role('button', name='Save it').click()
+            zipped = os.path.join(OUT, 'backup.zip')
+            got.value.save_as(zipped)
+            page.wait_for_timeout(300)
+            made = [got.value.suggested_filename.startswith('Dance backup 20'), page.locator('.dance-backup').text_content()[:16]]
+            here = '''async () => { const t = (await DM.Takes.list())[0]; const take = t && await DM.Takes.get(t.id); const c = await DM.Backup.now(); const d = DM.Routines.list().find((r) => r.name === 'Clip dance');
+                return [c.dances, c.looks, c.lights, c.clips, c.videos, c.videoBytes, !!take && take.poses.length + '/' + DM.Takes.sample(take, 0.5).root.map((v) => v.toFixed(3)).join(), !!d && DM.StageSetup.of(d).lighting.ambient, DM.Wardrobe.look().colours.skin || null]; }'''
+            before = page.evaluate(here)
+            other = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block')
+            two = other.new_page()
+            two.on('pageerror', lambda e, n=name: problems.append(f'{n}: second phone: {e}'))
+            two.goto(base + path)
+            two.evaluate("async () => { await DM.Dancers.ready(); DM.Routines.create('Only here', null); }")
+            def put_back(replace):
+                two.set_input_files('.backup-input', zipped)
+                two.locator('.ask').get_by_role('button', name='Put it back').wait_for()
+                two.screenshot(path=os.path.join(OUT, f'{name}-put-back.png'))
+                if replace:
+                    two.get_by_role('button', name='Replace it all').click()
+                two.locator('.ask').get_by_role('button', name='Put it back').click()
+                if replace:
+                    two.locator('.ask').get_by_role('button', name='Replace it all').click()
+                two.locator('.ask').get_by_role('button', name='Show my dances').click()
+                two.wait_for_timeout(1500)
+                two.evaluate("DM.Dancers.ready()")
+                return two.evaluate(here)
+            added = put_back(False)
+            twice = put_back(False)
+            instead = put_back(True)
+            other.close()
+            print(f'{name}: made {made}; here {before}; added {added}; replaced {instead}')
+            if made != [True, 'BackupLast one: '] or before[:6] != [2, 1, 1, 1, 1, 300000] or added != [3] + before[1:] or twice != added or instead != before:
+                problems.append(f'{name}: backup wrong: {made} {before} {added} {twice} {instead}')
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the song list, Games is there.
             st = page.evaluate('''async () => {

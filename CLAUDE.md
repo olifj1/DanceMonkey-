@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.34.0** (see `CHANGELOG.md`).
+Current version: **0.35.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -101,6 +101,8 @@ Current version: **0.34.0** (see `CHANGELOG.md`).
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
+| `editors/ask.js` | `DM.Ask`: small cards that ask: `name`, `sure`, `menu`, `card` |
+| `game/dance-care.js` | `DM.DanceCare`: new, rename, copy, delete the player's dances, the same everywhere |
 | `editors/deck.js` | `DM.Deck` (screens per mode, their buttons, accent, full screen) and `DM.Sheet` (details sliding in from the right) |
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`); the shape avatar's parts |
@@ -413,7 +415,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   near / inside the range moves its ends / the whole range (snapped); drag on the ruler / waveform = playhead; drag on the track (blocks too) = slide the view; a tap
   chooses a block; on the chosen block a drag moves it, a drag on its right handle stretches it, a tap opens the `block`
   sheet. *Add move* opens the `moves` sheet (tap tiles to preview, then add at the playhead); the name opens the
-  `routine` sheet (routines, music, practice speed and mirror). The screen runs the music itself (no loop) and its own animation frame loop, which
+  `routine` sheet (rename, copy, delete, music, practice speed and mirror); a hold on it renames. The screen runs the music itself (no loop) and its own animation frame loop, which
   writes labels only when they change and redraws the canvas only when its signature changes. Tray moves preview by
   swapping `state.routine` for a one-block routine. `DM.RoutineEditor` exposes the timeline for the smoke test.
 - **Waveform:** `DM.Songs.peaks(song)` decodes once per song (kept while the page is open), 40 peaks a second.
@@ -455,6 +457,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   over the deck (`.deck.detail`), leaving `--peek` of the screen showing (`#peek-back`: tap to go back); ✕, a swipe
   right on its header or body (not on sliders / chips), or changing screen closes it (runs `onClose`). It never covers
   the scene. Lists open sheets rather than new pages; keep long settings out of the deck body.
+- **Simple for children** (the owner's rule: it has to work for kids who won't look through menus). Name things where the name shows: a tap on it, `⋯` or a hold
+  (`DM.UI.hold`). Never the browser's `prompt` / `confirm`: `DM.Ask`. Words on screen: a *dance* (never project or routine), a *clip* (never take); the studio's
+  screens are *Dance*, *Film*, *Library*, *Dancer*, *Lights* (their ids stay `routines`, `capture`, `library`, `avatar`, `lighting`).
 - **Look:** dark tokens at the top of `style.css`; `--accent` is set per screen (`accent` in `register`); in the games it also
   colours the stage's floor ring (`App.setAccent`), elsewhere the ring is the dance's. Colours: lighter greys with clear borders
   (`--surface` … `--surface-4`, `--line-2`), `--nav` for the navigation band. Fonts: the system font (`--font`,

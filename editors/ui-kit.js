@@ -151,6 +151,33 @@
     return r;
   }
 
+  // Press and hold: fn runs while the finger is still down, and the tap at the end of it doesn't count.
+  function hold(node, fn) {
+    let timer = 0;
+    let at = null;
+    let held = false;
+    const stop = () => clearTimeout(timer);
+    node.style.webkitTouchCallout = 'none';
+    node.addEventListener('pointerdown', (e) => {
+      held = false;
+      at = [e.clientX, e.clientY];
+      stop();
+      timer = setTimeout(() => {
+        held = true;
+        fn();
+      }, 480);
+    });
+    node.addEventListener('pointermove', (e) => at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10 && stop());
+    for (const end of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(end, stop);
+    node.addEventListener('contextmenu', (e) => e.preventDefault());
+    node.addEventListener('click', (e) => {
+      if (!held) return;
+      held = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+  }
+
   function empty(iconName, text) {
     const e = el('div', 'empty');
     e.append(icon(iconName, 30), el('div', null, text));
@@ -171,5 +198,5 @@
   };
   const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-  DM.UI = { el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
+  DM.UI = { hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
 })();

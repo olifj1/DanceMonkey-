@@ -161,13 +161,13 @@
         // Built-in pieces stay as they are; your own can be renamed and deleted.
         if (!item.builtIn) r.append(
           button('Rename', 'btn', async () => {
-            const name = (prompt('Name', item.name) || '').trim();
+            const name = await DM.Ask.name({ title: 'Name it', value: item.name });
             if (!name) return;
             await W.update(id, { name });
             DM.Sheet.setTitle(name, `${s.name} · ${item.triangles.toLocaleString('en-GB')} triangles`);
           }, 'pencil'),
           button('Delete', 'btn danger', async () => {
-            if (!confirm(`Delete “${item.name}”? This can’t be undone.`)) return;
+            if (!(await DM.Ask.sure(`Delete “${item.name}”?`, { text: 'This can’t be undone.', yes: 'Delete' }))) return;
             DM.Sheet.close();
             await W.remove(id);
           }, 'trash')

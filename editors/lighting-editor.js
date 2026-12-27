@@ -11,9 +11,9 @@
 
   function bar(barEl) {
     barEl.append(
-      DM.Deck.titleBlock('Lighting', 'For this dance'),
-      iconButton('reset', 'Undo my lighting changes', () => {
-        if (!setup().changed || !confirm('Put this dance’s lighting back to its look?')) return;
+      DM.Deck.titleBlock('Lights', 'For this dance'),
+      iconButton('reset', 'Undo my light changes', async () => {
+        if (!setup().changed || !(await DM.Ask.sure('Undo your light changes?', { yes: 'Undo them' }))) return;
         App.resetLighting();
         DM.Editors.render();
       })
@@ -28,8 +28,8 @@
     const now = setup();
     body.append(
       section('Look'),
-      chips(null, DM.StageSetup.choices(), now.look, (id) => {
-        if (setup().changed && !confirm('Change the look? Your own changes to this dance’s lighting will go.')) {
+      chips(null, DM.StageSetup.choices(), now.look, async (id) => {
+        if (setup().changed && !(await DM.Ask.sure('Change the look?', { text: 'Your own light changes to this dance will go.', yes: 'Change it' }))) {
           DM.Editors.render();
           return;
         }
@@ -160,7 +160,7 @@
   DM.Editors.register({
     id: 'lighting',
     order: 50,
-    label: 'Lighting',
+    label: 'Lights',
     icon: 'spotlight',
     accent: '#fbbf24',
     bar,

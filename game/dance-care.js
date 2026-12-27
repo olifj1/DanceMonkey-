@@ -1,0 +1,85 @@
+// Looking after the player's own dances, the same wherever a dance is named: new, rename, copy, delete.
+//   DM.DanceCare.make()          asks for a name and music; the new dance, or null
+//   DM.DanceCare.rename(dance)   true if it was renamed
+//   DM.DanceCare.copy(dance), DM.DanceCare.remove(dance)   remove: true if it was deleted
+//   DM.DanceCare.menu(dance, { edit, changed })   all of it, from the dance list
+(function () {
+  const DM = (window.DM = window.DM || {});
+  const { el, chips, toggle } = DM.UI;
+  const saved = () => {
+    DM.Routines.save();
+    DM.App.emit('routines');
+  };
+  const free = (base) => {
+    const names = new Set(DM.Routines.list().map((r) => r.name));
+    if (!names.has(base)) return base;
+    let n = 2;
+    while (names.has(`${base} ${n}`)) n++;
+    return `${base} ${n}`;
+  };
+
+  async function make() {
+    // The field first, inside the tap, so the keyboard comes up; the songs join it a moment later.
+    const input = DM.Ask.nameField(free('My dance'));
+    const music = el('div');
+    let songId = 'builtin.seize-the-day';
+    let start = true;
+    const body = el('div', 'ask-fields');
+    body.append(input, music, toggle('Start with some moves', true, (on) => (start = on)));
+    const answer = DM.Ask.card({ title: 'New dance', body, yes: 'Make it', top: true });
+    input.focus();
+    input.select();
+    const loading = DM.Songs.list().catch(() => []);
+    loading.then((songs) => {
+      if (songs.length > 1) music.append(chips('Music', songs.map((s) => [s.id, s.name]), songId, (v) => (songId = v)));
+    });
+    if (!(await answer)) return null;
+    const name = input.value.trim() || free('My dance');
+    const song = (await loading).find((s) => s.id === songId);
+    if (!start) return DM.Project.create(name, songId);
+    const beats = song ? ((song.duration - song.offset) * song.bpm) / 60 : 64;
+    const r = DM.Routines.createDemo(name, songId, Math.floor(beats), Math.floor(Math.random() * 10000));
+    DM.Routines.setCurrent(r.id);
+    DM.Project.cursor = { beat: 0, loop: null };
+    DM.App.emit('routines');
+    DM.App.emit('project');
+    return r;
+  }
+
+  async function rename(dance) {
+    const name = await DM.Ask.name({ title: 'Name your dance', value: dance.name });
+    if (!name || name === dance.name) return false;
+    dance.name = name;
+    saved();
+    return true;
+  }
+
+  function copy(dance) {
+    const c = DM.Routines.duplicate(dance.id);
+    if (!c) return null;
+    c.name = free(dance.name);
+    saved();
+    return c;
+  }
+
+  async function remove(dance) {
+    if (!(await DM.Ask.sure(`Delete “${dance.name}”?`, { text: 'This can’t be undone. Clips you filmed for it are kept.', yes: 'Delete' }))) return false;
+    DM.Project.remove(dance.id);
+    return true;
+  }
+
+  function menu(dance, { edit, changed }) {
+    const then = (p) => Promise.resolve(p).then((did) => did && changed());
+    return DM.Ask.menu({
+      title: dance.name,
+      items: [
+        ['pencil', 'Rename', () => then(rename(dance))],
+        ['sliders', 'Change the dance', () => edit(dance)],
+        ['copy', 'Make a copy', () => then(copy(dance))],
+        ['trash', 'Delete', () => then(remove(dance)), true],
+      ],
+    });
+  }
+
+  DM.DanceCare = { make, rename, copy, remove, menu };
+})();

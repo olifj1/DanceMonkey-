@@ -172,11 +172,11 @@ with sync_playwright() as p:
             print(f'{name}: after redesign (no skirt, new head colour, previous kept) ->', first)
             if first[0] is not True or first[1] == '#ff0000' or first[2] is not True:
                 problems.append(f'{name}: redesign switch-over wrong: {first}')
-            page.on('dialog', lambda d: d.accept())
             choose_dancer(page, 'Shapes')
             page.get_by_label('More', exact=True).click()
             page.wait_for_timeout(300)
             page.get_by_text('Swap with the previous avatar').click()
+            page.locator('.ask').get_by_role('button', name='Swap').click()
             page.wait_for_timeout(600)
             page.reload()
             page.wait_for_timeout(1000)
@@ -403,7 +403,6 @@ with sync_playwright() as p:
             if not (dots[0] and dots[1] == 1 and dots[2].startswith('Bar')):
                 problems.append(f'{name}: preview not counting the beat: {dots}')
         if action in ('routines', 'routines-look'):
-            page.on('dialog', lambda d: d.accept('Test routine'))
             page.evaluate("DM.Editors.open('routines')")
             page.wait_for_timeout(2500)
             st = page.evaluate('''async () => {
@@ -441,9 +440,15 @@ with sync_playwright() as p:
             if action == 'routines':
                 page.click('#tl-play')
                 # A new routine from the routine sheet; add a move from the moves sheet; it's saved.
+                page.evaluate("DM.Project.create('Fresh', 'builtin.seize-the-day')")
+                page.wait_for_timeout(1000)
                 page.click('#routine-name')
                 page.wait_for_timeout(300)
-                page.get_by_role('button', name='New project', exact=True).click()
+                page.get_by_role('button', name='Rename', exact=True).click()
+                page.keyboard.type('Test routine')
+                page.keyboard.press('Enter')
+                page.wait_for_timeout(300)
+                page.click('#sheet-close')
                 page.wait_for_timeout(1200)
                 page.click('#add-move')
                 page.wait_for_timeout(300)
@@ -483,9 +488,7 @@ with sync_playwright() as p:
                 if title != ['Robot'] or saved != ['Test routine', [['test.robot', 8, 16, True]]]:
                     problems.append(f'{name}: placing / editing a block went wrong: {title} {saved}')
                 # Leave it showing the demo for the screenshot.
-                page.click('#routine-name')
-                page.wait_for_timeout(300)
-                page.locator('#sheet-body .row[data-routine]').first.click()
+                page.evaluate("DM.Project.open(DM.Routines.list().find((r) => r.name === 'Demo routine').id)")
                 page.wait_for_timeout(2000)
                 page.evaluate("DM.RoutineEditor.timeline.show(20)")
                 page.wait_for_timeout(300)
@@ -711,7 +714,7 @@ with sync_playwright() as p:
             end = page.evaluate("DM.Routines.length(DM.Project.active())")
             page.locator('.take-row', has_text='No music').click()
             page.wait_for_timeout(500)
-            page.get_by_role('button', name='Add to routine').click()
+            page.get_by_role('button', name='Add to my dance').click()
             page.wait_for_timeout(600)
             added = page.evaluate('''() => { const b = DM.Project.active().blocks; const x = b[b.length - 1]; return [DM.Deck.isOpen('routines'), x.beat, String(x.moveId).startsWith('take:')]; }''')
             # Deleting a clip takes it out of the dance.
@@ -1158,8 +1161,8 @@ with sync_playwright() as p:
             page.wait_for_timeout(700)
             page.locator('.piece', has_text='skirt').click()
             page.wait_for_timeout(500)
-            page.on('dialog', lambda d: d.accept())
             page.get_by_role('button', name='Delete').click()
+            page.locator('.ask').get_by_role('button', name='Delete').click()
             page.wait_for_timeout(500)
             gone = page.evaluate("async () => [(await DM.Wardrobe.list()).filter((i) => !i.builtIn).length, DM.App.body().pieces.length, DM.Wardrobe.look().wear.length]")
             print(f'{name}: deleted ->', gone)
@@ -1182,6 +1185,50 @@ with sync_playwright() as p:
             if st != [2, 1, True, 'none', True, 'Easy, 1:40']:
                 problems.append(f'{name}: song list wrong: {st}')
             page.screenshot(path=os.path.join(OUT, f'{name}-list.png'))
+            # Naming: ⋯ or a hold on one of the player's own dances; a tap on its name in the player. Copy and delete.
+            # A new dance asks for its name and starts with some moves.
+            names = "DM.Routines.list().map((r) => r.name)"
+            page.get_by_role('button', name='More for Demo routine').click()
+            page.locator('.ask').get_by_role('button', name='Rename').click()
+            page.keyboard.type('Party time')
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(1200)
+            care = [page.evaluate(names)]
+            page.locator('.dance-own-main').scroll_into_view_if_needed()
+            box = page.locator('.dance-own-main').bounding_box()
+            page.mouse.move(box['x'] + 120, box['y'] + 30)
+            page.mouse.down()
+            page.wait_for_timeout(700)
+            page.mouse.up()
+            page.wait_for_timeout(200)
+            care.append(page.evaluate("[DM.Ask.isOpen(), DM.DanceUI.dance()]"))  # held: the menu, not the dance
+            page.locator('.ask').get_by_role('button', name='Make a copy').click()
+            page.wait_for_timeout(1200)
+            care.append(page.evaluate(names))
+            page.get_by_role('button', name='More for Party time 2').click()
+            page.locator('.ask').get_by_role('button', name='Delete').click()
+            page.locator('.ask').get_by_role('button', name='Delete').click()
+            page.wait_for_timeout(1200)
+            care.append(page.evaluate(names))
+            page.locator('.dance-own-main').click()
+            page.wait_for_timeout(600)
+            page.locator('.player-title').click()
+            page.keyboard.type('Demo routine')
+            page.locator('.ask').get_by_role('button', name='Save').click()
+            page.wait_for_timeout(200)
+            care.append(page.locator('.player-title').text_content().strip())
+            page.get_by_role('button', name='Back to the dances').click()
+            page.wait_for_timeout(1200)
+            page.get_by_role('button', name='New dance').click()
+            page.keyboard.type('Moon walk')
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(1500)
+            care.append(page.evaluate("[DM.App.state.mode, DM.Project.active().name, DM.Project.active().blocks.length > 5]"))
+            page.evaluate("DM.Project.remove(DM.Project.id()); DM.App.setMode('dance')")
+            page.wait_for_timeout(1500)
+            print(f'{name}: naming ->', care)
+            if care != [['Party time'], [True, None], ['Party time', 'Party time 2'], ['Party time'], 'Demo routine', ['make', 'Moon walk', True]]:
+                problems.append(f'{name}: naming wrong: {care}')
             # The Library on its own, from the bottom bar: moves to watch, clips, songs, and back.
             page.get_by_role('button', name='Library', exact=True).click()
             page.wait_for_timeout(500)
@@ -1289,7 +1336,7 @@ with sync_playwright() as p:
             st = page.evaluate('''() => [DM.App.state.mode, DM.Editors.isOpen('routines'), DM.RoutineEditor.routine().name, DM.RoutineEditor.routine().from, DM.App.state.speed, DM.App.state.mirror,
                 [...document.querySelectorAll('.deck-tab')].map((t) => t.textContent.trim()).join(), [...document.querySelectorAll('.deck-tab')].every((t) => t.scrollWidth <= t.clientWidth)]''')
             print(f'{name}: edit opens a copy in the studio ->', st)
-            if st != ['make', True, 'Seize The Day (mine)', 'dance.seize-the-day.easy', 1, False, 'Routine,Capture,Library,Avatar,Lighting', True]:
+            if st != ['make', True, 'Seize The Day (mine)', 'dance.seize-the-day.easy', 1, False, 'Dance,Film,Library,Dancer,Lights', True]:
                 problems.append(f'{name}: edit wrong: {st}')
             page.screenshot(path=os.path.join(OUT, f'{name}-studio.png'))
             page.click('#scene-back')

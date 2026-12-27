@@ -162,7 +162,7 @@
       if (code && !busy) {
         const link = DM.Link.url(code);
         body.append(qrCanvas(link));
-        body.append(el('p', 'pair-step', '1. On the camera phone, open Dance Monkey → Capture → settings → Two phones → Be the camera, and scan this. (The iPhone Camera app can scan it too.)'));
+        body.append(el('p', 'pair-step', '1. On the camera phone, open Dance Monkey → Film → settings → Two phones → Be the camera, and scan this. (The iPhone Camera app can scan it too.)'));
         body.append(el('p', 'pair-step', '2. It then shows its own code: scan that here.'));
         const scan = button('Scan its answer', 'btn primary', () => go('scan-answer'), 'scan');
         scan.id = 'pair-scan-answer';

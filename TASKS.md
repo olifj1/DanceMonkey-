@@ -3,6 +3,11 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.35.0 names and new dances:**
+  1. Dance list: `⋯` on one of your dances, then the same with a press and hold. Rename: does the keyboard come up at once with the old name selected?
+  2. Open a dance and tap its name at the top. In the studio, hold its name.
+  3. *New dance*: type a name, *Make it*. With *Start with some moves* on and off.
+  4. Give it to a seven-year-old: what do they get stuck on?
 - **0.34.0 dance screen and cameras:**
   1. Open a dance: waveform and named blocks flow past the middle. In time with the music? Smooth?
   2. Drag the strip back and forward, let go: it plays on from there. Tap a block. *Repeat* one.

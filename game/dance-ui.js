@@ -117,15 +117,20 @@
     return b;
   }
 
+  // One of the player's own: tap to dance it, ⋯ (or press and hold) to rename, change, copy or delete it.
   function ownRow(d, s) {
-    const b = el('button', 'dance-own');
+    const r = el('div', 'dance-own');
+    r.dataset.dance = d.id;
+    const b = el('button', 'dance-own-main');
     b.type = 'button';
-    b.dataset.dance = d.id;
     const words = el('span', 'dance-own-words');
     words.append(el('strong', null, d.name), el('span', null, s ? s.name : 'No music'));
     b.append(el('canvas'), words, DM.Icons.el('play', 20));
     b.addEventListener('click', () => openDance(d));
-    return b;
+    const menu = () => DM.DanceCare.menu(d, { edit: toStudio, changed: showList });
+    DM.UI.hold(b, menu);
+    r.append(b, iconButton('more', `More for ${d.name}`, menu, 'dance-own-more'));
+    return r;
   }
 
   // The dancer, as she is dressed now, doing a move from the dance.
@@ -154,10 +159,9 @@
     });
   }
 
-  function newDance() {
-    const n = DM.Routines.list().filter((r) => r.name.startsWith('My dance')).length + 1;
-    const r = DM.Project.create(n > 1 ? `My dance ${n}` : 'My dance', 'builtin.seize-the-day');
-    toStudio(r);
+  async function newDance() {
+    const r = await DM.DanceCare.make();
+    if (r) toStudio(r);
   }
 
   function toStudio(r) {
@@ -170,7 +174,17 @@
   const player = el('div', 'dance-player');
   const top = el('div', 'player-top');
   const backBtn = iconButton('prev', 'Back to the dances', () => showList(), 'dance-round');
-  const titleEl = el('h1');
+  // The player's own dance: its name is a button that renames it.
+  const titleText = el('h1');
+  const titleEl = el('button', 'player-title');
+  titleEl.type = 'button';
+  titleEl.append(titleText, DM.Icons.el('pencil', 15));
+  titleEl.addEventListener('click', async () => {
+    const d = dance;
+    if (!d || d.builtIn) return;
+    if (playState !== 'stopped') stop();
+    if (await DM.DanceCare.rename(d)) setText(titleText, d.name);
+  });
   const editBtn = button('Edit', 'player-edit', edit, 'pencil');
   top.append(backBtn, titleEl, editBtn);
 
@@ -274,7 +288,9 @@
     repeat = null;
     speed = 0;
     song = null;
-    setText(titleEl, d.name);
+    setText(titleText, d.name);
+    titleEl.disabled = !!d.builtIn;
+    titleEl.setAttribute('aria-label', d.builtIn ? d.name : `${d.name}. Rename`);
     // The dance's own stage, the same as the studio shows it.
     const setup = DM.StageSetup.of(d);
     App.useLighting(() => setup.lighting);

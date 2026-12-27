@@ -2,11 +2,14 @@
 // every dance. Pieces are .glb models: built in (wardrobe/library.json) or added from the phone (kept
 // in IndexedDB, store 'pieces'); game/piece-fit.js makes them move with her.
 //
-//   piece   { id, name, slot, blob, size, created, triangles, colour, trim,
+//   piece   { id, name, slot, blob, size, created, triangles, colour, trim, light (its white parts),
 //             fit: { size, x, y, z, loose } }; a built-in one has builtIn and file instead of blob,
 //             and only the player's changes to it are stored
-//   look    { colours: { hair, ties, skin, top, legs }, wear: [piece ids], bald? }  one per character,
+//   look    { colours: { hair, ties, skin, top, legs }, wear: [piece ids], bald?, outfits?, draft?, from? }  one per character,
 //           in 'dancemonkey.look.v1' as { version, looks: { [characterId]: look } }
+//   outfit  { id, name, picture, wear, bald, colours (not her skin), paints: { [pieceId]: { colour, trim, light } } }
+//           a whole set of clothes kept to put on again; draft is the same for what she had on before an
+//           outfit, if that wasn't kept; from: the outfit put on last
 // Hair is a piece too. The model has none: she wears the library's default hair unless another is
 // chosen, or none on purpose (bald). Its colours are the look's hair and ties, as are her brows.
 //
@@ -17,6 +20,9 @@
 //   DM.Wardrobe.list(slot?), get(id), importFile(file, slot), update(id, patch), remove(id)
 //   DM.Wardrobe.wear(id, on), wears(id)   one piece per slot (any number of extras)
 //   DM.Wardrobe.refit(id, fit)         move or size a worn piece; shows at once, saved a moment later
+//   DM.Wardrobe.outfits()              { list, now (the outfit she has on exactly, or null), draft, from }
+//   DM.Wardrobe.putOn(outfit), keepOutfit(name, picture), updateOutfit(id, patch), removeOutfit(id)
+//                                      updateOutfit(id, { name }) or (id, { picture }, true): what she wears now
 // Event on DM.App: 'wardrobe' (a piece was added, changed, put on or taken off).
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -64,7 +70,7 @@
           for (const p of lib.pieces) items.set(p.id, { created: '', colour: null, trim: null, fit: {}, ...p, builtIn: true });
           for (const r of rows) {
             if (!r.builtIn) items.set(r.id, r);
-            else if (items.has(r.id)) Object.assign(items.get(r.id), { colour: r.colour, trim: r.trim, fit: r.fit || {} });
+            else if (items.has(r.id)) Object.assign(items.get(r.id), { colour: r.colour, trim: r.trim, light: r.light, fit: r.fit || {} });
           }
         })
         .catch((err) => {
@@ -74,7 +80,7 @@
     }
     return loading;
   }
-  const changes = ({ id, colour, trim, fit }) => ({ id, builtIn: true, colour, trim, fit });
+  const changes = ({ id, colour, trim, light, fit }) => ({ id, builtIn: true, colour, trim, light, fit });
   const put = (item) => tx(['pieces'], 'readwrite', (t) => void t.objectStore('pieces').put(item.builtIn ? changes(item) : item));
   async function bytes(item) {
     if (!item.builtIn) return item.blob.arrayBuffer();
@@ -133,15 +139,15 @@
   function tint(item, b) {
     const room = who.meshes[0].colour; // she is drawn a little darker, to leave room for stage light
     // With a picture, its cloth and trim are repainted; without, the chosen colour is the colour.
-    const { colour, trim } = coloursOf(item);
+    const { colour, trim, light } = coloursOf(item);
     const plain = colour ? DM.Renderer.hex(colour) : null;
     b.parts.forEach((p) => (p.colour = (p.texture || !plain ? screen(p.own) : plain).map((v, k) => v * room[k])));
     // Scalp between braids is her own skin colour.
     const skin = item.paint && item.paint.skin ? look().colours.skin || W.usual('skin') : '';
-    const key = `${colour || ''}|${trim || ''}|${skin}`;
-    if (key === (b.painted || '||')) return;
+    const key = `${colour || ''}|${trim || ''}|${skin}|${light || ''}`;
+    if (key === (b.painted || '|||')) return;
     b.painted = key;
-    b.paints.forEach((p, i) => p && who.renderer.texture(p.colours(colour, trim, skin || null), b.textures[i]));
+    b.paints.forEach((p, i) => p && who.renderer.texture(p.colours(colour, trim, skin || null, light), b.textures[i]));
   }
 
   // Work out where the piece sits and which bones it follows; quick: only where it sits.
@@ -202,6 +208,7 @@
     await load();
     if (mine !== turn || her !== who) return;
     const worn = [];
+    const ids = [];
     for (const id of wearing()) {
       const item = items.get(id);
       if (!item) continue;
@@ -210,6 +217,7 @@
         if (mine !== turn || her !== who) return;
         if (!b.parts) fit(item, b);
         worn.push(b);
+        ids.push(id);
       } catch (err) {
         warn(err);
       }
@@ -225,9 +233,33 @@
       if (over.length) worn[worn.indexOf(legs)] = { ...legs, positions: s.positions, normals: s.normals };
       legs.parts.forEach((p) => her.renderer.reshape(p.gpu, DM.PieceFit.pick(s.positions, p.points, 3), DM.PieceFit.pick(s.normals, p.points, 3)));
     }
+    ids.forEach((id) => tint(items.get(id), built.get(id))); // an outfit brings its colours
     paintHer();
     her.wear(worn);
   }
+
+  // ---- Outfits ------------------------------------------------------------------------------
+  // What she has on now, colours and all. Her skin isn't part of an outfit.
+  const DRESS = ['hair', 'ties', 'top', 'legs'];
+  function dressed() {
+    const l = look();
+    const wear = wearing().filter((id) => items.has(id));
+    const colours = {};
+    for (const z of DRESS) if (l.colours[z]) colours[z] = l.colours[z];
+    const paints = {};
+    for (const id of wear) {
+      const { slot, colour, trim, light } = items.get(id);
+      if (slot !== 'hair') paints[id] = { colour: colour || null, trim: trim || null, light: light || null };
+    }
+    return { wear, bald: !!l.bald, colours, paints };
+  }
+  // The same clothes in the same colours? Pieces deleted since don't count.
+  const sign = (o) => {
+    const wear = o.wear.filter((id) => items.has(id)).sort();
+    const paint = (p = {}) => [p.colour || 0, p.trim || 0, p.light || 0];
+    return JSON.stringify([wear, !!o.bald, DRESS.map((z) => o.colours[z] || 0), wear.map((id) => paint(o.paints[id]))]);
+  };
+  const copy = (o) => JSON.parse(JSON.stringify(o));
 
   const setBald = (l, on) => (on ? (l.bald = true) : delete l.bald);
 
@@ -252,6 +284,69 @@
         if (paint) return paint.main;
       }
       return who && who.paint ? who.paint.usual(zone) : '#ffffff';
+    },
+    outfits() {
+      const l = look();
+      const list = l.outfits || [];
+      const is = sign(dressed());
+      return { list, now: list.find((o) => sign(o) === is) || null, draft: l.draft || null, from: list.find((o) => o.id === l.from) || null };
+    },
+    async putOn(outfit) {
+      await load();
+      const l = look();
+      // What she has on isn't kept anywhere: it stays one step away.
+      if (!W.outfits().now) l.draft = dressed();
+      const o = copy(outfit);
+      l.wear = o.wear.filter((id) => items.has(id));
+      setBald(l, !!o.bald);
+      for (const z of DRESS) {
+        if (o.colours[z]) l.colours[z] = o.colours[z];
+        else delete l.colours[z];
+      }
+      if (o.id) l.from = o.id;
+      save();
+      for (const id of l.wear) {
+        const item = items.get(id);
+        const p = o.paints[id];
+        if (!p || ['colour', 'trim', 'light'].every((k) => (item[k] || null) === (p[k] || null))) continue;
+        Object.assign(item, p);
+        put(item).catch(warn);
+      }
+      emit();
+      await apply();
+    },
+    // null if there's no room to keep it.
+    keepOutfit(name, picture) {
+      const l = look();
+      const o = { id: `outfit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, name, picture, ...copy(dressed()) };
+      const before = l.outfits || [];
+      l.outfits = [...before, o];
+      if (!save()) {
+        l.outfits = before;
+        save();
+        return null;
+      }
+      l.from = o.id;
+      delete l.draft;
+      save();
+      emit();
+      return o;
+    },
+    updateOutfit(id, patch, redress = false) {
+      const l = look();
+      const o = (l.outfits || []).find((x) => x.id === id);
+      if (!o) return;
+      Object.assign(o, redress ? copy(dressed()) : {}, patch);
+      if (redress) delete l.draft;
+      save();
+      emit();
+    },
+    removeOutfit(id) {
+      const l = look();
+      l.outfits = (l.outfits || []).filter((o) => o.id !== id);
+      if (l.from === id) delete l.from;
+      save();
+      emit();
     },
     canPaint: () => !!(who && who.paint),
     setColour(zone, hex) {
@@ -338,15 +433,15 @@
         apply();
       }, 250));
     },
-    // A worn piece's own colours: { main, trim } (trim: null if it has none).
+    // A worn piece's own colours: { main, trim, light } (null if it has none of it).
     paintOf(id) {
       const b = built.get(id);
       const p = b && b.paints.find(Boolean);
       if (p) return p;
       const own = b ? screen(b.mesh.groups[0].colour) : [1, 1, 1];
-      return { main: `#${own.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`, trim: null };
+      return { main: `#${own.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`, trim: null, light: null };
     },
-    // part: 'colour' (the cloth) or 'trim'
+    // part: 'colour' (the cloth), 'trim' or 'light' (its white parts)
     recolourPiece(id, part, colour) {
       const item = items.get(id);
       const b = built.get(id);

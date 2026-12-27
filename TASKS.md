@@ -3,6 +3,10 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.37.0 outfits and colours:**
+  1. *Customise dancer* → *Outfits*: save two outfits, then go through them with the arrows and by tapping the pictures. Quick enough?
+  2. Change something she has on, go back to *Outfits*: *Save as new* or *Change “…”*.
+  3. Colour the jacket's stripes and sleeves, the tee's flash and the shoes' white parts. Any patches that don't take the colour?
 - **0.36.0 clothes and light:**
   1. *Customise dancer*: arrows and swipes through hair, tops, trousers and shoes. Quick enough? Colours under each.
   2. *All of her*, then change something, then *Close up*.

@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.36.0** (see `CHANGELOG.md`).
+Current version: **0.37.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -62,7 +62,7 @@ Current version: **0.36.0** (see `CHANGELOG.md`).
 | `game/arm-room.js` | `DM.ArmRoom`: keeps her arms out of her body when she's drawn (`measure`, `clear`) |
 | `game/head-track.js` | `DM.HeadTrack`: the head from a camera's face points (`fit`, `level`, `Tracker`) |
 | `game/swing.js` | `DM.Swing`: hair that swings: finds a piece's tail (`tail`), a chain of 5 links with its own bones (`step`, `bones`) |
-| `game/wardrobe.js` | `DM.Wardrobe`: her look (colours, what she wears) and the pieces (`SLOTS`, `dress`, `setColour`, `importFile`, `wear`, `refit`, `update`, `remove`); event `wardrobe` |
+| `game/wardrobe.js` | `DM.Wardrobe`: her look (colours, what she wears) and the pieces (`SLOTS`, `dress`, `setColour`, `importFile`, `wear`, `refit`, `update`, `remove`) and outfits (`outfits`, `putOn`, `keepOutfit`, `updateOutfit`, `removeOutfit`); event `wardrobe` |
 | `game/dancers.js` | `DM.Dancers`: who dances — a character from `characters/library.json` or the shape avatar; `body`, `ready`, `choose` |
 | `game/lighting-data.js` | `DM.LightingData`: `complete` a lighting object; `saved`: the one shared lighting from before 0.25.0 (read only) |
 | `game/stage-setup.js` | `DM.StageSetup`: how a dance's stage is set (`of`, `choose`, `keep`, `choices`): its look, lighting and ring |
@@ -107,7 +107,7 @@ Current version: **0.36.0** (see `CHANGELOG.md`).
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`); the shape avatar's parts |
 | `editors/move-picker.js` | `DM.MovePicker`: moves (and clips) to watch her do: `tiles`, `play`, `stop`, the *Try some moves* sheet |
-| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; *All of her* / *Close up* over the scene |
+| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; *All of her* / *Close up* over the scene; `colours` gives each colour a button (`.pots`); the first tab is Outfits |
 | `editors/clips.js` | `DM.Clips`: the list of clips (takes and unprocessed videos, this project's first), their sheets, `addToRoutine`, `remove` (also out of routines) |
 | `editors/library-editor.js` | `DM.Library`: the Library screen, *Moves*, *Clips* and *Songs*, and the one Import picker (`open('moves' | 'clips' | 'songs')`, `isOpen`) |
 | `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
@@ -208,6 +208,10 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   Its colours are the look's `hair` and `ties`, never the piece's own. `paint` in the library tells cloth from trim (`trim` hue, `keepWhite`, `skin`: pale
   partings take her skin colour).
 - **No real brands:** model makers copy logos (the trainers came with one). Wipe them before shipping.
+- **Colours of a piece:** cloth (`colour`), accent (`trim`) and white parts (`light`, only where `paint.keepWhite`); `names` in `wardrobe/library.json` says what each is
+  called on its button. A new piece should be painted in at most these three, clearly apart.
+- **Outfits** are in the look (`outfits`): what's worn in every slot, extras too, plus all colours except her skin. A piece's colours are the piece's own, so `putOn` writes
+  them back to the pieces. `draft` keeps what she had on if it wasn't saved, so going through outfits never loses it. New slots need nothing here; new colours go in `dressed` / `sign`.
 - A new character needs its own `zones` picture (`paint_zones.py` assumes no hair, dark brows, white clothes).
 
 ## Stage and lighting

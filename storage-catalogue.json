@@ -82,13 +82,13 @@
     "dancemonkey.look.v1": {
       "store": "localStorage",
       "scope": "content",
-      "what": "How each character looks in every dance: { version, looks: { [characterId]: { colours: { hair, ties, skin, top, legs }, wear: [piece ids], bald?: true } } }. Missing colours: as she came. No hair in wear: the usual hair, unless bald.",
+      "what": "How each character looks in every dance: { version, looks: { [characterId]: { colours: { hair, ties, skin, top, legs }, wear: [piece ids], bald?: true } } }. Missing colours: as she came. No hair in wear: the usual hair, unless bald. outfits?: [{ id, name, picture (small JPEG), wear, bald, colours, paints: { [pieceId]: { colour, trim, light } } }], draft? (what she had on before an outfit, if not kept), from? (the outfit put on last).",
       "writtenBy": "game/wardrobe.js"
     },
     "indexeddb:dancemonkey/pieces": {
       "store": "IndexedDB (database dancemonkey, store pieces, added in database version 4)",
       "scope": "content",
-      "what": "Clothes, hair, shoes and extras added from the phone: { id, name, slot, blob (.glb), size, triangles, created, colour, trim, fit: { size, x, y, z, loose } }. For built-in ones (wardrobe/library.json) only the player's changes: { id, builtIn, colour, trim, fit }.",
+      "what": "Clothes, hair, shoes and extras added from the phone: { id, name, slot, blob (.glb), size, triangles, created, colour, trim, light, fit: { size, x, y, z, loose } }. For built-in ones (wardrobe/library.json) only the player's changes: { id, builtIn, colour, trim, fit }.",
       "writtenBy": "game/wardrobe.js"
     },
     "dancemonkey.dancer.v1": {

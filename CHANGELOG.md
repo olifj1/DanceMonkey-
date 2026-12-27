@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.32.1 — 27 December 2026 (a calmer ponytail)
+- **The ponytail is less sensitive:** small bounces no longer build up into flicks, and it settles about twice as fast. Spins and big head turns still flick it.
+
 ## 0.32.0 — 27 December 2026 (hands, arms and heads that move properly)
 - **She has fingers:** two joints in each finger and thumb. Her hands rest naturally curled, and the built-in moves use them: a pointing finger, fists,
   open star hands. Mocap files with full finger data move her fingers too.

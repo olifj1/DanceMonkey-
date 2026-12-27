@@ -13,8 +13,8 @@
   const { v3, q } = DM.Math;
   const LINKS = 5;
   const STEP = 1 / 120;
-  const PULL = [15, 11, 8.5, 7, 6]; // how firmly each link goes back to its own shape (radians a second)
-  const DAMP = 0.22; // how soon it stops swinging (1: at once)
+  const PULL = [15.5, 11.5, 9, 7.5, 6.5]; // how firmly each link goes back to its own shape (radians a second)
+  const DAMP = 0.44; // how soon it stops swinging (1: at once). Under about 0.3, small bounces on the beat build up into big flicks
   const GRAVITY = 9.8;
   const BEND = [1.0, 0.5, 0.45, 0.45, 0.45]; // most each link turns from the one before (radians), so it curves and never crumples
   const TELEPORT = 0.35; // metres in one frame: she was moved, she didn't dance there

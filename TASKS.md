@@ -3,6 +3,7 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.32.1 calmer ponytail:** *Bounce and wave* (hardly moves), *Star jumps* and *Spin* (still flicks). Calm enough, or too stiff now?
 - **0.32.0 hands, arms and heads:**
   1. **Library:** import the salsa clip (`61_01.bvh`) again and play it. Do the palms turn, and do the arms stay out of her body in the jacket and the tee?
   2. The built-in dances: pointing in *Disco point*, fists in *Arm rolls* and *March*, open hands in *Star jumps*.

@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.32.0** (see `CHANGELOG.md`).
+Current version: **0.32.1** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.

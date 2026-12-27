@@ -63,6 +63,21 @@ for (const [name, axis] of [['turning', [0, 1, 0]], ['tilting', [0, 0, 1]], ['no
   check(`${name} her head: it swings, doesn’t stretch, and settles`, sane && most > 0.08 && stretch < 1e-3 && fast < 12 && off(s) < 0.03, `${(most * 100).toFixed(0)} cm, ${fast.toFixed(1)} m/s, ends ${(off(s) * 100).toFixed(1)} cm`);
 }
 {
+  // Bouncing on the beat mustn't build up, but a spin should still flick it.
+  const reach = (id) => {
+    const m = DM.Moves.get(id);
+    const s = fresh();
+    let most = 0;
+    for (let f = 0; f < 480; f++) {
+      s.step(matsOf(DM.Moves.pose(m, (f / 30) % m.beats)), 1 / 60);
+      if (f > 60) most = Math.max(most, off(s));
+    }
+    return most;
+  };
+  const [bounce, spin] = [reach('test.groove'), reach('test.spin')];
+  check('small bounces leave it calm, a spin flicks it', bounce < 0.08 && spin > 0.2, `${(bounce * 100).toFixed(0)} cm, ${(spin * 100).toFixed(0)} cm`);
+}
+{
   let sane = true;
   let fast = 0;
   for (const m of DM.Moves.list()) {

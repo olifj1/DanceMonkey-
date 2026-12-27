@@ -6,6 +6,7 @@
 //                                      (made by tools/rig_character.py); zones: what can be recoloured
 //   .paint                             her paint (game/paint.js), or null
 //   .colours({ hair: '#…' })           recolour her; missing ones go back to how she came
+//   .tall()                           metres from the floor to the top of the hair, as dressed
 //   .wear(pieces)                      pieces to draw with her (game/wardrobe.js): [{ parts: [{ gpu,
 //                                      colour, texture }], positions, drop, close, swing }]; close: it lies on her
 //                                      skin; swing: hair that moves (game/swing.js)
@@ -102,6 +103,12 @@
     this.changed = close.length > 0;
     const s = this.changed ? DM.PieceFit.under(this.shape, close) : this.shape;
     this.renderer.reshape(this.meshes[0].gpu, s.positions, s.normals);
+  };
+
+  // Metres from the floor to the top of the hair, standing in these shoes.
+  Character.prototype.tall = function () {
+    const top = (p) => DM.PieceFit.boxOf(p.positions).hi[1];
+    return Math.max(this.shape ? top(this.shape) : 0, ...this.pieces.map(top)) * this.scale + this.drop;
   };
 
   // The lowest sole point's height for a pose.

@@ -68,7 +68,7 @@
     DM.Sheet.open({
       id: 'try-moves',
       title: 'Try some moves',
-      sub: 'Tap one, then go back and dress her',
+      sub: 'Tap one, then go back to the clothes',
       icon: 'person',
       render: (b) => b.append(box),
     });

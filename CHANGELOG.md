@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.37.1 — 27 December 2026 (tidier dressing screen)
+- The *All of her* button is gone. *Outfits* shows the whole dancer; a part (Hair, Top …) is close up.
+- The dancer always fits: below the clock, with feet in view, whatever the hair and shoes.
+- The app no longer calls the dancer she or her, ready for other dancers.
+
 ## 0.37.0 — 27 December 2026 (outfits, more colours)
 - **Outfits:** a new first tab in *Customise dancer*. Save everything she has on (hair, clothes, shoes, extras and their colours) with a name and a picture, then go
   through outfits with the arrows or tap a picture. Tap the name, or hold a picture, to rename or delete. What she had on before is kept as *Not saved yet*.

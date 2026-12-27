@@ -58,7 +58,7 @@
         if (!DM.MovePicker.playing()) DM.MovePicker.play(DM.Moves.list()[0].id);
         DM.MovePicker.open();
         App.frame('dancer'); // all of her, to see her dance; choosing a part looks at it again
-      }, 'What she does'),
+      }, 'What the dancer does'),
       iconButton('more', 'More', openOptions)
     );
   }
@@ -108,8 +108,8 @@
         if (!DM.Dancers.isShapes()) {
           b.append(
             el('p', 'hint', 'Shapes is a dancer you build yourself from simple parts.'),
-            button('Put her back to how she came', 'btn wide', async () => {
-              if (!(await DM.Ask.sure('Put her back to how she came?', { text: 'Your clothes stay in the list.', yes: 'Put her back' }))) return;
+            button('Back to the first look', 'btn wide', async () => {
+              if (!(await DM.Ask.sure('Go back to the first look?', { text: 'Your clothes and outfits stay in the lists.', yes: 'Go back' }))) return;
               await DM.Wardrobe.reset();
               DM.Sheet.close();
             }, 'reset')

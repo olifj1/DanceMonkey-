@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.37.0** (see `CHANGELOG.md`).
+Current version: **0.37.1** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -36,6 +36,7 @@ Current version: **0.37.0** (see `CHANGELOG.md`).
 6. **Bump `?v=`** on the script and style tags in `play.html` / `index.html` for files you change.
 7. **Per-frame code** may only write to the page when a value actually changes.
 8. **UK English** in all text (colour, centre). Nothing in code is named after a character; only display names.
+   Nothing people read says she / her or he / his: other dancers will come. Say *the dancer*, or leave it out.
 9. **Keep files small.** One system per file in `engine/`, `game/` or `editors/`. If a file passes ~1,500 lines,
    split it (SideScroll's main file reached 26k lines; don't repeat that).
 
@@ -107,7 +108,7 @@ Current version: **0.37.0** (see `CHANGELOG.md`).
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`); the shape avatar's parts |
 | `editors/move-picker.js` | `DM.MovePicker`: moves (and clips) to watch her do: `tiles`, `play`, `stop`, the *Try some moves* sheet |
-| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; *All of her* / *Close up* over the scene; `colours` gives each colour a button (`.pots`); the first tab is Outfits |
+| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; `colours` gives each colour a button (`.pots`); the first tab, Outfits, is also the full view |
 | `editors/clips.js` | `DM.Clips`: the list of clips (takes and unprocessed videos, this project's first), their sheets, `addToRoutine`, `remove` (also out of routines) |
 | `editors/library-editor.js` | `DM.Library`: the Library screen, *Moves*, *Clips* and *Songs*, and the one Import picker (`open('moves' | 'clips' | 'songs')`, `isOpen`) |
 | `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
@@ -212,6 +213,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   called on its button. A new piece should be painted in at most these three, clearly apart.
 - **Outfits** are in the look (`outfits`): what's worn in every slot, extras too, plus all colours except her skin. A piece's colours are the piece's own, so `putOn` writes
   them back to the pieces. `draft` keeps what she had on if it wasn't saved, so going through outfits never loses it. New slots need nothing here; new colours go in `dressed` / `sign`.
+- **Framing while dressing** (`PARTS`, `fitted` in `game/main.js`): *Outfits*, *Extras* and *Hair* are fitted to the dancer's real height (`body.tall()`: hair and shoes on)
+  between the back button's top edge (below the clock) and the deck. `dressed` (what's worn is now showing) refits, from the angle being looked from.
 - A new character needs its own `zones` picture (`paint_zones.py` assumes no hair, dark brows, white clothes).
 
 ## Stage and lighting

@@ -18,16 +18,19 @@
     legs: CLOTHES,
   };
   const ACCENTS = [...CLOTHES.slice(0, 1), '#ffffff', ...CLOTHES.slice(1)];
-  const wholeBtn = el('button', 'cam-btn whole-btn');
   let slot = 'hair';
 
   // Look at the part being changed.
-  let whole = false; // all of her, whichever part is being changed
-  const look = () => {
-    wholeBtn.hidden = slot === 'outfits' || slot === 'extras'; // it's all of her anyway
-    App.frame(whole || slot === 'extras' || slot === 'outfits' ? 'whole' : slot);
-  };
+  const look = (keep) => App.frame(slot === 'outfits' || slot === 'extras' ? 'whole' : slot, keep === true);
   const looking = () => !DM.Dancers.isShapes() && (DM.Editors.isOpen('avatar') || DM.Deck.isOpen('dancer'));
+  // Other hair or shoes may not fit the view any more: closer or further, from the same side.
+  let tall = 0;
+  App.on((what) => {
+    if (what !== 'dressed') return;
+    const now = App.body().tall ? App.body().tall() : 0;
+    if (Math.abs(now - tall) > 0.02 && looking() && ['outfits', 'extras', 'hair'].includes(slot) && App.state.pose !== 'dance') look(true);
+    tall = now;
+  });
 
   // A row of colours: as it came, the ready-made ones, then any colour at all.
   function swatches(label, usual, list, now, onPick, named = false) {
@@ -100,7 +103,7 @@
   });
 
   // What she can wear there: one at a time with arrows (or a swipe), or for Extras, which go together, buttons.
-  const NONE = { hair: 'No hair', shoes: 'Barefoot' };
+  const NONE = { hair: 'No hair', top: 'Vest', legs: 'Leggings', shoes: 'Barefoot' };
   let drawn = 0;
   async function pieces(box, more, s) {
     const mine = ++drawn;
@@ -115,7 +118,7 @@
     add.id = 'piece-add';
     more.append(add);
     if (problem) more.append(el('p', 'hint warn', problem));
-    else if (!list.length) more.append(el('p', 'hint', 'A .glb file from Files, made over her model.'));
+    else if (!list.length) more.append(el('p', 'hint', 'A .glb file from Files, made to fit the dancer.'));
   }
 
   function together(box, list) {
@@ -135,7 +138,7 @@
   function oneOf(box, list, s) {
     const all = [null, ...list];
     carousel(box, {
-      names: all.map((i) => (i ? i.name : NONE[s.id] || 'Her own')),
+      names: all.map((i) => (i ? i.name : NONE[s.id] || 'Plain')),
       at: Math.max(0, all.findIndex((i) => i && W.wears(i.id))),
       go: (at) => (all[at] ? W.wear(all[at].id, true) : W.bare(s.id)),
       open: (at) => all[at] && openPiece(all[at]),
@@ -183,7 +186,8 @@
     c.width = 150;
     c.height = 165;
     const setup = DM.StageSetup.of({});
-    App.snapshot(c, { pose: DM.TestPoses.stand(), lighting: setup.lighting, ring: setup.ring, view: { target: [0, 0.72, 0], yaw: 0.25, pitch: 0.06, dist: 2.1, fov: 0.75 } });
+    const high = App.body().tall();
+    App.snapshot(c, { pose: DM.TestPoses.stand(), lighting: setup.lighting, ring: setup.ring, view: { target: [0, high / 2, 0], yaw: 0.25, pitch: 0.06, dist: (high + 0.2) / (2 * Math.tan(0.375)), fov: 0.75 } });
     return c.toDataURL('image/jpeg', 0.8);
   }
 
@@ -225,7 +229,7 @@
         open: (at) => (all[at] && all[at].id ? outfitMenu(all[at]) : now ? null : keep()),
         hint: 'Rename or delete it',
       });
-    } else more.append(el('p', 'hint', 'Dress her how you like, then save it here to put on again with one tap.'));
+    } else more.append(el('p', 'hint', 'Choose some clothes, then save them here to put on again with one tap.'));
     if (!now) {
       const r = el('div', 'btn-row outfit-keep');
       r.append(button(list.length ? 'Save as new' : 'Save this outfit', 'btn primary lg', keep, 'plus'));
@@ -311,7 +315,7 @@
       icon: s.icon,
       render(b) {
         const start = W.start(id);
-        if (start && start.guessed) b.append(el('p', 'hint', 'It wasn’t made in her place or size, so this is a guess. Move it until it fits.'));
+        if (start && start.guessed) b.append(el('p', 'hint', 'It wasn’t made in the dancer’s place or size, so this is a guess. Move it until it fits.'));
         if (item.triangles > 40000) b.append(el('p', 'hint warn', 'It’s very detailed, so dances may stutter. Under 15,000 triangles is best.'));
         b.append(section('Fit'));
         const f = item.fit;
@@ -368,18 +372,6 @@
     else if (s.pieces === false) colours(more, s, null);
     else pieces(box, more, s);
   }
-
-  // Over the scene: all of her, or close up on the part being changed.
-  wholeBtn.type = 'button';
-  wholeBtn.append(DM.Icons.el('person', 18), el('span'));
-  const label = () => DM.UI.setText(wholeBtn.querySelector('span'), whole ? 'Close up' : 'All of her');
-  wholeBtn.addEventListener('click', () => {
-    whole = !whole;
-    label();
-    look();
-  });
-  label();
-  document.querySelector('.scene-right').prepend(wholeBtn);
 
   DM.Dressing = { render, look, looking, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
 })();

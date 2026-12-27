@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.41.0 — 27 December 2026 (lights along the song)
+- **Lights on the timeline:** a thin track under the moves. Tap it, then *Add lights* puts saved lights in from the playhead on. Drag, stretch and tap them like moves. Each can
+  start with a cut, a quick blend or a slow one; between blocks the dance has its own lights. They play in the studio and on the dance screen.
+- A tap on the moves goes back to changing those. Only the track being changed is full height.
+
 ## 0.40.0 — 27 December 2026 (backup)
 - **Backup**, at the end of the dance list: everything you have made in one file (dances, looks, saved lights, clips, songs, 3D pieces; filmed videos if you like), saved with the
   phone's own *Save to Files*.

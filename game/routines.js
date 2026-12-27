@@ -12,6 +12,8 @@
 // earlier takes of the same bit, to swap back. Takes are loaded into a cache first (`loadTakes`);
 // until then a take block shows the bounce.
 //
+// Lights along the song are beside the blocks, in `lights` (game/cues.js).
+//
 // Saved in localStorage (dancemonkey.routines.v1): { version: 1, seeded, current, routines: [...] }
 // (current: the routine last open in the Routines tab).
 (function () {
@@ -42,6 +44,7 @@
   // Keep blocks in order, whole-beat lengths, not overlapping.
   function tidy(r) {
     r.blocks = (r.blocks || []).filter((b) => DM.Moves.get(b.moveId) || String(b.moveId).startsWith('take:'));
+    if (DM.Cues) for (const k of DM.Cues.TRACKS) if (r[k]) r[k] = DM.Cues.tidy(r[k]);
     r.blocks.sort((a, b) => a.beat - b.beat);
     for (let i = 0; i < r.blocks.length; i++) {
       const b = r.blocks[i];

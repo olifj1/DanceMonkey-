@@ -217,7 +217,7 @@ next, not agreed yet:
 
 **N. Backup and export. Done in 0.40.0.** It comes straight after T, before hours go into light shows (and before anyone removes the app to get the new icon).
 
-**U1. Lights on the timeline.** A thin *Lights* track under the moves: named blocks placed, dragged and stretched like moves; a blend or a straight cut between
+**U1. Lights on the timeline. Done in 0.41.0.** A thin *Lights* track under the moves: named blocks placed, dragged and stretched like moves; a blend or a straight cut between
 neighbours; gaps use the dance's own light. Only the track being edited is full height. Two spotlights for now: shows are changes of colour, brightness,
 beam and direction. More lamps would cost speed: measure on the phone first.
 

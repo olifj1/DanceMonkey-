@@ -497,6 +497,46 @@ with sync_playwright() as p:
                 print(f'{name}: block page {title}; saved after reload ->', saved)
                 if title != ['Robot'] or saved != ['Test routine', [['test.robot', 8, 16, True]]]:
                     problems.append(f'{name}: placing / editing a block went wrong: {title} {saved}')
+                # The lights track, under the moves: tap it, add lights at the playhead, stretch them, swap how they start; the
+                # stage follows the playhead, a deleted light stays in the dance, and it is all there after a reload.
+                on_track = '''([id, beat]) => { const t = DM.RoutineEditor.timeline, b = t.canvas.getBoundingClientRect(), r = t.rows().find((x) => x.id === id); return r ? [b.x + t.xOf(beat), b.y + r.top + r.h / 2] : null; }'''
+                stage = "[DM.App.renderer.lighting.amb.map((v) => +v.toFixed(3)).join(), DM.App.ringColour().map((v) => +v.toFixed(2)).join()]"
+                own = page.evaluate(stage)
+                page.evaluate("DM.Lights.add('Mine', Object.assign(DM.Lights.lighting('violet'), { ambient: 0.9, ring: '#ffffff' }))")
+                page.mouse.click(*page.evaluate(on_track, ['lights', 2]))
+                page.wait_for_timeout(200)
+                for beat, light in ((4, 'Sunset'), (12, 'Mine')):
+                    page.evaluate("(b) => DM.RoutineEditor.timeline.o.onScrub(b)", beat)
+                    if page.locator('#block-done').count():
+                        page.click('#block-done')
+                    page.click('#add-cue')
+                    page.locator('#sheet-body .outfit', has_text=light).click()
+                    page.wait_for_timeout(300)
+                page.mouse.click(*page.evaluate(on_track, ['lights', 6]))
+                page.wait_for_timeout(200)
+                x, y = page.evaluate(on_track, ['lights', 12])
+                page.mouse.move(x - 10, y)
+                page.mouse.down()
+                page.mouse.move(page.evaluate(on_track, ['lights', 8])[0], y, steps=5)
+                page.mouse.up()
+                page.mouse.click(*page.evaluate(on_track, ['lights', 6]))
+                page.wait_for_timeout(300)
+                page.get_by_role('button', name='Cut', exact=True).click()
+                page.click('#sheet-close')
+                seen = []
+                for beat in (2, 6, 10, 14):
+                    page.evaluate("(b) => DM.RoutineEditor.timeline.o.onScrub(b)", beat)
+                    page.wait_for_timeout(250)
+                    seen.append(page.evaluate(stage))
+                page.evaluate("DM.Lights.remove(DM.Lights.list().find((l) => l.name === 'Mine').id)")
+                page.reload()
+                page.wait_for_timeout(1500)
+                kept = page.evaluate("DM.Routines.current().lights.map((b) => [b.id, b.name || '', b.beat, b.beats, b.fade, !!b.lighting])")
+                moves = page.evaluate("DM.Routines.current().blocks.length")
+                lit = [seen[0] == own, seen[2] == own, len({str(x) for x in seen}) == 3, seen[3][1]]
+                print(f'{name}: lights along the song ->', lit, kept)
+                if lit != [True, True, True, '0.85,0.85,0.85'] or kept != [['sunset', '', 4, 4, 0, False], [None, 'Mine', 12, 8, 1, True]] or moves != 1:
+                    problems.append(f'{name}: the lights track went wrong: {lit} {kept} {moves} {seen} {own}')
                 # Leave it showing the demo for the screenshot.
                 page.evaluate("DM.Project.open(DM.Routines.list().find((r) => r.name === 'Demo routine').id)")
                 page.wait_for_timeout(2000)

@@ -1,0 +1,130 @@
+// The tracks beside the moves on the timeline (game/cues.js): what each is called, how its blocks look, and the
+// sheets that add and change them. The Dance screen (editors/routine-editor.js) owns the timeline and passes `on`:
+//   { routine(), at() (the beat to add at), snap(), changed(), select(block), close() }
+//   DM.CueSheets.tracks()              [{ id, name, empty, add }] for the timeline, the moves first
+//   DM.CueSheets.info(track, block)    { name, colours, colour }
+//   DM.CueSheets.add(track, on), edit(track, block, on)
+(function () {
+  const DM = window.DM;
+  const App = DM.App;
+  if (!App || !DM.Cues || !DM.LightCards) return;
+  const { el, button, chips } = DM.UI;
+
+  const KINDS = {
+    lights: {
+      name: 'Lights',
+      add: 'Add lights',
+      empty: 'Lights: tap to change them along the song',
+      emptyNow: 'Press “Add lights” to change them from the playhead on.',
+      gap: 'Between blocks the dance has its own lights.',
+      info(b) {
+        const L = b.lighting || (DM.Lights.get(b.id) ? DM.Lights.lighting(b.id) : null);
+        if (!L) return { name: 'Missing lights', colour: '#888' };
+        return { name: b.lighting ? b.name : DM.Lights.get(b.id).name, colour: L.lights[0].colour, colours: L.lights.filter((l) => l.on).map((l) => l.colour).slice(0, 2) };
+      },
+      cards: (on, pick) => DM.LightCards.grid({ on, pick }),
+      more: ['Make new lights', () => DM.Editors.open('lighting')],
+      set(b, id) {
+        delete b.name;
+        delete b.lighting;
+        b.id = id;
+      },
+    },
+  };
+  const tracks = (now) => [
+    { id: 'moves', name: 'Moves', add: 'Add move', empty: now === 'moves' ? 'Empty: press “Add move” to put a move here.' : 'Moves: tap to add some' },
+    ...DM.Cues.TRACKS.map((id) => ({ id, name: KINDS[id].name, add: KINDS[id].add, empty: now === id ? KINDS[id].emptyNow : KINDS[id].empty })),
+  ];
+
+  const len = (n) => (n % 4 === 0 ? `${n / 4} bar${n === 4 ? '' : 's'}` : `${n} beat${n === 1 ? '' : 's'}`);
+  const sub = (b) => `Bar ${Math.floor(b.beat / 4) + 1}${b.beat % 4 ? `, beat ${(b.beat % 4) + 1}` : ''} · ${len(b.beats)}`;
+  // Put a block in and keep it chosen.
+  function put(track, block, on) {
+    const r = on.routine();
+    r[track] = DM.Cues.place(r[track] || [], block);
+    on.changed();
+    on.select(block);
+  }
+
+  function add(track, on) {
+    const kind = KINDS[track];
+    DM.Sheet.open({
+      id: 'cue-add',
+      title: kind.add,
+      sub: `From bar ${Math.floor(on.at() / 4) + 1}`,
+      icon: 'plus',
+      render(b) {
+        b.append(kind.cards(null, (id) => {
+          const beat = on.at();
+          // Up to the next one, or two bars.
+          const next = (on.routine()[track] || []).find((x) => x.beat > beat);
+          const block = { beat, beats: next ? Math.min(8, next.beat - beat) : 8, fade: DM.Cues.FADE };
+          kind.set(block, id);
+          DM.Sheet.close();
+          put(track, block, on);
+        }));
+        b.append(el('p', 'hint', kind.gap), button(kind.more[0], 'btn wide', kind.more[1], 'plus'));
+      },
+    });
+  }
+
+  function edit(track, block, on) {
+    const kind = KINDS[track];
+    const redo = () => edit(track, block, on);
+    const move = (d) => {
+      const list = on.routine()[track];
+      const i = list.indexOf(block);
+      const lo = i > 0 ? list[i - 1].beat + list[i - 1].beats : 0;
+      const hi = list[i + 1] ? list[i + 1].beat - block.beats : Infinity;
+      block.beat = Math.max(lo, Math.min(hi, block.beat + d));
+      on.changed();
+      redo();
+    };
+    const info = kind.info(block);
+    DM.Sheet.open({
+      id: 'cue',
+      title: info.name,
+      sub: sub(block),
+      swatch: info.colour,
+      onClose: on.close,
+      render(b) {
+        b.append(
+          chips('How it starts', [[0, 'Cut'], [1, 'Quick blend'], [4, 'Slow blend']], block.fade, (v) => {
+            block.fade = Number(v);
+            on.changed();
+          }),
+          chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars'], [32, '8 bars']], block.beats, (v) => {
+            block.beats = Number(v);
+            put(track, block, on);
+            redo();
+          })
+        );
+        const unit = on.snap() === 4 ? 'bar' : 'beat';
+        const r = el('div', 'btn-row');
+        r.append(button(`Earlier ${unit}`, 'btn', () => move(-on.snap()), 'prev'), button(`Later ${unit}`, 'btn', () => move(on.snap()), 'next'));
+        const r2 = el('div', 'btn-row');
+        r2.append(
+          button('Duplicate', 'btn', () => {
+            const copy = Object.assign({}, block, { beat: block.beat + block.beats });
+            put(track, copy, on);
+            edit(track, copy, on);
+          }, 'copy'),
+          button('Delete', 'btn danger', () => {
+            const cue = on.routine();
+            cue[track] = cue[track].filter((x) => x !== block);
+            on.select(null);
+            on.changed();
+            DM.Sheet.close();
+          }, 'trash')
+        );
+        b.append(r, r2, DM.UI.section('Swap for'), kind.cards(block.id, (id) => {
+          kind.set(block, id);
+          on.changed();
+          redo();
+        }));
+      },
+    });
+  }
+
+  DM.CueSheets = { tracks, info: (track, block) => KINDS[track].info(block), add, edit, KINDS };
+})();

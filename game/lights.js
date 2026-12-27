@@ -7,7 +7,7 @@
 //   DM.Lights.lighting(id)       a copy of its lighting (game/lighting-data.js, plus `ring`: the floor ring's colour)
 //   DM.Lights.add(name, lighting), rename(id, name), remove(id)
 //   DM.Lights.change(id, lighting)   its new lighting (saved a moment later: a slider changes fast)
-//   DM.Lights.uses(id)           the player's dances that follow it
+//   DM.Lights.uses(id)           the player's dances that follow it or have it on their timeline
 //   DM.Lights.base(), setBase(id)          what a new dance starts with
 //   DM.Lights.dressing(), setDressing(id)  what the dancer stands in while being customised (null: the base)
 // Event on DM.App: 'lights' (one was added, renamed or deleted, or its place changed).
@@ -79,7 +79,9 @@
     remove(id) {
       if (!own(id)) return;
       const lighting = Lights.lighting(id);
+      const { name } = Lights.get(id);
       for (const r of DM.Routines.list()) {
+        for (const b of r.lights || []) if (b.id === id) Object.assign(b, { id: null, name, lighting: copy(lighting) });
         if (r.look !== id) continue;
         r.look = FIRST;
         if (!r.lighting) r.lighting = copy(lighting);
@@ -92,7 +94,7 @@
       save();
       emit();
     },
-    uses: (id) => DM.Routines.list().filter((r) => (r.look || FIRST) === id && !r.lighting),
+    uses: (id) => DM.Routines.list().filter((r) => ((r.look || FIRST) === id && !r.lighting) || (r.lights || []).some((b) => b.id === id)),
     base: () => (Lights.get(load().base) ? data.base : FIRST),
     setBase(id) {
       load().base = id;

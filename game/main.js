@@ -39,10 +39,30 @@
   const lighting = DM.StageSetup.of(null).lighting; // the open dance's (see useSetup); editors change this object
   const stage = new DM.Stage(renderer);
   let lightingOverride = null; // a game's own lighting, while it runs
+  let cue = null; // which lights of the timeline are on: '' none, null: put them on again
   function applyLighting() {
     const L = lightingOverride ? lightingOverride(lighting) : lighting;
     renderer.setLighting(L);
     stage.setLighting(L);
+    cue = null; // the lights on the timeline, if any, go on again on the next frame
+  }
+  // Lights along the song (game/cues.js), while a dance with some is on.
+  let ring = '#ff5c8a'; // the floor ring without them
+  const accent = (hex) => stage.setAccent((ring = hex));
+  function cueLights() {
+    const on = state.pose === 'dance' && state.routine && !App.lampsOpen() ? DM.Cues.lightsAt(state.routine, state.beat) : null;
+    const key = on ? on.key : '';
+    if (cue === key) return;
+    if (on) {
+      const L = on.lighting();
+      renderer.setLighting(L);
+      stage.setLighting(L);
+      stage.setAccent(L.ring);
+    } else if (cue) {
+      applyLighting();
+      stage.setAccent(ring);
+    }
+    cue = key;
   }
   applyLighting();
   let showing = null; // a saved light on the stage by itself (the Library), instead of the dance's
@@ -51,7 +71,7 @@
     const setup = showing ? { lighting: DM.Lights.lighting(showing) } : DM.StageSetup.of(alone() ? null : DM.Project && DM.Project.active());
     Object.keys(lighting).forEach((k) => delete lighting[k]);
     Object.assign(lighting, setup.lighting);
-    if (inScene()) stage.setAccent(lighting.ring);
+    if (inScene()) accent(lighting.ring);
     applyLighting();
   }
 
@@ -227,7 +247,7 @@
     },
     lightingChanged() {
       applyLighting();
-      stage.setAccent(lighting.ring);
+      accent(lighting.ring);
       const dance = !alone() && DM.Project && DM.Project.active();
       if (showing) DM.Lights.change(showing, lighting);
       else if (dance) DM.StageSetup.keep(dance, lighting);
@@ -425,6 +445,8 @@
     applyLighting();
   };
   DM.App = App;
+  // The dance or a saved light changed: the lights on the timeline may be different now.
+  App.on((what) => ['routines', 'lights', 'lighting', 'project'].includes(what) && (cue = cue && 'again'));
   App.on((what) => (what === 'project' || what === 'lights' || (what === 'mode' && inScene())) && useSetup());
   // The space above the deck changed shape (another view, or the phone turned): stay close, same angle.
   // While she's being dressed, the part being changed stays in view.
@@ -475,7 +497,7 @@
     },
     // The scene's accent detail (the ring on the floor) takes the screen's colour.
     setAccent(hex) {
-      stage.setAccent(hex);
+      accent(hex);
     },
   });
   App.on((what) => what === 'pose' && emit('playing'));
@@ -555,6 +577,7 @@
       }
     }
 
+    cueLights();
     const pose = poseNow();
     const body = dancer();
     const mats = DM.Rig.worldMatrices(body.skel, body.fit(pose, dt));

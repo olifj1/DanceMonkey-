@@ -39,7 +39,7 @@
     const r = DM.Routines.create(dance.name, dance.songId);
     r.from = dance.id;
     r.look = dance.look; // the same stage
-    r.blocks = JSON.parse(JSON.stringify(dance.blocks));
+    for (const k of ['blocks', ...DM.Cues.TRACKS]) if (dance[k]) r[k] = JSON.parse(JSON.stringify(dance[k]));
     DM.Routines.save();
     return r;
   }

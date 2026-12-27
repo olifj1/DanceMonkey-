@@ -5,6 +5,8 @@
 //   const body = DM.PieceFit.body({ positions, normals, joints, weights, names, indices })
 //   DM.PieceFit.place(body, mesh, slot)       { scale, shift, guessed } where it goes to start with
 //   DM.PieceFit.shape(mesh, start, fit)       { positions, normals } with the player's own changes
+//   DM.PieceFit.lay(body, mesh, shaped)       hair settled onto her head, where it would sit inside it:
+//                                             { positions, normals, rim } (rim: how far each point is from its edge)
 //   DM.PieceFit.weights(body, mesh, positions, slot)   { joints, weights }
 //   DM.PieceFit.join(meshes), split(…), pick(…)   many meshes into one, and into drawable sizes
 //   DM.PieceFit.under(body, pieces)           her own shape under what she wears, pulled in a little so
@@ -317,6 +319,100 @@
     return { joints, weights: out };
   }
 
+  // Thin parts of the head (ears): skin facing the other way close behind. They keep their shape, and hair goes round them.
+  function thin(who) {
+    if (who.thin) return who.thin;
+    const P = who.positions;
+    const N = who.normals;
+    const head = grid(P, (i) => who.main[i] === 'head');
+    who.thin = new Uint8Array(P.length / 3);
+    for (let i = 0; i < who.thin.length; i++) {
+      if (who.main[i] !== 'head') continue;
+      head.near(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], 1, (j, d) => {
+        if (d > 0.028 || who.thin[i]) return;
+        let facing = 0;
+        let behind = 0;
+        for (let k = 0; k < 3; k++) {
+          facing += N[i * 3 + k] * N[j * 3 + k];
+          behind += (P[i * 3 + k] - P[j * 3 + k]) * N[i * 3 + k];
+        }
+        if (facing < -0.35 && behind > 0.002) who.thin[i] = 1;
+      });
+    }
+    return who.thin;
+  }
+
+  const LIE = 0.0025; // hair lies this far off the skin, at least …
+  const EDGE = 0.0008; // … and its edge almost on it
+  function lay(who, mesh, { positions, normals }) {
+    const n = positions.length / 3;
+    if (!mesh.weld) mesh.weld = welded(mesh);
+    const { of, count } = mesh.weld;
+    const I = mesh.indices;
+    // Its edge: where only one triangle is.
+    if (!mesh.open) {
+      const sides = new Map();
+      for (let t = 0; t < I.length; t += 3)
+        for (let k = 0; k < 3; k++) {
+          const a = of[I[t + k]];
+          const b = of[I[t + ((k + 1) % 3)]];
+          const key = Math.min(a, b) * count + Math.max(a, b);
+          sides.set(key, (sides.get(key) || 0) + 1);
+        }
+      mesh.open = new Uint8Array(count);
+      for (const [key, times] of sides) if (times === 1) mesh.open[Math.floor(key / count)] = mesh.open[key % count] = 1;
+    }
+    const FAR = 0.06;
+    const edge = grid(positions, (i) => mesh.open[of[i]]);
+    const rim = new Float32Array(n).fill(FAR);
+    for (let i = 0; i < n; i++) edge.near(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2], 2, (j, d) => (rim[i] = Math.min(rim[i], d)));
+    // How far each point has to come out, and which way: over the skin nearest it.
+    const ear = thin(who);
+    if (!who.skull) who.skull = grid(who.positions, (i) => who.main[i] === 'head' && !ear[i]);
+    let lift = new Float32Array(count);
+    const way = new Float32Array(count * 3);
+    for (let i = 0; i < n; i++) {
+      const at = [0, 1, 2].map((k) => positions[i * 3 + k]);
+      let total = 0;
+      let high = 0;
+      const out = [0, 0, 0];
+      who.skull.near(at[0], at[1], at[2], 1, (j, d) => {
+        if (d > CELL) return;
+        const w = 1 / (d * d + 2e-5) ** 2;
+        let h = 0;
+        for (let k = 0; k < 3; k++) h += (at[k] - who.positions[j * 3 + k]) * who.normals[j * 3 + k];
+        total += w;
+        high += w * h;
+        for (let k = 0; k < 3; k++) out[k] += w * who.normals[j * 3 + k];
+      });
+      if (!total) continue;
+      const long = Math.hypot(...out) || 1;
+      for (let k = 0; k < 3; k++) way[of[i] * 3 + k] = out[k] / long;
+      const off = EDGE + (LIE - EDGE) * Math.min(1, rim[i] / 0.012);
+      lift[of[i]] = Math.max(lift[of[i]], Math.min(0.02, Math.max(0, off - high / total)));
+    }
+    // Braids and strands come out with the scalp they're on, so nothing is squashed.
+    for (let pass = 0; pass < 6; pass++) {
+      const sum = new Float32Array(count);
+      const by = new Float32Array(count);
+      for (let t = 0; t < I.length; t += 3)
+        for (let k = 0; k < 3; k++) {
+          const a = of[I[t + k]];
+          const b = of[I[t + ((k + 1) % 3)]];
+          sum[a] += lift[b];
+          sum[b] += lift[a];
+          by[a] += 1;
+          by[b] += 1;
+        }
+      const next = lift.slice();
+      for (let i = 0; i < count; i++) if (by[i]) next[i] = Math.max(lift[i], (sum[i] / by[i]) * 0.95);
+      lift = next;
+    }
+    const P = Float32Array.from(positions);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] += way[of[i] * 3 + k] * lift[of[i]];
+    return { positions: P, normals, rim };
+  }
+
   function under(who, pieces) {
     const P = Float32Array.from(who.positions);
     const N = Float32Array.from(who.normals);
@@ -325,14 +421,17 @@
     const topPulls = new Float32Array(n);
     for (const p of pieces) {
       // Her face and ears aren't soft: under hair only a little gives way.
+      const ear = p.slot === 'hair' && who.main ? thin(who) : null;
       const deep = p.slot === 'hair' ? 0.012 : p.slot === 'top' ? (who.under ? 0.025 : 0.02) : DEEP;
       const g = grid(p.positions);
       for (let i = 0; i < n; i++) {
         // Hair covers only her head, and clothes everything but her head and hands.
         if (p.slot === 'hair' ? who.main[i] !== 'head' : /^(hand|head)/.test(who.main[i])) continue;
+        if (ear && ear[i]) continue;
         const at = [0, 1, 2].map((k) => who.positions[i * 3 + k]);
         const out = [0, 1, 2].map((k) => who.normals[i * 3 + k]);
         let best = Infinity;
+        let inside = 1; // hair: how far in from its edge. At the edge her head stays as it is, or it would show as a step.
         // How far she stands out of the cloth: over the cloth facing the same way as her, nearest first.
         let sum = 0;
         let total = 0;
@@ -350,7 +449,10 @@
           }
           // Only where the cloth is over her: not beside it, past a waistband or a cuff.
           if (facing < 0.4 || Math.sqrt(Math.max(0, d * d - above * above)) > BESIDE) return;
-          if (d < best) best = d;
+          if (d < best) {
+            best = d;
+            if (p.rim) inside = Math.max(0, Math.min(1, (p.rim[j] - 0.012) / 0.02));
+          }
           const w = facing / (d * d + 1e-5);
           sum += w * above;
           total += w;
@@ -359,7 +461,7 @@
         if ((p.slot === 'legs' || p.slot === 'shoes') && (at[1] > rim - 0.008 || at[1] < hem)) continue;
         // Trousers under a top: nothing below its hem, and gently at first.
         const under = who.under ? Math.max(0, Math.min(1, (at[1] - hem - 0.004) / 0.03)) : 1;
-        const pull = under * Math.min(deep, Math.max(best < CELL ? PULL : 0, total ? sum / total + PULL : 0));
+        const pull = inside * under * Math.min(deep, Math.max(best < CELL ? PULL : 0, total ? sum / total + PULL : 0));
         // Of two pieces, the one that needs her furthest in decides.
         if (pull > pulls[i]) pulls[i] = pull;
         if (p.slot === 'top') topPulls[i] = Math.max(topPulls[i], pull);
@@ -476,5 +578,5 @@
     return out;
   };
 
-  DM.PieceFit = { body, place, shape, weights, under, welded, join, split, pick, boxOf };
+  DM.PieceFit = { body, place, shape, lay, weights, under, welded, join, split, pick, boxOf };
 })();

@@ -193,7 +193,7 @@
 
   async function keep() {
     const n = W.outfits().list.length + 1;
-    const name = await DM.Ask.name({ title: 'Name this outfit', value: `Outfit ${n}` });
+    const name = await DM.Ask.name({ title: 'Name this look', value: `Look ${n}` });
     if (!name) return;
     problem = W.keepOutfit(name, photo()) ? '' : 'There’s no room left to keep it.';
     DM.Editors.render();
@@ -204,7 +204,7 @@
       title: o.name,
       items: [
         ['pencil', 'Rename', async () => {
-          const name = await DM.Ask.name({ title: 'Name this outfit', value: o.name });
+          const name = await DM.Ask.name({ title: 'Name this look', value: o.name });
           if (name) W.updateOutfit(o.id, { name });
         }],
         ['trash', 'Delete', async () => {
@@ -229,10 +229,10 @@
         open: (at) => (all[at] && all[at].id ? outfitMenu(all[at]) : now ? null : keep()),
         hint: 'Rename or delete it',
       });
-    } else more.append(el('p', 'hint', 'Choose some clothes, then save them here to put on again with one tap.'));
+    } else more.append(el('p', 'hint', 'Choose hair, skin and clothes, then save it all here to put on again with one tap.'));
     if (!now) {
       const r = el('div', 'btn-row outfit-keep');
-      r.append(button(list.length ? 'Save as new' : 'Save this outfit', 'btn primary lg', keep, 'plus'));
+      r.append(button(list.length ? 'Save as new' : 'Save this look', 'btn primary lg', keep, 'plus'));
       if (from) r.append(button(`Change “${from.name}”`, 'btn lg', () => W.updateOutfit(from.id, { picture: photo() }, true), 'check'));
       more.append(r);
     }
@@ -357,7 +357,7 @@
 
   function render(body) {
     const s = W.SLOTS.find((x) => x.id === slot);
-    const tabs = seg([['outfits', 'Outfits'], ...W.SLOTS.map((x) => [x.id, x.name])], slot, (id) => {
+    const tabs = seg([['outfits', 'Looks'], ...W.SLOTS.map((x) => [x.id, x.name])], slot, (id) => {
       slot = id;
       problem = '';
       look();

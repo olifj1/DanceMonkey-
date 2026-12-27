@@ -60,8 +60,9 @@ This decides how good a piece looks in other colours.
 
 ## Hair
 
-- One piece, sitting on the bare head of the fitting body. The app lets the head give way by about 1 cm at most, so the hair's inside can sink in that far, no more. No gaps at the
-  temples, behind the ears or at the nape.
+- One piece, sitting on the bare head of the fitting body. The app settles it onto the skin, moving it out by up to 2 cm where it sits too deep, but it can't pull
+  in hair that floats. So make it touch the head all round its edge: no gaps at the temples, behind the ears or at the nape.
+- **The hairline is a clean edge lying on the skin**, one layer thin. Leave the ears free: hair goes round them, not over or through them.
 - **Don't cover the face.** Keep clear of the eyes and brows, from the side too.
 - **Colour:** a strong mid-to-dark brown (about `#4c2a1c`), even from root to tip, with the strands painted lighter and darker. Never grey, black or blonde: the app tells hair from scalp by
   how brown it is, and brown takes every other colour well.

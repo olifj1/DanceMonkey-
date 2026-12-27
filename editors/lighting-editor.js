@@ -27,9 +27,9 @@
     // A look to start from; the lamps below change it for this dance.
     const now = setup();
     body.append(
-      section('Look'),
+      section('Ready-made lights'),
       chips(null, DM.StageSetup.choices(), now.look, async (id) => {
-        if (setup().changed && !(await DM.Ask.sure('Change the look?', { text: 'Your own light changes to this dance will go.', yes: 'Change it' }))) {
+        if (setup().changed && !(await DM.Ask.sure('Change the lights?', { text: 'Your own light changes to this dance will go.', yes: 'Change it' }))) {
           DM.Editors.render();
           return;
         }

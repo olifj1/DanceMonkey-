@@ -7,8 +7,8 @@
 //             and only the player's changes to it are stored
 //   look    { colours: { hair, ties, skin, top, legs }, wear: [piece ids], bald?, outfits?, draft?, from? }  one per character,
 //           in 'dancemonkey.look.v1' as { version, looks: { [characterId]: look } }
-//   outfit  { id, name, picture, wear, bald, colours (not her skin), paints: { [pieceId]: { colour, trim, light } } }
-//           a whole set of clothes kept to put on again; draft is the same for what she had on before an
+//   outfit  { id, name, picture, wear, bald, colours (skin too: null as she came), paints: { [pieceId]: { colour, trim, light } } }
+//           called a look on screen. A whole set of clothes kept to put on again; draft is the same for what she had on before an
 //           outfit, if that wasn't kept; from: the outfit put on last
 // Hair is a piece too. The model has none: she wears the library's default hair unless another is
 // chosen, or none on purpose (bald). Its colours are the look's hair and ties, as are her brows.
@@ -155,7 +155,9 @@
     const F = DM.PieceFit;
     const r = who.renderer;
     if (!b.start) b.start = F.place(who.shape, b.mesh, item.slot, item.placed);
-    const s = F.shape(b.mesh, b.start, item.fit);
+    let s = F.shape(b.mesh, b.start, item.fit);
+    if (item.slot === 'hair') s = F.lay(who.shape, b.mesh, s);
+    b.rim = s.rim;
     b.positions = s.positions;
     b.normals = s.normals;
     if (!quick || !b.parts) {
@@ -240,13 +242,14 @@
   }
 
   // ---- Outfits ------------------------------------------------------------------------------
-  // What she has on now, colours and all. Her skin isn't part of an outfit.
+  // What she has on now, colours and all.
   const DRESS = ['hair', 'ties', 'top', 'legs'];
   function dressed() {
     const l = look();
     const wear = wearing().filter((id) => items.has(id));
     const colours = {};
     for (const z of DRESS) if (l.colours[z]) colours[z] = l.colours[z];
+    colours.skin = l.colours.skin || null;
     const paints = {};
     for (const id of wear) {
       const { slot, colour, trim, light } = items.get(id);
@@ -254,11 +257,12 @@
     }
     return { wear, bald: !!l.bald, colours, paints };
   }
-  // The same clothes in the same colours? Pieces deleted since don't count.
-  const sign = (o) => {
+  // The same clothes in the same colours? Pieces deleted since don't count, nor skin in outfits from before 0.37.3, which have none.
+  const hasSkin = (o) => 'skin' in o.colours;
+  const sign = (o, skin = hasSkin(o)) => {
     const wear = o.wear.filter((id) => items.has(id)).sort();
     const paint = (p = {}) => [p.colour || 0, p.trim || 0, p.light || 0];
-    return JSON.stringify([wear, !!o.bald, DRESS.map((z) => o.colours[z] || 0), wear.map((id) => paint(o.paints[id]))]);
+    return JSON.stringify([wear, !!o.bald, DRESS.map((z) => o.colours[z] || 0), skin ? o.colours.skin || 0 : 0, wear.map((id) => paint(o.paints[id]))]);
   };
   const copy = (o) => JSON.parse(JSON.stringify(o));
 
@@ -289,8 +293,8 @@
     outfits() {
       const l = look();
       const list = l.outfits || [];
-      const is = sign(dressed());
-      return { list, now: list.find((o) => sign(o) === is) || null, draft: l.draft || null, from: list.find((o) => o.id === l.from) || null };
+      const is = dressed();
+      return { list, now: list.find((o) => sign(o) === sign(is, hasSkin(o))) || null, draft: l.draft || null, from: list.find((o) => o.id === l.from) || null };
     },
     async putOn(outfit) {
       await load();
@@ -300,7 +304,7 @@
       const o = copy(outfit);
       l.wear = o.wear.filter((id) => items.has(id));
       setBald(l, !!o.bald);
-      for (const z of DRESS) {
+      for (const z of hasSkin(o) ? [...DRESS, 'skin'] : DRESS) {
         if (o.colours[z]) l.colours[z] = o.colours[z];
         else delete l.colours[z];
       }
@@ -352,8 +356,10 @@
     canPaint: () => !!(who && who.paint),
     setColour(zone, hex) {
       const l = look();
+      const old = zone === 'skin' && W.outfits().now;
       if (hex) l.colours[zone] = hex;
       else delete l.colours[zone];
+      if (old && !hasSkin(old)) old.colours.skin = hex || null; // an outfit without a skin takes the one it's given
       save();
       if (!who) return;
       paintHer();

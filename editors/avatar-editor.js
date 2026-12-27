@@ -109,7 +109,7 @@
           b.append(
             el('p', 'hint', 'Shapes is a dancer you build yourself from simple parts.'),
             button('Back to the first look', 'btn wide', async () => {
-              if (!(await DM.Ask.sure('Go back to the first look?', { text: 'Your clothes and outfits stay in the lists.', yes: 'Go back' }))) return;
+              if (!(await DM.Ask.sure('Go back to the first look?', { text: 'Your clothes and saved looks stay in the lists.', yes: 'Go back' }))) return;
               await DM.Wardrobe.reset();
               DM.Sheet.close();
             }, 'reset')

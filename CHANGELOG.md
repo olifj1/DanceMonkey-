@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.37.3 — 27 December 2026 (hairline, looks)
+- **Hairline:** no more ledge across the top of the forehead with the braided ponytail. Hair is settled onto the head; the face and ears keep their own shape, with every hairstyle.
+- **Looks:** what used to be *Outfits*. A saved look now keeps the skin colour as well. One saved before this takes the first skin colour you choose while it's on.
+- **Eyes:** no dotted ring round them on darker skin.
+
 ## 0.37.2 — 27 December 2026 (thin hair)
 - **Braided ponytail:** partings and thin, wispy hair now show the skin colour through, instead of being the brightest part when the hair is coloured.
 - **Eyebrows:** no more dotted edge in bright colours.

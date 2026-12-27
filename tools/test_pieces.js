@@ -95,6 +95,45 @@ check('the trainers and the space buns sit where they should', fitted['high-tops
   }
   check('hair doesn’t bend her face or ears', most <= 0.0121 && below === 0, `most ${(most * 1000).toFixed(0)} mm`);
 }
+{
+  // Hair is settled onto her head: nothing at its edge is inside it, and her face, just past the edge, stays where it was.
+  for (const file of ['braided-ponytail', 'space-buns']) {
+    const mesh = F.join(read(`wardrobe/${file}.glb`).meshes);
+    const s = F.shape(mesh, F.place(body, mesh, 'hair', true), {});
+    const t0 = Date.now();
+    const l = F.lay(body, mesh, s);
+    const took = Date.now() - t0;
+    const u = F.under(body, [{ ...l, slot: 'hair' }]);
+    let sunk = 0;
+    let face = 0;
+    let most = 0;
+    for (let i = 0; i < l.rim.length; i++) {
+      const at = l.positions.subarray(i * 3, i * 3 + 3);
+      most = Math.max(most, Math.hypot(...[0, 1, 2].map((k) => at[k] - s.positions[i * 3 + k])));
+      if (l.rim[i] > 0.004) continue;
+      let best = Infinity;
+      let ear = Infinity; // the crease behind an ear is out of sight
+      let high = 0;
+      for (let j = 0; j < m.positions.length / 3; j++) {
+        if (body.main[j] !== 'head') continue;
+        const d = Math.hypot(at[0] - m.positions[j * 3], at[1] - m.positions[j * 3 + 1], at[2] - m.positions[j * 3 + 2]);
+        if (body.thin[j]) {
+          ear = Math.min(ear, d);
+          continue;
+        }
+        if (d < best) [best, high] = [d, [0, 1, 2].reduce((sum, k) => sum + (at[k] - m.positions[j * 3 + k]) * m.normals[j * 3 + k], 0)];
+      }
+      if (best < 0.015 && ear > 0.008) sunk = Math.max(sunk, -high);
+    }
+    for (let j = 0; j < m.positions.length / 3; j++) {
+      if (body.main[j] !== 'head') continue;
+      let edge = Infinity;
+      for (let i = 0; i < l.rim.length; i++) if (l.rim[i] < 0.004) edge = Math.min(edge, Math.hypot(...[0, 1, 2].map((k) => l.positions[i * 3 + k] - m.positions[j * 3 + k])));
+      if (edge < 0.008 || body.thin[j]) face = Math.max(face, Math.hypot(...[0, 1, 2].map((k) => u.positions[j * 3 + k] - m.positions[j * 3 + k])));
+    }
+    check(`${file}: lies on her head, with no step at the hairline and whole ears`, sunk < 0.002 && face < 0.003 && most < 0.021, `edge at most ${(sunk * 1000).toFixed(1)} mm in, skin there moved ${(face * 1000).toFixed(1)} mm, hair moved ${(most * 1000).toFixed(1)} mm, ${took} ms`);
+  }
+}
 check('thick soles reach below her feet', fitted.boots.box.lo[1] < -0.03);
 {
   const u = F.under(body, [fitted['loose-top'].s]);

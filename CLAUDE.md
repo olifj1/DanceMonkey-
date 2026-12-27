@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.37.2** (see `CHANGELOG.md`).
+Current version: **0.37.3** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -108,7 +108,7 @@ Current version: **0.37.2** (see `CHANGELOG.md`).
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`); the shape avatar's parts |
 | `editors/move-picker.js` | `DM.MovePicker`: moves (and clips) to watch her do: `tiles`, `play`, `stop`, the *Try some moves* sheet |
-| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; `colours` gives each colour a button (`.pots`); the first tab, Outfits, is also the full view |
+| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; `colours` gives each colour a button (`.pots`); the first tab, Looks (`outfits`), is also the full view |
 | `editors/clips.js` | `DM.Clips`: the list of clips (takes and unprocessed videos, this project's first), their sheets, `addToRoutine`, `remove` (also out of routines) |
 | `editors/library-editor.js` | `DM.Library`: the Library screen, *Moves*, *Clips* and *Songs*, and the one Import picker (`open('moves' | 'clips' | 'songs')`, `isOpen`) |
 | `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
@@ -198,8 +198,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Pieces** are unskinned `.glb` files in the **source model's** space (A-pose, feet on y = 0), which is also the body mesh's own space, so
   they share her bones and bind matrices. `weights` blends the nearest body points allowed for the slot (`FOLLOWS`: a skirt never
   follows a hand), then smooths them over the cloth; hair and extras are rigid. `place` keeps a piece where it was made, but `seat` moves tops and legs onto her if their middles
-  are over 1.5 cm out (not if the library says `placed`). `under` pulls skin in beneath clothes (7 mm, more where she stands out of them, only where covered). Under hair her
-  head gives way at most 12 mm, so her face and ears keep their shape. Fit changes: positions at once, weights 250 ms after the finger stops.
+  are over 1.5 cm out (not if the library says `placed`). `under` pulls skin in beneath clothes (7 mm, more where she stands out of them, only where covered). Hair is
+  settled onto the head (`lay`: at least 2.5 mm off the skin, its edge almost on it), never the head onto the hair: her head gives way only well inside the hair's edge, and never at
+  the ears (`thin`), or the hairline shows as a step. Fit changes: positions at once, weights 250 ms after the finger stops.
 - **Tops** (slot `top`, one at a time): `weights` follows only skin facing the same way as the cloth, and `followRim` gives the last 3 cm
   before an opening the weights of the cloth it's sewn to (a turned-in hem faces the wrong way). `under` runs twice: trousers tuck under a top
   (and into shoes) first, then her body under everything. `closed: true` in the library = it hides her vest, which then takes its colour.
@@ -213,10 +214,11 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   partings take her skin colour).
 - **No real brands:** model makers copy logos (the trainers came with one). Wipe them before shipping.
 - **Thin hair** (`skin: true`, `scalp` in `game/paint.js`): how much pale scalp shows in each spot of the paint is how much skin is blended in, so partings and wisps are
-  skin, never the brightest hair. New hair of this kind: saturated hair on pale grey scalp. Brow edges in the body's paint are blended the same way (`mixed`).
+  skin, never the brightest hair. New hair of this kind: saturated hair on pale grey scalp. Brow edges (`mixed`) and the line round the eyes (`rims`) in the body's paint are blended the same way.
 - **Colours of a piece:** cloth (`colour`), accent (`trim`) and white parts (`light`, only where `paint.keepWhite`); `names` in `wardrobe/library.json` says what each is
   called on its button. A new piece should be painted in at most these three, clearly apart.
-- **Outfits** are in the look (`outfits`): what's worn in every slot, extras too, plus all colours except her skin. A piece's colours are the piece's own, so `putOn` writes
+- **Looks** (on screen; `outfits` in the code, because `look` is the whole saved state) are in the look (`outfits`): what's worn in every slot, extras too, plus all colours and the
+  skin. Ones from before 0.37.3 have no `skin` in `colours`: they leave it alone, and take the first one chosen while they're on. On screen *look* means only this, never the lights. A piece's colours are the piece's own, so `putOn` writes
   them back to the pieces. `draft` keeps what she had on if it wasn't saved, so going through outfits never loses it. New slots need nothing here; new colours go in `dressed` / `sign`.
 - **Framing while dressing** (`PARTS`, `fitted` in `game/main.js`): *Outfits*, *Extras* and *Hair* are fitted to the dancer's real height (`body.tall()`: hair and shoes on)
   between the back button's top edge (below the clock) and the deck. `dressed` (what's worn is now showing) refits, from the angle being looked from.

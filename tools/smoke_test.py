@@ -1042,7 +1042,7 @@ with sync_playwright() as p:
             if not all(ok):
                 problems.append(f'{name}: looking at a part wrong: {shoes} {slid} {hair}')
             # Outfits shows the whole dancer; a part is close up again.
-            page.locator('.slots').get_by_role('button', name='Outfits').click()
+            page.locator('.slots').get_by_role('button', name='Looks').click()
             page.wait_for_timeout(2500)
             # Head and feet in view, below the back button's top edge (where the clock ends), close to filling the space.
             fits = '''() => { const s = document.getElementById('stage').getBoundingClientRect(); const c = DM.App.camera; const at = c.centre();
@@ -1187,15 +1187,15 @@ with sync_playwright() as p:
             page.wait_for_timeout(700)
             page.locator('.pots').get_by_text('White parts').click()
             page.get_by_label('White parts 5', exact=True).click()
-            page.locator('.slots').get_by_role('button', name='Outfits').click()
+            page.locator('.slots').get_by_role('button', name='Looks').click()
             page.wait_for_timeout(500)
-            page.get_by_role('button', name='Save this outfit').click()
+            page.get_by_role('button', name='Save this look').click()
             page.keyboard.type('Party')
             page.keyboard.press('Enter')
             page.wait_for_timeout(700)
-            page.evaluate("DM.Wardrobe.recolourPiece('builtin.high-tops', 'light', null); DM.Wardrobe.wear('builtin.varsity-jacket', true)")
+            page.evaluate("DM.Wardrobe.setColour('skin', '#764630'); DM.Wardrobe.recolourPiece('builtin.high-tops', 'light', null); DM.Wardrobe.wear('builtin.varsity-jacket', true)")
             page.wait_for_timeout(1500)
-            worn_now = "(() => { const o = DM.Wardrobe.outfits(); return [o.list.length, o.now && o.now.name, DM.Wardrobe.wears('builtin.varsity-jacket'), DM.Wardrobe.get('builtin.high-tops').light || null, document.querySelector('.wear-name strong').textContent, DM.App.body().pieces.length]; })()"
+            worn_now = "(() => { const o = DM.Wardrobe.outfits(); return [o.list.length, o.now && o.now.name, DM.Wardrobe.wears('builtin.varsity-jacket'), DM.Wardrobe.get('builtin.high-tops').light || null, document.querySelector('.wear-name strong').textContent, DM.App.body().pieces.length, DM.Wardrobe.look().colours.skin || null]; })()"
             outfit = [page.evaluate(worn_now)]
             page.get_by_role('button', name='The next one').click()
             page.wait_for_timeout(1200)
@@ -1211,12 +1211,19 @@ with sync_playwright() as p:
             page.wait_for_timeout(1500)
             outfit.append(page.evaluate("[DM.Wardrobe.outfits().now.name, DM.Wardrobe.outfits().list[0].picture.length > 1500]"))
             print(f'{name}: outfits ->', outfit)
-            loose, party = [1, None, True, None, 'Not saved yet', 4], [1, 'Party', False, '#ffc53d', 'Party', 3]
+            loose, party = [1, None, True, None, 'Not saved yet', 4, '#764630'], [1, 'Party', False, '#ffc53d', 'Party', 3, None]
+            # One from before skins were kept takes on the first skin it is given, and is still itself.
+            old = page.evaluate('''() => { const W = DM.Wardrobe; delete W.outfits().list[0].colours.skin; W.setColour('skin', '#9a6040');
+                return [W.outfits().now.name, W.outfits().list[0].colours.skin, (W.setColour('skin', null), W.outfits().now)]; }''')
+            if old != ['Party', '#9a6040', None]:
+                problems.append(f'{name}: an old outfit did not take a skin: {old}')
+            page.evaluate("DM.Wardrobe.putOn(DM.Wardrobe.outfits().list[0])")
+            page.wait_for_timeout(500)
             if outfit != [loose, party, loose, ['Party', True]]:
                 problems.append(f'{name}: outfits wrong: {outfit}')
             page.evaluate("DM.App.setMode('dancer')")
             page.wait_for_timeout(300)
-            page.locator('.slots').get_by_role('button', name='Outfits').click()
+            page.locator('.slots').get_by_role('button', name='Looks').click()
             page.wait_for_timeout(300)
             page.locator('.wear-name').click()
             page.locator('.ask').get_by_role('button', name='Delete').click()

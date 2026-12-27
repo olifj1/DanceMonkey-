@@ -109,6 +109,20 @@
         mixed.push([i * 4, Math.max(0, Math.min(1, (v - dark) / (pale - dark)))]);
       }
     }
+    // Round the eyes, what is left alone starts with a line of paint that is partly skin: how much, by how strong its colour is
+    // (lashes and eye whites are plain).
+    const rims = [];
+    {
+      const p = base.data.data;
+      const strong = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b);
+      const full = Math.max(1, strong(...usual[SKIN]));
+      for (let i = w * 4; i < zones.length - w * 4; i++) {
+        if (zones[i] !== 0) continue;
+        if (![-4, -2, 2, 4, -4 * w, -2 * w, 2 * w, 4 * w].some((d) => zones[i + d] === SKIN)) continue;
+        const a = Math.min(1, strong(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) / full);
+        if (a > 0.05) rims.push([i * 4, a]);
+      }
+    }
     let out = null;
     return {
       zones,
@@ -118,6 +132,10 @@
       colours(want) {
         if (!out) out = base.context.createImageData(w, h);
         repaint(base.data.data, out.data, zones, usual, ZONES.map((z) => (z && want[z] ? rgbOf(want[z]) : null)));
+        if (want.skin) {
+          const skin = rgbOf(want.skin);
+          for (const [j, a] of rims) for (let k = 0; k < 3; k++) out.data[j + k] = base.data.data[j + k] + a * (skin[k] - usual[SKIN][k]);
+        }
         if (want.hair || want.skin) {
           const hair = want.hair ? rgbOf(want.hair) : usual[HAIR];
           const skin = want.skin ? rgbOf(want.skin) : usual[SKIN];

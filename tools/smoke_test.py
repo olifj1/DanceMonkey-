@@ -107,6 +107,15 @@ FACE_FEED = '''(id) => {
 # The camera tracker downloads from these hosts; the test machine is offline,
 # so failures to reach them are expected here and checked separately.
 TRACKER_HOSTS = ('cdn.jsdelivr.net', 'storage.googleapis.com', 'dynamically imported module')
+def put_on(page, name):
+    # The arrows, until what she wears there has this name.
+    for _ in range(12):
+        if page.locator('.wear-name strong').text_content() == name:
+            return
+        page.get_by_role('button', name='The next one').click()
+        page.wait_for_timeout(700)
+    raise AssertionError(f'{name} is not among the things to wear')
+
 def choose_dancer(page, name):
     page.get_by_label('More', exact=True).click()
     page.wait_for_timeout(400)
@@ -1032,6 +1041,18 @@ with sync_playwright() as p:
             print(f'{name}: camera (shoes, slid up, across, same distance, same angle, hair, slide forgotten) ->', ok)
             if not all(ok):
                 problems.append(f'{name}: looking at a part wrong: {shoes} {slid} {hair}')
+            # All of her, whichever part is chosen; then close up again.
+            page.get_by_role('button', name='All of her').click()
+            page.locator('.slots').get_by_role('button', name='Shoes').click()
+            page.wait_for_timeout(2500)
+            all_of = [abs(page.evaluate(cam)[0] - 0.7) < 0.03]
+            page.get_by_role('button', name='Close up').click()
+            page.wait_for_timeout(2500)
+            all_of.append(abs(page.evaluate(cam)[0] - 0.2) < 0.03)
+            page.locator('.slots').get_by_role('button', name='Hair').click()
+            print(f'{name}: all of her, close up ->', all_of)
+            if all_of != [True, True]:
+                problems.append(f'{name}: all of her wrong: {all_of}')
             # Moves to try while dressing her.
             page.get_by_role('button', name='Moves', exact=True).click()
             page.wait_for_timeout(400)
@@ -1079,16 +1100,17 @@ with sync_playwright() as p:
             page.wait_for_timeout(400)
             page.locator('.slots').get_by_role('button', name='Legs').click()
             page.wait_for_timeout(300)
-            page.locator('.piece', has_text='Dance trousers').click()
+            put_on(page, 'Dance trousers')
             page.wait_for_timeout(1200)
-            page.locator('.piece', has_text='Dance trousers').click()
+            page.locator('.wear-name').click()
             page.wait_for_timeout(500)
+            can_delete = page.get_by_role('button', name='Delete').count()
+            page.locator('#sheet-close').click()
+            page.wait_for_timeout(400)
             page.get_by_label('Colour 9', exact=True).click()
             page.get_by_label('Trim 4', exact=True).click()
             page.wait_for_timeout(500)
             page.screenshot(path=os.path.join(OUT, f'{name}-trousers.png'))
-            can_delete = page.get_by_role('button', name='Delete').count()
-            page.locator('#sheet-close').click()
             page.reload()
             page.evaluate("DM.Dancers.ready()")
             page.wait_for_timeout(1500)
@@ -1102,7 +1124,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(300)
             page.locator('.slots').get_by_role('button', name='Hair').click()
             page.wait_for_timeout(300)
-            page.locator('.piece', has_text='No hair').click()
+            put_on(page, 'No hair')
             page.wait_for_timeout(500)
             page.reload()
             page.evaluate("DM.Dancers.ready()")
@@ -1112,7 +1134,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(300)
             page.locator('.slots').get_by_role('button', name='Hair').click()
             page.wait_for_timeout(300)
-            page.locator('.piece', has_text='Space buns').click()
+            put_on(page, 'Space buns')
             page.wait_for_timeout(500)
             hair.append(page.evaluate("DM.Wardrobe.wears('builtin.space-buns')"))
             # The ponytail swings while she dances, and space buns go back on after.
@@ -1130,24 +1152,24 @@ with sync_playwright() as p:
             page.locator('.slots').get_by_role('button', name='Top').click()
             page.wait_for_timeout(300)
             for top in ('Varsity jacket', 'Flash tee'):
-                page.locator('.piece', has_text=top).click()
+                put_on(page, top)
                 page.wait_for_timeout(1500)
             tops = page.evaluate("[DM.Wardrobe.wears('builtin.varsity-jacket'), DM.Wardrobe.wears('builtin.flash-tee'), DM.App.body().pieces.filter((p) => p.slot === 'top').every((p) => p.paints[0].trim)]")
             print(f'{name}: tops ->', tops)
             if tops != [False, True, True]:
                 problems.append(f'{name}: tops wrong: {tops}')
-            page.locator('.piece', has_text='Flash tee').click()
+            page.locator('.wear-name').click()
             page.wait_for_timeout(500)
             page.screenshot(path=os.path.join(OUT, f'{name}-top.png'))
             page.evaluate("DM.Sheet.close(); DM.Wardrobe.wear('builtin.flash-tee', false)")
             page.wait_for_timeout(800)
             page.locator('.slots').get_by_role('button', name='Shoes').click()
             page.wait_for_timeout(300)
-            page.locator('.piece', has_text='High-tops').click()
+            put_on(page, 'High-tops')
             page.wait_for_timeout(1000)
             on = page.evaluate("[DM.App.body().pieces.length, DM.App.body().drop > 0.01]")
             page.screenshot(path=os.path.join(OUT, f'{name}-shoes.png'))
-            page.locator('.piece', has_text='Barefoot').click()
+            put_on(page, 'Barefoot')
             page.wait_for_timeout(500)
             print(f'{name}: hair (buns, none kept, buns again), shoes ->', hair, on)
             if hair != [True, False, True] or on != [3, True]:
@@ -1157,9 +1179,9 @@ with sync_playwright() as p:
             page.wait_for_timeout(500)
             page.locator('.slots').get_by_role('button', name='Legs').click()
             page.wait_for_timeout(300)
-            page.locator('.piece', has_text='skirt').click()
+            put_on(page, 'skirt')
             page.wait_for_timeout(700)
-            page.locator('.piece', has_text='skirt').click()
+            page.locator('.wear-name').click()
             page.wait_for_timeout(500)
             page.get_by_role('button', name='Delete').click()
             page.locator('.ask').get_by_role('button', name='Delete').click()

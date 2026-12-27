@@ -871,6 +871,21 @@ body.home {
 .start-games .icon { width: 16px; height: 16px; }
 .version { margin: 0; text-align: center; color: rgba(255, 255, 255, 0.35); font-size: 11.5px; }
 
+/* What she wears, one at a time (editors/dressing.js). */
+.wear { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.wear-arrow { flex: none; width: 58px; height: 58px; padding: 0; border: 0; border-radius: 19px; background: var(--accent); color: #120c26; display: grid; place-items: center; }
+.wear-arrow .icon { width: 28px; height: 28px; stroke-width: 2.6; }
+.wear-arrow:active { transform: scale(0.94); }
+.wear-name { flex: 1; min-width: 0; height: 58px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 19px; background: var(--surface-2); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; }
+.wear-name strong { max-width: 100%; font-family: var(--font-round); font-size: 18px; line-height: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wear-dots { display: flex; gap: 6px; }
+.wear-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.24); }
+.wear-dots i.on { background: var(--accent); }
+.wear-colours > .btn { margin-top: 14px; }
+.whole-btn { display: none; }
+body[data-screen='dancer'] .whole-btn, body[data-screen='avatar'] .whole-btn { display: inline-flex; }
+body.shapes .whole-btn, body.game .whole-btn { display: none; }
+
 /* A question in a small card (editors/ask.js). Naming sits at the top, clear of the keyboard. */
 .ask {
   position: fixed;

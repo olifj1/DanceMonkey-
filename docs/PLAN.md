@@ -203,7 +203,7 @@ strangers without checks) is part of that decision.
 **Simpler for children** (the owner, 27 Dec 2026: it must work for kids who won't look through menus). Names, new dances and words: done in 0.35.0. Proposed
 next, not agreed yet:
 - *Dance:* a chosen block gets big buttons of its own (longer, shorter, flip, swap, delete) in place of a page of settings. An Undo button.
-- *Clothes, moves and lights as pictures*, not names.
+- *Moves and lights as pictures*, not names. (Clothes: arrows, done in 0.36.0.)
 - *Film:* one big button; tracker, smoothing and the rest behind *More*.
 - *Lights:* choose a look first; lamps and sliders behind *Fine tune*.
 - *Maker tools* (3D pieces, mocap, two phones, T-pose, fit sliders, lamp positions) hidden until switched on, once, in one place.

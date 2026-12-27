@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.36.0 — 27 December 2026 (clothes with arrows, softer light)
+- **Clothes:** big left and right arrows (or a swipe) go through what she can wear, one after another. The colours of what she has on are right under them. Tap
+  its name for size and place.
+- **All of her:** a button over the scene shows the whole dancer while you change her, or goes back to close up.
+- **Softer light on her:** no more hard line down her face, jaw and arms. Shadows still fall across her, with softer edges.
+
 ## 0.35.0 — 27 December 2026 (simpler: names, new dances, words)
 - **Rename where the name is:** `⋯` or press and hold a dance on the list (rename, change, copy, delete); tap its name at the top while it's open; hold its name
   in the studio.

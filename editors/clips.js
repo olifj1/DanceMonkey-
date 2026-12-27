@@ -34,7 +34,7 @@
     const waiting = videos.filter((v) => !v.takeId);
     videoById = new Map(videos.map((v) => [v.id, v]));
     if (!rows.length && !waiting.length) {
-      takesList.replaceChildren(empty('camera', 'Nothing here yet. Film a dance in Capture, or import a video or a mocap file.'));
+      takesList.replaceChildren(empty('camera', 'Nothing here yet. Dance in Film, or import a video or a mocap file.'));
       return;
     }
     const takeRow = (t) => {
@@ -179,23 +179,23 @@
           toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
         );
         if (App.state.mode === 'library') b.append(button('Make a dance with it', 'btn primary wide', () => newDance(t), 'plus'));
-        else b.append(button('Add to routine', 'btn primary wide', () => addToRoutine(t), 'plus'));
+        else b.append(button('Add to my dance', 'btn primary wide', () => addToRoutine(t), 'plus'));
           b.append(section('This clip'));
         const r = el('div', 'btn-row');
         r.style.marginTop = '0';
         r.append(
           button('Rename', 'btn', async () => {
-            const next = prompt('Name this clip', t.name);
-            if (next && next.trim()) {
-              await DM.Takes.rename(t.id, next.trim());
-              t.name = next.trim();
+            const next = await DM.Ask.name({ title: 'Name your clip', value: t.name });
+            if (next) {
+              await DM.Takes.rename(t.id, next);
+              t.name = next;
               DM.Sheet.setTitle(t.name);
               App.emit('takes');
             }
           }, 'pencil'),
           button('Delete', 'btn danger', async () => {
             const used = DM.Routines.usesTake(t.id);
-            if (!confirm(`Delete “${t.name}”?${used ? ` It’s in ${used}, and will be taken out.` : ''} This can’t be undone.`)) return;
+            if (!(await DM.Ask.sure(`Delete “${t.name}”?`, { text: `${used ? `It’s in ${used}, and will be taken out. ` : ''}This can’t be undone.`, yes: 'Delete' }))) return;
             DM.Sheet.close();
             await remove(t.id);
           }, 'trash')
@@ -227,7 +227,7 @@
               if (full) Capture().processVideo(full.blob, t.name, { videoId: v.id });
             }, 'refresh'),
             button('Delete the video', 'btn', async () => {
-              if (!confirm('Delete the video? The dance made from it is kept, but it can’t be processed again.')) return;
+              if (!(await DM.Ask.sure('Delete the video?', { text: 'The dance made from it is kept, but it can’t be processed again.', yes: 'Delete' }))) return;
               await DM.Takes.removeVideo(v.id);
               DM.Sheet.close();
               App.emit('takes');
@@ -266,7 +266,7 @@
             if (full) Capture().processVideo(full.blob, v.name, { videoId: v.id });
           }, 'wand'),
           button('Delete the video', 'btn danger wide', async () => {
-            if (!confirm(`Delete the video “${v.name}”? This can’t be undone.`)) return;
+            if (!(await DM.Ask.sure(`Delete “${v.name}”?`, { text: 'This can’t be undone.', yes: 'Delete' }))) return;
             await DM.Takes.removeVideo(v.id);
             DM.Sheet.close();
             App.emit('takes');
@@ -304,7 +304,7 @@
       from = take.clip ? take.clip.from : Math.max(0, Math.ceil(start - 0.05));
       to = take.clip ? take.clip.to : Math.floor(start + take.duration / spb);
       takeFrom = song.offset + from * spb - take.song.start;
-      if (project.blocks.some((b) => b.beat < to && b.beat + b.beats > from) && !confirm('There are moves there already. Put this clip in their place?')) return;
+      if (project.blocks.some((b) => b.beat < to && b.beat + b.beats > from) && !(await DM.Ask.sure('Swap the moves for this clip?', { text: 'There are moves in that place already.', yes: 'Swap' }))) return;
     } else {
       from = Math.ceil(DM.Routines.length(project) / 4) * 4;
       to = from + Math.max(1, Math.floor(take.duration / spb));

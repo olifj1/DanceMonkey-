@@ -252,6 +252,7 @@
     const name = button(routine.name, 'btn routine-name', openRoutineSheet, 'blocks');
     name.id = 'routine-name';
     name.append(DM.Icons.el('down', 16));
+    DM.UI.hold(name, renameIt);
     const add = button('Add move', 'btn primary', openMoves, 'plus');
     add.id = 'add-move';
     foot.append(name, add);
@@ -294,7 +295,7 @@
   }
 
   function ensureRoutine() {
-    routine = DM.Routines.current() || DM.Routines.create('My routine', 'builtin.seize-the-day');
+    routine = DM.Routines.current() || DM.Routines.create('My dance', 'builtin.seize-the-day');
     return routine;
   }
 
@@ -387,7 +388,7 @@
         b.append(r2);
         b.append(el('p', 'hint', 'Close this, then drag the block to move it, or drag its white handle to make it longer.'));
         if (DM.Routines.isTake(block)) {
-          b.append(section('Its takes'));
+          b.append(section('Its clips'));
           b.append(takeList(block));
         }
         b.append(section('Swap in another move'));
@@ -413,7 +414,7 @@
     ids.forEach((id, i) => {
       const r = row({
         icon: 'camera',
-        title: i === 0 ? 'This take (in use)' : `Earlier take ${i}`,
+        title: i === 0 ? 'This one (in use)' : `Earlier one ${i}`,
         meta: id,
         on: i === 0,
         onClick: async () => {
@@ -463,7 +464,7 @@
         addBtn.disabled = !chosen;
         addBtn.style.marginTop = '0';
         b.append(addBtn);
-        b.append(el('p', 'hint', 'These are test moves, until moves are cut from your takes.'));
+        b.append(el('p', 'hint', 'These are test moves for now.'));
         b.append(
           moveTiles(chosen && chosen.id, (m) => {
             chosen = m;
@@ -475,18 +476,38 @@
     });
   }
 
-  // ---- The routine sheet -------------------------------------------------------------
-  // ---- The projects sheet: this project's options, and the library of projects ----
+  // ---- This dance: its name, music and practice -------------------------------------------
+  async function renameIt() {
+    if (!(await DM.DanceCare.rename(routine))) return;
+    if (DM.Sheet.isOpen('routine')) DM.Sheet.setTitle(routine.name, '');
+    DM.Editors.render();
+  }
   async function openRoutineSheet() {
     const songs = await DM.Songs.list().catch(() => []);
     DM.Sheet.open({
       id: 'routine',
       title: routine.name,
-      sub: `The project you're working on · ${routine.blocks.length} moves · ${Math.ceil(DM.Routines.length(routine) / 4)} bars`,
+      sub: 'This dance',
       icon: 'blocks',
       render(b) {
+        const r = el('div', 'btn-row');
+        r.style.marginTop = '0';
+        r.append(
+          button('Rename', 'btn', renameIt, 'pencil'),
+          button('Copy', 'btn', () => {
+            const copy = DM.DanceCare.copy(routine);
+            DM.Sheet.close();
+            if (copy) openRoutine(copy);
+          }, 'copy'),
+          button('Delete', 'btn danger', async () => {
+            if (!(await DM.DanceCare.remove(routine))) return;
+            DM.Sheet.close();
+            App.setMode('dance');
+          }, 'trash')
+        );
+        b.append(r);
         b.append(
-          chips('Song', [['', 'No music'], ...songs.map((s) => [s.id, s.name])], routine.songId || '', (v) => {
+          chips('Music', [['', 'No music'], ...songs.map((s) => [s.id, s.name])], routine.songId || '', (v) => {
             DM.Project.setSong(v || null);
             DM.Sheet.close();
             openRoutine(routine);
@@ -500,68 +521,6 @@
           }, 'Speed'),
           toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
         );
-        const r2 = el('div', 'btn-row');
-        r2.append(
-          button('Rename', 'btn', () => {
-            const name = prompt('Name this project', routine.name);
-            if (name && name.trim()) {
-              routine.name = name.trim();
-              changed();
-              DM.Sheet.setTitle(routine.name, '');
-              DM.Editors.render();
-            }
-          }, 'pencil'),
-          button('Duplicate', 'btn', () => {
-            const copy = DM.Project.duplicate(routine.id);
-            DM.Sheet.close();
-            if (copy) openRoutine(copy);
-          }, 'copy'),
-          button('Delete', 'btn danger', () => {
-            if (!confirm(`Delete the project “${routine.name}”? Its takes are kept.`)) return;
-            DM.Project.remove(routine.id);
-            DM.Sheet.close();
-            openRoutine(ensureRoutine());
-          }, 'trash')
-        );
-        b.append(r2);
-
-        b.append(section('Your projects'));
-        const r = el('div', 'btn-row');
-        r.style.marginTop = '0';
-        r.append(
-          button('New project', 'btn', () => {
-            const name = prompt('Name the new project', `Project ${DM.Routines.list().length + 1}`);
-            if (name && name.trim()) {
-              DM.Sheet.close();
-              openRoutine(DM.Project.create(name.trim(), routine.songId));
-            }
-          }, 'plus'),
-          button('New demo', 'btn', () => {
-            const n = DM.Routines.list().filter((x) => x.name.startsWith('Demo')).length + 1;
-            const made = DM.Routines.createDemo(`Demo ${n}`, routine.songId, totalBeats(), Math.floor(Math.random() * 10000));
-            DM.Sheet.close();
-            App.emit('routines');
-            openRoutine(made);
-          }, 'shuffle')
-        );
-        b.append(r);
-        const list = el('div', 'list');
-        list.style.marginTop = '10px';
-        for (const x of DM.Routines.list()) {
-          const item = row({
-            icon: 'blocks',
-            title: x.name,
-            meta: `${x.blocks.length} moves${x === routine ? ' · open now' : ''}`,
-            on: x === routine,
-            onClick: () => {
-              DM.Sheet.close();
-              openRoutine(x);
-            },
-          });
-          item.dataset.routine = x.id;
-          list.append(item);
-        }
-        b.append(list);
       },
     });
   }
@@ -580,7 +539,7 @@
 
   DM.Editors.register({
     id: 'routines',
-    label: 'Routine',
+    label: 'Dance',
     order: 10,
     icon: 'blocks',
     accent: '#60a5fa',

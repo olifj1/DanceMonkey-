@@ -48,7 +48,7 @@
   function bar(barEl) {
     const shapes = DM.Dancers.isShapes();
     barEl.append(
-      DM.Deck.titleBlock(App.state.mode === 'dancer' ? 'Dancer' : 'Avatar', shapes ? 'Tap a part to change it' : 'In every dance'),
+      DM.Deck.titleBlock('Dancer', shapes ? 'Tap a part to change it' : 'In every dance'),
       seg([['stand', 'Stand'], ['tpose', 'T-pose'], ['dance', 'Moves']], App.state.pose, (v) => {
         if (v !== 'dance') {
           DM.MovePicker.stop();
@@ -108,7 +108,7 @@
           b.append(
             el('p', 'hint', 'Shapes is a dancer you build yourself from simple parts.'),
             button('Put her back to how she came', 'btn wide', async () => {
-              if (!confirm('Go back to her own colours and take off everything added? The pieces stay in your list.')) return;
+              if (!(await DM.Ask.sure('Put her back to how she came?', { text: 'Your clothes stay in the list.', yes: 'Put her back' }))) return;
               await DM.Wardrobe.reset();
               DM.Sheet.close();
             }, 'reset')
@@ -117,15 +117,15 @@
         }
         if (App.hasPreviousAvatar()) {
           b.append(
-            button('Swap with the previous avatar', 'btn wide', () => {
-              if (confirm('Swap to the avatar you had before the new look? You can swap back the same way.')) App.swapPreviousAvatar();
+            button('Swap with the previous avatar', 'btn wide', async () => {
+              if (await DM.Ask.sure('Swap to your old dancer?', { text: 'You can swap back the same way.', yes: 'Swap' })) App.swapPreviousAvatar();
             }, 'refresh')
           );
         }
         b.append(
           el('p', 'hint', 'Every part can be changed: tap it on the avatar or in the list.'),
-          button('Reset the whole avatar', 'btn danger wide', () => {
-            if (confirm('Put every part back to how it started? This can’t be undone.')) App.resetAvatar();
+          button('Reset the whole avatar', 'btn danger wide', async () => {
+            if (await DM.Ask.sure('Put every part back to how it started?', { text: 'This can’t be undone.', yes: 'Put it back', danger: true })) App.resetAvatar();
           }, 'reset')
         );
       },
@@ -199,7 +199,7 @@
 
   const look = () => (DM.Dancers.isShapes() ? App.frame('dancer') : DM.Dressing.look());
   const screen = {
-    label: 'Avatar',
+    label: 'Dancer',
     icon: 'user',
     accent: '#a78bfa',
     bar,

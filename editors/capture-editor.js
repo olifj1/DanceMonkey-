@@ -61,7 +61,7 @@
   // Music while recording: the project's song (or none).
   async function musicChips() {
     const song = await DM.Project.song().catch(() => null);
-    const name = song ? `${song.name}` : 'The project’s song (none chosen)';
+    const name = song ? `${song.name}` : 'This dance’s song (none chosen)';
     return chips('Music while recording', [['project', name], ['none', 'No music']], settings.music === 'none' ? 'none' : 'project', (v) => {
       settings.music = v;
       saveSettings();
@@ -132,7 +132,7 @@
     if (!live) {
       startBtn = button('Start camera', 'btn primary', () => startCamera(), 'camera');
       startBtn.id = 'start-camera';
-      barEl.append(DM.Deck.titleBlock('Capture', 'Film a dance'), iconButton('settings', 'Camera settings', openSettings), startBtn);
+      barEl.append(DM.Deck.titleBlock('Film', 'Film yourself dancing'), iconButton('settings', 'Camera settings', openSettings), startBtn);
       recordBtn = null;
       return;
     }
@@ -223,15 +223,15 @@
           button('Centre me here', 'btn wide', () => DM.Live.recentre(), 'target'),
           section('Recording'),
           music,
-          chips('Clip length', [['loop', 'The Routine’s loop'], [2, '2 bars'], [4, '4 bars'], [8, '8 bars'], [16, '16 bars']], settings.clipBars, (v) => {
+          chips('Clip length', [['loop', 'The loop in Dance'], [2, '2 bars'], [4, '4 bars'], [8, '8 bars'], [16, '16 bars']], settings.clipBars, (v) => {
             settings.clipBars = v === 'loop' ? 'loop' : Number(v);
             saveSettings();
           }),
-          toggle('Put clips in the routine', settings.putInRoutine, (on) => {
+          toggle('Put clips in my dance', settings.putInRoutine, (on) => {
             settings.putInRoutine = on;
             saveSettings();
           }),
-          el('p', 'hint', 'Clip records just that part of the song (counting in on the music for a bar), stops by itself, and puts the take into the routine at that place. Record it again to try another take: the newest is used, the others are kept.'),
+          el('p', 'hint', 'Clip records just that part of the song (counting in on the music for a bar), stops by itself, and puts it into your dance at that place. Record it again to try again: the newest is used, the others are kept.'),
           chips('Count in (no music)', [[0, 'Off'], [3, '3 s'], [5, '5 s']], settings.countdown, (v) => {
             settings.countdown = Number(v);
             saveSettings();
@@ -440,7 +440,7 @@
   let replacing = null; // the take a retake will replace
   const dismiss = () => (latest.hidden = true);
   function showLatest(take, placed) {
-    const inRoutine = placed ? ` · in the routine at ${bars(take.clip.from, take.clip.to)}` : '';
+    const inRoutine = placed ? ` · in your dance at ${bars(take.clip.from, take.clip.to)}` : '';
     const words = el('div', 'clip-words');
     words.append(el('strong', null, take.name), el('span', null, `${time(take.duration)}${inRoutine}`));
     const act = (text, cls, icon, fn) => {
@@ -456,7 +456,7 @@
         DM.Editors.open('routines');
         if (DM.RoutineEditor) DM.RoutineEditor.showRange(take.clip.from, take.clip.to);
       }),
-      ...(placed ? [] : [act('Add to routine', 'btn', 'plus', async () => {
+      ...(placed ? [] : [act('Add to my dance', 'btn', 'plus', async () => {
         stopCamera();
         await DM.Clips.addToRoutine(take);
       })]),
@@ -494,7 +494,7 @@
     dismiss();
     const song = settings.music === 'none' ? null : await DM.Project.song().catch(() => null);
     if (settings.recordMode === 'clip' && !song) {
-      recInfo.textContent = 'Clip needs the project’s song: choose one in Library → Songs (and Music while recording: the project’s song).';
+      recInfo.textContent = 'Clip needs a song: choose one in Library → Songs, and turn on Music while recording.';
       return;
     }
     if (!song) {
@@ -606,7 +606,7 @@
     syncButtons();
     if (!rec) return;
     if (rec.frames() < 10) {
-      recInfo.textContent = 'That take was too short to keep.';
+      recInfo.textContent = 'That was too short to keep.';
       return;
     }
     try {
@@ -839,7 +839,7 @@
   DM.Editors.register({
     id: 'capture',
     order: 12,
-    label: 'Capture',
+    label: 'Film',
     icon: 'camera',
     accent: '#f97362',
     bar,

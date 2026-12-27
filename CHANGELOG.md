@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.35.0 — 27 December 2026 (simpler: names, new dances, words)
+- **Rename where the name is:** `⋯` or press and hold a dance on the list (rename, change, copy, delete); tap its name at the top while it's open; hold its name
+  in the studio.
+- **New dance** asks for its name, and its music if there's a choice, and can start with some moves already in it.
+- **Friendly cards** replace the phone's plain pop-ups everywhere.
+- **Simpler words:** it's always a *dance* and a *clip* now. The studio's screens are *Dance*, *Film*, *Library*, *Dancer* and *Lights*.
+- The studio's list of dances is gone: the dance list does that.
+
 ## 0.34.0 — 27 December 2026 (the new dance screen, two cameras)
 - **Dance screen:** the song's waveform and the dance's named blocks flow past a playhead in the middle. Drag to move through the song (it plays on when
   you let go), tap a block to go to it, pinch to zoom. Slower, play, repeat and mirror stay.

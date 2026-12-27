@@ -200,6 +200,14 @@ strangers without checks) is part of that decision.
 
 *Agreed 27 Dec 2026:* no settings page. The Library gets *Lights* and *Cameras* next to Moves, Clips and Songs: saved once under a name, used anywhere.
 
+**Simpler for children** (the owner, 27 Dec 2026: it must work for kids who won't look through menus). Names, new dances and words: done in 0.35.0. Proposed
+next, not agreed yet:
+- *Dance:* a chosen block gets big buttons of its own (longer, shorter, flip, swap, delete) in place of a page of settings. An Undo button.
+- *Clothes, moves and lights as pictures*, not names.
+- *Film:* one big button; tracker, smoothing and the rest behind *More*.
+- *Lights:* choose a look first; lamps and sliders behind *Fine tune*.
+- *Maker tools* (3D pieces, mocap, two phones, T-pose, fit sliders, lamp positions) hidden until switched on, once, in one place.
+
 **T. Saved lights, and one card per dance.**
 - Edited on the Lighting screen as now, then *Save* under a name; rename, update, delete. Ready-made looks are in the same list. One is the **base** every
   dance starts with.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
 ## 0.37.2 — 27 December 2026 (thin hair)
 - **Braided ponytail:** partings and thin, wispy hair now show the skin colour through, instead of being the brightest part when the hair is coloured.

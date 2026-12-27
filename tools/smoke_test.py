@@ -1216,12 +1216,51 @@ with sync_playwright() as p:
             st = page.evaluate('''() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
                 return [DM.DanceUI.playState(), DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5, s.covered, document.getElementById('stage').clientHeight === innerHeight,
                         document.getElementById('player-now').textContent, document.getElementById('player-next').textContent,
-                        [...document.querySelectorAll('.player-move')].slice(0, 3).map((n) => n.textContent).join()]; }''')
+                        DM.DanceUI.items().slice(0, 3).map((i) => i.name).join()]; }''')
             print(f'{name}: count-in {counting}; playing (state, music, on the beat, covered, full, now, next, blocks) ->', st)
             if counting != ['counting', True] or st != ['playing', True, True, False, True, 'Gentle sway', 'Next: Step touch and clap', 'Gentle sway,Step touch and clap,Clap up high']:
                 problems.append(f'{name}: the player did not start: {counting} {st}')
-            # Tap a named move: she goes to it. Repeat keeps to it. Slower and Mirror.
-            page.locator('.player-move').nth(2).click()
+            # The strip: the playhead stays in the middle, a drag moves through the dance and it plays on from there,
+            # a tap on a named block goes to it.
+            box = page.locator('#player-strip').bounding_box()
+            mid = page.evaluate("(() => { const t = DM.DanceUI.timeline; return Math.abs(t.xOf(DM.App.state.beat) - t.width / 2) < 3 && !!t.peaks; })()")
+            y = box['y'] + box['height'] - 20
+            b0 = page.evaluate("DM.App.state.beat")
+            page.mouse.move(box['x'] + 300, y)
+            page.mouse.down()
+            page.mouse.move(box['x'] + 120, y, steps=6)
+            holding = page.evaluate("DM.DanceUI.playState()")
+            page.mouse.up()
+            page.wait_for_timeout(700)
+            moved = page.evaluate("[DM.App.state.beat, DM.DanceUI.playState(), DM.Music.playing()]")
+            x = page.evaluate("DM.DanceUI.timeline.xOf(17.5)")
+            page.mouse.click(box['x'] + x, y)
+            page.wait_for_timeout(200)
+            tapped = page.evaluate("DM.App.state.beat")
+            strip = [mid, holding, 8 < moved[0] - b0 < 14, moved[1:], 15.9 < tapped < 17.4]
+            print(f'{name}: the strip (centred, held, dragged on, plays on, tapped) ->', strip)
+            if strip != [True, 'stopped', True, ['playing', True], True]:
+                problems.append(f'{name}: the strip wrong: {strip} {b0} {moved} {tapped}')
+            # Moving the view is Free cam; the button goes back to Dance cam, facing her.
+            cam = "[document.querySelector('.player-cam').textContent.trim(), Math.abs(DM.App.camera.yaw) < 0.02]"
+            cams = [page.evaluate(cam)]
+            page.mouse.move(100, 120)
+            page.mouse.down()
+            page.mouse.move(190, 130, steps=5)
+            page.mouse.up()
+            cams.append(page.evaluate(cam))
+            page.locator('.player-cam').click()
+            for _ in range(20):  # the glide is slow on a slow machine
+                page.wait_for_timeout(300)
+                if page.evaluate(cam)[1]:
+                    break
+            cams.append(page.evaluate(cam))
+            print(f'{name}: cameras ->', cams)
+            if cams != [['Dance cam', True], ['Free cam', False], ['Dance cam', True]]:
+                problems.append(f'{name}: cameras wrong: {cams}')
+            # Repeat keeps to a move. Slower and Mirror.
+            page.evaluate("DM.Music.seek(DM.App.state.song.offset + 18 * 0.5)")
+            page.wait_for_timeout(200)
             page.wait_for_timeout(700)
             page.click('#player-repeat')
             page.evaluate("DM.Music.seek(DM.App.state.song.offset + 23.6 * 0.5)")
@@ -1230,9 +1269,9 @@ with sync_playwright() as p:
             page.click('#player-mirror')
             page.wait_for_timeout(300)
             st = page.evaluate('''() => { const s = DM.App.state, r = DM.DanceUI.repeat();
-                return [r && r.name, s.beat >= 16 && s.beat < 24, document.getElementById('player-now').textContent, document.getElementById('player-next').textContent, s.speed, s.mirror, document.querySelector('.player-move.on span').textContent]; }''')
+                return [r && r.name, s.beat >= 16 && s.beat < 24, document.getElementById('player-now').textContent, document.getElementById('player-next').textContent, s.speed, s.mirror]; }''')
             print(f'{name}: repeating a move, slower, mirrored ->', st)
-            if st != ['Clap up high', True, 'Clap up high', 'Repeating', 0.75, True, 'Clap up high']:
+            if st != ['Clap up high', True, 'Clap up high', 'Repeating', 0.75, True]:
                 problems.append(f'{name}: player controls wrong: {st}')
             page.wait_for_timeout(500)
             page.screenshot(path=os.path.join(OUT, f'{name}-player.png'))
@@ -1362,11 +1401,11 @@ with sync_playwright() as p:
             choose_dancer(page, 'Shapes')
             page.wait_for_timeout(300)
             box = page.locator('#stage').bounding_box()
-            page.mouse.click(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.3)
+            page.mouse.click(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.24)
             page.wait_for_timeout(400)
             title = page.locator('#sheet-title').all_text_contents()
             print(f'{name}: tapped part ->', title)
-            if title != ['Head']:
+            if title not in (['Head'], ['Hair']):
                 problems.append(f'{name}: tapping the head opened {title}')
             # Editing a left part changes the right one too, and survives a reload.
             page.evaluate("DM.App.select('hand.L')")

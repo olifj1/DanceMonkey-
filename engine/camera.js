@@ -16,6 +16,7 @@
     this.minDist = 0.55;
     this.maxDist = 5.2; // stay inside the cyclorama
     this.onTap = null;
+    this.onMove = null; // someone moved the view by hand
   }
 
   // Glide to a framing: { target, yaw, pitch, dist, fov } (any of them).
@@ -133,6 +134,7 @@
       if (pts.size === 1) {
         this.yaw -= (cur[0] - prev[0]) * 0.008;
         this.pitch = clamp(this.pitch + (cur[1] - prev[1]) * 0.006, -0.08, 1.3);
+        if (!tap && this.onMove) this.onMove();
       } else if (pts.size === 2) {
         const [a, b] = [...pts.values()];
         const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -141,6 +143,7 @@
         const now = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         if (mid) this.slide(now[0] - mid[0], now[1] - mid[1], el.clientHeight);
         mid = now;
+        if (this.onMove) this.onMove();
       }
     });
     const end = (e) => {
@@ -165,6 +168,7 @@
       (e) => {
         e.preventDefault();
         this.dist = clamp(this.dist * Math.exp(e.deltaY * 0.001), this.minDist, this.maxDist);
+        if (this.onMove) this.onMove();
       },
       { passive: false }
     );

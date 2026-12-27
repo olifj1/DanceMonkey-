@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.33.2** (see `CHANGELOG.md`).
+Current version: **0.34.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -97,6 +97,7 @@ Current version: **0.33.2** (see `CHANGELOG.md`).
 | `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
+| `game/cam.js` | `DM.Cam`: *Dance cam* / *Free cam* and their button (`isFree`, `dance`, `button`) |
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
@@ -432,7 +433,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `state.covered` (the scene isn't drawn) and draws each card with `App.snapshot(canvas, { pose, lighting, ring, view })`, using
   the real avatar. The player sets `state.routine` itself and lets the music drive the beat. States: `stopped`, `counting`
   (4 beats, only from the top), `playing`. `DM.Music.prime()` runs inside the tap so iPhone allows the music after the
-  count-in. Moves are always shown by **name**, as blocks (the owner's rule), never as numbers. `repeat` is one block. Built-in
+  count-in. Moves are always shown by **name**, as blocks (the owner's rule), never as numbers: the strip is `DM.Timeline` with `follow` (watch only: playhead
+  in the middle, no bar numbers; a drag stops the music and plays on when let go; a tap goes to a block). `repeat` is one block. Built-in
   dances are read-only: *Edit* → `DM.Dances.mine` (a routine with `from`), then the studio. `ticket` guards slow loading.
 - **One stage per dance, the same everywhere** (the owner's rule: the studio and the player must match). `DM.StageSetup.of(dance)` gives
   its lighting and ring from `dance.look` (default `neon`) or `dance.lighting` (the player's own changes). The player, the cards and the
@@ -441,6 +443,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   lighting with `App.useLighting`, and the Avatar screen uses `Looks.plain()` for the shape avatar only.
 - **Places of their own** (`App.alone()`: modes `dancer` and `library`, class `alone`): opened from the dance list's bottom bar, no dance open, no tabs, the
   default stage. Each is the studio's screen registered a second time (`dancer`, `own-library`). New clips there belong to no dance.
+- **Dance cam / Free cam** (`game/cam.js`, the owner's rule): Dance cam faces her (`FRONT`, yaw 0, in the player and the studio) and keeps with her. A drag or
+  pinch (`camera.onMove`) is Free cam; its button, or any `App.frame` but `fit` (event `frame`), is Dance cam again. Hidden in Lighting, Avatar, games and places
+  of their own (`body[data-screen]`).
 - **Camera:** `App.frame('hair' | 'skin' | 'top' | 'legs' | 'shoes')` looks at a part (`PARTS`). A framing forgets the slide (`camera.pan`); following her keeps it.
 - **Deck** (`editors/deck.js`): a stack (`.deck-pane`: `bar` + body; the sheet) over the navigation (`.deck-nav`): a button per
   screen of the mode, by `order`, all in view. Only register screens that work (no *Soon* tabs). A screen has `bar` (one row

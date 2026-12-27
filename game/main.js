@@ -54,6 +54,8 @@
     applyLighting();
   }
 
+  const FRONT = 0; // the dance is made to be seen from here
+
   // Looking at one part of her: height, turn, tilt, distance.
   const PARTS = {
     hair: [1.2, 0.7, 0.08, 1.6],
@@ -165,6 +167,7 @@
     // 'behind' (over the dancer's shoulder, for games), and a part of her (PARTS: dressing her).
     frame(view) {
       const at = camera.centre();
+      if (view !== 'fit') emit('frame');
       if (view === 'face') camera.glideTo({ yaw: 0, pitch: 0.04, dist: 1.25, fov: 0.5, target: [at[0], 1.24, at[2]] });
       else if (PARTS[view]) {
         const [height, ...rest] = PARTS[view];
@@ -174,14 +177,14 @@
       else if (view === 'show') {
         // The player: the whole screen, with the controls over the bottom of it.
         const wide = innerWidth > innerHeight;
-        camera.glideTo({ target: [at[0], wide ? 0.5 : 0.45, at[2]], yaw: 0.3, pitch: 0.1, dist: wide ? 3.3 : 4.2, fov: 0.75 });
+        camera.glideTo({ target: [at[0], wide ? 0.33 : 0.45, at[2]], yaw: FRONT, pitch: 0.1, dist: wide ? 3.7 : 4.2, fov: 0.75 });
       } else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
       else {
         // The studio: the player's angle ('show'), close enough to fill the space above the
         // deck. 'fit' only changes the distance (a new shape of space), not where you look from.
         const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
         const goal = { target: [at[0], 0.74, at[2]], dist: Math.max(3.1, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
-        camera.glideTo(view === 'fit' ? goal : Object.assign(goal, { yaw: 0.3, pitch: 0.1 }));
+        camera.glideTo(view === 'fit' ? goal : Object.assign(goal, { yaw: FRONT, pitch: 0.1 }));
       }
     },
     selectLight(id) {
@@ -387,6 +390,7 @@
   // While she's being dressed, the part being changed stays in view.
   const refit = () => {
     if (!inScene() || (DM.Editors && DM.Editors.isOpen('lighting'))) return;
+    if (DM.Cam && DM.Cam.isFree()) return; // it stays where it was put
     if (DM.Dressing && DM.Dressing.looking()) DM.Dressing.look();
     else App.frame('fit');
   };

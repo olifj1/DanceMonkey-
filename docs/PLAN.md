@@ -191,28 +191,30 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
   her (`Character.fit`), swing an arm out just enough to clear her chest, waist and hips (and a thick top), smoothly, never changing the stored
   dance. Deliberate touches (hands on hips, claps) must still look like touching.
 
-**S. The player and cameras.**
-- *The player* shows the studio's timeline: waveform, the dance's named blocks moving under a playhead, drag to scrub. No add buttons, no tabs.
-  The same `DM.Timeline`, read-only. Slow, mirror and repeat stay.
-- *Dance cam / Free cam:* one button, named after the camera in use. Dance cam faces her and follows her (later: the dance's own camera blocks).
-  Dragging or pinching switches to Free; tapping the button goes back. (Sliding with two fingers: done in 0.33.0.) In Free, two fingers pan as well as zoom, so the
-  point it turns round moves. The camera stays inside the stage. The same in the studio.
+**S. The player and cameras. Done in 0.34.0** (`game/cam.js`, `DM.Timeline` with `follow`): waveform and named blocks flowing past a playhead in the middle;
+*Dance cam* / *Free cam* on one button, in the player and the studio.
 
 **Library from the list (on trial since 0.33.0).** The owner wants to see whether it stays. The idea behind it: dances, dancers, moves and clips each have
 a place, so later each can be shared and other people's downloaded. Sharing by file comes first (step Q); children's safety (no open sharing between
 strangers without checks) is part of that decision.
 
-**T. One card per dance, and a lighting list.**
-- *Now:* editing a built-in dance makes a copy, *(mine)*, so its lighting changes the copy, and deleting the copy leaves the original as it was.
-- *Instead:* the player's version takes the original's place on the list: one card. *Back to the original* replaces *Delete* on it.
-  The file in the app is still never changed; making a version the built-in one for everybody is step N's export.
-- *Lighting list:* *Save this lighting* under a name; use it on any dance; rename, update, delete. One is marked as the **base**, which every dance
-  uses unless it has its own. A dance either follows a saved lighting (changes to it show everywhere) or has its own copy.
-- *Dressing her:* the same list there, so clothes are seen in stage light (the plain stage stays one of the choices).
+*Agreed 27 Dec 2026:* no settings page. The Library gets *Lights* and *Cameras* next to Moves, Clips and Songs: saved once under a name, used anywhere.
 
-**U. Light and camera blocks on the timeline.** Two thin tracks under the dance: *Lights* and *Camera*. A block is a saved lighting or a camera
-shot, shown by name, placed, dragged and stretched like a move. Neighbours blend over an adjustable time (or cut). Gaps use the dance's own lighting and
-the Dance cam. To keep the timeline small, only the track being edited is full height. Needs S and T.
+**T. Saved lights, and one card per dance.**
+- Edited on the Lighting screen as now, then *Save* under a name; rename, update, delete. Ready-made looks are in the same list. One is the **base** every
+  dance starts with.
+- A dance **follows** a saved light: changing the light changes every dance that uses it (agreed). *Make a copy* for one dance to be different.
+- *Customise dancer* can use any saved light.
+- One card per dance: the player's version takes the original's place; *Back to the original* instead of *Delete*. The file in the app is never changed.
+
+**N. Backup and export** comes straight after T, before hours go into light shows (and before anyone removes the app to get the new icon).
+
+**U1. Lights on the timeline.** A thin *Lights* track under the moves: named blocks placed, dragged and stretched like moves; a blend or a straight cut between
+neighbours; gaps use the dance's own light. Only the track being edited is full height. Two spotlights for now: shows are changes of colour, brightness,
+beam and direction. More lamps would cost speed: measure on the phone first.
+
+**U2. Cameras, saved and on the timeline.** Frame a shot by hand and save it: still, following her, moving in slowly, or circling her. Shots get their own track;
+Dance cam plays them, and gaps use the front view.
 
 **V. Fingers. Done in 0.32.0** (`game/fingers.js`): two bones a finger, ready-made shapes, and real finger data from files that have it. CMU's
 files don't: their finger joint moves by a few degrees at most. Still open: choosing a hand shape for a block, and fingers from the camera (the

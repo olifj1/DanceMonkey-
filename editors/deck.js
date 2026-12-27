@@ -79,6 +79,7 @@
       const before = current;
       current = s;
       if (before && before.leave) before.leave();
+      document.body.dataset.screen = s.id;
       last[s.mode] = s.id;
       remember();
       setAccent(s.accent || '#ff5c8a');

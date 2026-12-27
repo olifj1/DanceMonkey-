@@ -2,8 +2,9 @@
 //   the list    a card for every dance built in, then "My dances"; along the bottom, always
 //               there: Customise dancer, New dance, Library
 //   the player  the dancer fills the screen; under her the name of the move she's
-//               doing, every move of the dance as a named block (tap one to go to
-//               it), and slower / play / repeat / mirror
+//               doing, the song's waveform and the dance's named blocks flowing past a
+//               playhead (drag to move, tap a block to go to it), and slower / play / repeat /
+//               mirror. Dance cam / Free cam above them (game/cam.js)
 // Edit opens the dance in the studio (a built-in one as the player's own copy).
 // The music is the clock (game/main.js); this file only starts, stops and seeks it.
 (function () {
@@ -24,7 +25,7 @@
   let playState = 'stopped'; // 'stopped' | 'counting' | 'playing'
   let speed = 0;
   let repeat = null; // the item being repeated
-  let items = []; // the dance's moves in order: { name, colour, beat, beats, node, fill }
+  let items = []; // the dance's moves in order: { name, beat, beats }
   let shown = {};
   let raf = 0;
   let countTimer = 0;
@@ -180,8 +181,9 @@
   const nextEl = el('span');
   nextEl.id = 'player-next';
   names.append(nowEl, nextEl);
-  const strip = el('div', 'player-strip');
+  const strip = el('canvas', 'player-strip');
   strip.id = 'player-strip';
+  strip.setAttribute('aria-label', 'The song and the dance: drag to move through it');
   const controls = el('div', 'player-controls');
   const control = (icon, text, fn, id) => {
     const b = el('button', 'player-btn');
@@ -208,7 +210,7 @@
   }, 'player-mirror');
   controls.append(slowBtn, playBtn, repeatBtn, mirrorBtn);
   panel.append(names, strip, controls);
-  player.append(top, panel);
+  player.append(top, DM.Cam.button('player-cam'), panel);
 
   function renderControls() {
     const state = (b, on) => {
@@ -228,28 +230,41 @@
   const itemAt = (beat) => items.find((i) => beat >= i.beat && beat < i.beat + i.beats) || null;
   const nextItem = (beat) => items.find((i) => i.beat > beat) || null;
 
-  function buildStrip() {
-    strip.replaceChildren();
-    items = [];
-    for (const b of dance.blocks) {
-      const info = DM.Routines.info(b);
-      if (!info) continue;
-      const node = el('button', 'player-move');
-      node.type = 'button';
-      node.style.setProperty('--move', info.colour);
-      node.style.minWidth = `${Math.round(56 + Math.min(16, b.beats) * 5)}px`;
-      const fill = el('i');
-      node.append(fill, el('span', null, info.name));
-      const item = { name: info.name, beat: b.beat, beats: b.beats, node, fill };
-      node.addEventListener('click', () => {
-        if (repeat) repeat = item;
-        goTo(item.beat);
-        renderControls();
-      });
-      items.push(item);
-      strip.append(node);
-    }
-    strip.hidden = !items.length;
+  let held = false; // it was playing when a finger took hold of the strip
+  const line = new DM.Timeline(strip, {
+    follow: true,
+    routine: () => dance || { blocks: [] },
+    song: () => song,
+    beat: () => App.state.beat,
+    playing: () => playState === 'playing',
+    snap: () => 1,
+    selected: () => null,
+    totalBeats: () => (dance ? endBeat() : 0),
+    loop: () => (repeat ? { on: true, from: repeat.beat, to: repeat.beat + repeat.beats } : null),
+    onScrub(beat, done) {
+      if (playState !== 'stopped') {
+        held = playState === 'playing';
+        stop();
+      }
+      App.setHint('');
+      goTo(beat);
+      if (repeat && done) repeat = itemAt(beat) || nextItem(beat);
+      renderControls();
+      if (done && held) {
+        held = false;
+        run();
+      }
+    },
+    onSelect(block) {
+      if (repeat) repeat = items.find((i) => i.beat === block.beat) || repeat;
+      goTo(block.beat);
+      renderControls();
+    },
+  });
+
+  function readItems() {
+    items = dance.blocks.map((b) => [b, DM.Routines.info(b)]).filter(([, info]) => info).map(([b, info]) => ({ name: info.name, beat: b.beat, beats: b.beats }));
+    line.redraw();
   }
 
   async function openDance(d) {
@@ -276,15 +291,17 @@
     App.frame('show');
     root.className = 'dance-ui playing';
     root.replaceChildren(player);
-    buildStrip();
-    strip.scrollLeft = 0;
+    readItems();
+    line.setPeaks(null);
+    held = false;
     renderControls();
     cancelAnimationFrame(raf);
     tick();
     await Promise.all([DM.Routines.loadTakes(d), App.chooseSong(d.songId || null)]);
     if (mine !== ticket) return;
     song = App.state.song;
-    buildStrip(); // takes now have their names
+    readItems(); // takes now have their names
+    if (song) DM.Songs.peaks(song).then((p) => mine === ticket && line.setPeaks(p)).catch(() => {});
     renderControls();
     start();
   }
@@ -406,23 +423,7 @@
     if (shown.now !== now) setText(nowEl, (shown.now = now));
     const after = repeat ? 'Repeating' : next ? `Next: ${next.name}` : '';
     if (shown.after !== after) setText(nextEl, (shown.after = after));
-    if (shown.cur !== cur) {
-      for (const i of items) {
-        i.node.classList.toggle('on', i === cur);
-        if (i !== cur) i.fill.style.transform = 'scaleX(0)';
-      }
-      shown.cur = cur;
-      shown.fill = -1;
-      const show = cur || next;
-      if (show) {
-        const left = show.node.offsetLeft - (strip.clientWidth - show.node.offsetWidth) / 2;
-        strip.scrollTo({ left, behavior: Math.abs(left - strip.scrollLeft) < 600 ? 'smooth' : 'auto' });
-      }
-    }
-    if (cur) {
-      const f = Math.round(((beat - cur.beat) / cur.beats) * 60) / 60;
-      if (shown.fill !== f) cur.fill.style.transform = `scaleX(${(shown.fill = f)})`;
-    }
+    line.frame();
   }
 
   function edit() {
@@ -463,7 +464,7 @@
     else if (what === 'pause' && App.state.playing && DM.Music.time() < DM.Music.duration() - 0.2) stop();
   });
   document.addEventListener('visibilitychange', () => document.hidden && open && dance && playState !== 'stopped' && stop());
-  window.addEventListener('resize', () => open && dance && App.frame('show'));
+  window.addEventListener('resize', () => open && dance && !DM.Cam.isFree() && App.frame('show'));
 
   // The button at the top left of the scene: the studio goes back to the dances, the games go home.
   const sceneBack = document.getElementById('scene-back');
@@ -481,5 +482,5 @@
   });
 
   // For the headless test.
-  DM.DanceUI = { openDance, showList, dance: () => dance, playState: () => playState, items: () => items, repeat: () => repeat };
+  DM.DanceUI = { timeline: line, openDance, showList, dance: () => dance, playState: () => playState, items: () => items, repeat: () => repeat };
 })();

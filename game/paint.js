@@ -12,8 +12,9 @@
 //                                           trim: its trim is this hue, not any colour (brown hair with
 //                                           purple ties); keepWhite: white and cream parts stay so (soles);
 //                                           skin: greys are her skin between the strands
-//   p.main, p.trim                          their usual colours (trim: null if it has none)
-//   p.colours(main, trim, skin)             a canvas; null leaves that one as it was
+//   p.main, p.trim, p.light                 their usual colours (null if it has none); light: the white parts
+//                                           kept by keepWhite, which can still be given a colour
+//   p.colours(main, trim, skin, light)      a canvas; null leaves that one as it was
 (function () {
   const DM = (window.DM = window.DM || {});
   const ZONES = ['', 'hair', 'ties', 'skin', 'top', 'legs']; // the picture's values ÷ 40
@@ -156,6 +157,7 @@
     const other = 3 - main;
     // A few odd specks aren't a trim: then all of it is one cloth. A trim the library names may be small (a print).
     const hasTrim = sum[other][3] > (options && options.trim ? 0.008 : 0.03) * (sum[1][3] + sum[2][3]);
+    const hasLight = sum[0][3] > 0.008 * (sum[0][3] + sum[1][3] + sum[2][3]);
     const zones = new Uint8Array(w * h).fill(main);
     const several = hasTrim || !!(options && (options.skin || options.keepWhite));
     if (several) for (let i = 0, j = 0; i < zones.length; i++, j += 4) zones[i] = sort(from[j], from[j + 1], from[j + 2]);
@@ -165,9 +167,10 @@
     return {
       main: hexOf(usual[main]),
       trim: hasTrim ? hexOf(usual[other]) : null,
-      colours(wantMain, wantTrim, wantSkin = null) {
+      light: hasLight ? hexOf(usual[0]) : null,
+      colours(wantMain, wantTrim, wantSkin = null, wantLight = null) {
         if (!out) out = base.context.createImageData(w, h);
-        const want = [null, null, null, wantSkin ? rgbOf(wantSkin) : null];
+        const want = [wantLight && hasLight ? rgbOf(wantLight) : null, null, null, wantSkin ? rgbOf(wantSkin) : null];
         if (wantMain) want[main] = rgbOf(wantMain);
         if (wantTrim && hasTrim) want[other] = rgbOf(wantTrim);
         repaint(from, out.data, zones, usual, want, softness, true);

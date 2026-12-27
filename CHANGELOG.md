@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.37.0 — 27 December 2026 (outfits, more colours)
+- **Outfits:** a new first tab in *Customise dancer*. Save everything she has on (hair, clothes, shoes, extras and their colours) with a name and a picture, then go
+  through outfits with the arrows or tap a picture. Tap the name, or hold a picture, to rename or delete. What she had on before is kept as *Not saved yet*.
+- **Colours:** every colour of a piece has its own button (Jacket, Stripes, Sleeves …), always in view. The white parts can be coloured too: sleeves, the flash's edge, soles.
+
 ## 0.36.0 — 27 December 2026 (clothes with arrows, softer light)
 - **Clothes:** big left and right arrows (or a swipe) go through what she can wear, one after another. The colours of what she has on are right under them. Tap
   its name for size and place.

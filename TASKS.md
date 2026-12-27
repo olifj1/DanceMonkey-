@@ -3,9 +3,16 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.33.2 the grey strip:** close the app fully and open it again (twice, so the new version is in). Start screen, dance list, a dance, the studio: does each reach
+  the very bottom, all buttons whole? It may grow into place in the first second. If a strip is still there: does it go when the phone is turned sideways
+  and back?
+- **0.33.1 start screen and icon:**
+  1. Start screen: logo clear of the clock, no empty space at the bottom.
+  2. The icon already on the Home Screen won't change by itself. **Don't remove the app to get it**: that deletes the dances and clips on the
+     phone. Wait for Backup (step N).
 - **0.33.0 bottom bar, Library, camera:**
   1. **Dance list:** is the bar right at the bottom, with no grey strip under it, and nothing cut off by the home indicator? Scroll: it stays.
-  2. **Player:** open a dance. Does she fill the screen to the very bottom, controls all in view? (If this works, do the same for the studio: `--short`.)
+  2. **Player:** open a dance. Does she fill the screen to the very bottom, controls all in view?
   3. **Library** from the bar: *Moves* (tap a few), *Clips* → a clip → *Make a dance with it*, *Songs*. Back goes to the list.
   4. **Customise dancer:** pick each part and watch the camera. Slide with two fingers, pinch in close, turn. Pick another part.
   5. *Moves* there: try some, slide back, change clothes while she dances.

@@ -45,7 +45,9 @@
   --deck-w: clamp(320px, 39vw, 420px);
 }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* No scroll bars: it's all swiped. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
 body {
   font-family: var(--font);
@@ -65,6 +67,15 @@ h1, h2, h3, h4 { font-family: var(--font-round); margin: 0; letter-spacing: -0.0
 
 /* ---------- The scene and the deck ---------- */
 body.studio, body.game, body.dance { position: fixed; inset: 0; overflow: hidden; }
+
+/* iPhone, opened from the Home Screen: the app is given a screen one status bar too short, and nothing can be
+   drawn in the strip that's left, unless the page itself is as tall as the screen (WebKit bugs 301108, 313800).
+   So here the page has a height of its own, and only the layers in it are fixed. The phone gives the full height
+   within a second of opening. Don't reach past the bottom instead: that gets cut off. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html { height: 100vh; min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+  body, body.studio, body.game, body.dance, body.home.home { position: static; height: 100vh; overflow: hidden; }
+}
 
 #stage {
   position: fixed;
@@ -779,7 +790,7 @@ body.home {
   flex: 1;
   min-height: 0;
   width: 100%;
-  background: url('art/start-dance-break.jpg?v=1') center bottom / cover no-repeat;
+  background: url('art/start-dance-break-tall.jpg?v=1') center 35% / cover no-repeat;
 }
 .start-art::after {
   content: '';
@@ -793,7 +804,7 @@ body.home {
 /* Landscape: the artwork on the left, fading into the page; the buttons on the right. */
 @media (orientation: landscape) {
   body.home { flex-direction: row; }
-  .start-art { flex: none; width: 58%; height: 100%; background-position: center 4%; }
+  .start-art { flex: none; width: 58%; height: 100%; background-position: center 12%; }
   .start-art::after { top: 0; left: auto; width: 30%; height: auto; background: linear-gradient(to right, rgba(10, 3, 27, 0), #0a031b); }
 }
 .start-foot {
@@ -803,7 +814,7 @@ body.home {
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding: 6px 24px calc(var(--safe-b) + 18px);
+  padding: 6px 24px calc(var(--safe-b) + 10px);
 }
 @media (orientation: landscape) { .start-foot { flex: 1; justify-content: center; padding: var(--safe-t) calc(var(--safe-r) + 24px) var(--safe-b) 8px; } .start-btn { width: min(300px, 34vw); } }
 
@@ -908,10 +919,7 @@ body.home {
 .duo-info:empty { display: none; }
 
 /* ---------- The Dance layer: the song list and the player ---------- */
-.dance-ui { position: fixed; inset: 0 0 calc(0px - var(--short, 0px)); z-index: 6; font-family: var(--font-round); }
-/* --short: see game/screen-fit.js. */
-body.dance { bottom: calc(0px - var(--short, 0px)); }
-body.dance #stage, body.dance .scene-ui { height: calc(100% + var(--short, 0px)); }
+.dance-ui { position: fixed; inset: 0; z-index: 6; font-family: var(--font-round); }
 .dance-ui.listing { background: #0e0a1c; display: flex; flex-direction: column; }
 .dance-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .dance-foot {

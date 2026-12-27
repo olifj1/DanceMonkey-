@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.33.0** (see `CHANGELOG.md`).
+Current version: **0.33.2** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -42,7 +42,7 @@ Current version: **0.33.0** (see `CHANGELOG.md`).
 ## Layout
 | Path | What |
 |---|---|
-| `index.html` | Start screen: the artwork (`art/start-dance-break.jpg`), a neon START (the song list) and a small Games button |
+| `index.html` | Start screen: the artwork (`art/start-dance-break-tall.jpg`), a neon START (the song list) and a small Games button |
 | `play.html` | The scene. `?mode=dance` (the song list and player), `?mode=make` (the studio), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her), `?mode=library` (the Library on its own) or `?mode=game` (games, `&game=catch` or `face`) |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
@@ -97,7 +97,6 @@ Current version: **0.33.0** (see `CHANGELOG.md`).
 | `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
-| `game/screen-fit.js` | `--short`: how much too short an iPhone says the page is (Home Screen app only) |
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
@@ -119,7 +118,8 @@ Current version: **0.33.0** (see `CHANGELOG.md`).
 | `wardrobe/` | Built-in clothes: `library.json` and one small `.glb` each (`tools/clean_piece.py`). A changed file needs a new `?v=` there and in `sw.js` |
 | `content/` | Built-in dances (`dances.json`: routines plus `difficulty`, `look`, `picture`) |
 | `music/` | Built-in songs (`library.json` lists them with BPM and first beat) |
-| `art/` | Artwork (the start screen). Cache-first by URL: a changed picture needs a new `?v=` (in `style.css` and `sw.js`) |
+| `icon3-*.png` | The app icon (the start artwork's dancer, no name on it). A new icon needs new file names; an installed app keeps its old icon |
+| `art/` | Artwork (the start screen; the top 150 rows were added so the logo clears the clock). Cache-first by URL: a changed picture needs a new `?v=` (in `style.css` and `sw.js`) |
 | `saved-data-migrations.js` | `DM.Migrations.upgrade(key, value)` |
 | `storage-catalogue.json` | Every storage key and its scope |
 | `tools/rig_character.py` | Makes a dancer: big source model + joints → small rigged `.glb` (numpy, scipy, Pillow) |
@@ -475,6 +475,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `TASKS.md` → Needs iPhone testing.
 
 ## Gotchas
+- **iPhone's Home Screen app starts one status bar too short** (WebKit bugs 301108, 313800) and cuts off anything lower. Cured only by the page itself being
+  screen height (`@media (display-mode: standalone)` in `style.css`): never by reaching past the bottom, and never give `html` / `body` `height: 100%` or
+  `position: fixed` there. Can't be reproduced here: only the phone shows it.
 - An absolutely positioned `<canvas>` with `height: auto` uses its own pixel size, not the space between
   `top` and `bottom`: always give `#stage` an explicit width and height.
 - An element moved into the deck is detached when the deck re-renders: keep references (or park it, as `game/games.js`

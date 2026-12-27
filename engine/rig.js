@@ -80,13 +80,15 @@
     return { root: [-root[0], root[1], root[2]], rot };
   }
 
-  // Blend two poses (t = 0 gives a, 1 gives b).
+  // Blend two poses (t = 0 gives a, 1 gives b). REST: how a bone lies when a pose leaves it out, if not straight
+  // (game/fingers.js fills it in).
+  const REST = {};
   function blendPoses(a, b, t) {
     const rot = {};
     const names = new Set([...Object.keys(a.rot || {}), ...Object.keys(b.rot || {})]);
-    for (const n of names) rot[n] = q.slerp((a.rot || {})[n] || q.ident(), (b.rot || {})[n] || q.ident(), t);
+    for (const n of names) rot[n] = q.slerp((a.rot || {})[n] || REST[n] || q.ident(), (b.rot || {})[n] || REST[n] || q.ident(), t);
     return { root: v3.lerp(a.root || [0, 0, 0], b.root || [0, 0, 0], t), rot };
   }
 
-  DM.Rig = { BIPED, createSkeleton, worldMatrices, mirrorPose, blendPoses, sideSwap };
+  DM.Rig = { REST, BIPED, createSkeleton, worldMatrices, mirrorPose, blendPoses, sideSwap };
 })();

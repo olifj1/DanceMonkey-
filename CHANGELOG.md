@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.32.0 — 27 December 2026 (hands, arms and heads that move properly)
+- **She has fingers:** two joints in each finger and thumb. Her hands rest naturally curled, and the built-in moves use them: a pointing finger, fists,
+  open star hands. Mocap files with full finger data move her fingers too.
+- **Palms turn** in imported mocap files (.bvh). Clips imported before need importing again.
+- **Her arms stay out of her body** (chest, waist, hips, thighs and head, with some room for thick clothes), in every dance. Saved dances don't change:
+  it's worked out as she's drawn.
+- **Camera capture's head:** uses the whole face, takes out a steady lean, never goes further than a neck can, and keeps still when the face
+  is lost or out of the picture. Clips filmed before have a *Fix the head* button.
+
 ## 0.31.0 — 27 December 2026 (her ponytail swings)
 - **The braided ponytail moves:** it trails behind as she turns, swings through and settles, and hangs down when she tips her head. It keeps
   out of her face, shoulders and back. It works in every dance, clip and game; nothing in saved dances changes.

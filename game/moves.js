@@ -3,6 +3,7 @@
 // For now these are made in code (test moves, until real ones are cut from
 // takes): each is { id, name, beats, colour, make(b) } where b is beats into
 // the move (0 ≤ b < beats) and make returns { root: [x, 0, z], rot, air }.
+// hands: a hand shape (game/fingers.js), or a function (b, side) → [shape, how much].
 // DM.Moves.pose(move, b) puts the feet on the floor and adds `air` (jumps).
 // Every move ends where it starts, so it loops and can be repeated, except
 // `hold` moves (endings), which stay in their last pose.
@@ -109,6 +110,7 @@
     {
       id: 'test.step-touch',
       name: 'Step touch and clap',
+      hands: 'flat',
       beats: 4,
       colour: '#ffb44d',
       make(b) {
@@ -137,6 +139,11 @@
     {
       id: 'test.disco',
       name: 'Disco point',
+      hands(b, side) {
+        // Whichever hand is pointing points properly.
+        const t = (b + (side === 'R' ? 0 : 2)) % 4;
+        return ['point', smooth(t / 0.35) * smooth((2.4 - t) / 0.4)];
+      },
       beats: 4,
       colour: '#c88bff',
       make(b) {
@@ -169,6 +176,7 @@
     {
       id: 'test.arm-roll',
       name: 'Arm rolls',
+      hands: 'fist',
       beats: 4,
       colour: '#5fd6c4',
       make(b) {
@@ -190,6 +198,7 @@
     {
       id: 'test.star-jump',
       name: 'Star jumps',
+      hands: 'open',
       beats: 2,
       colour: '#ffd84d',
       make(b) {
@@ -235,6 +244,7 @@
     {
       id: 'test.robot',
       name: 'Robot',
+      hands: 'flat',
       beats: 4,
       colour: '#a0a8b8',
       make(b) {
@@ -287,6 +297,7 @@
     {
       id: 'test.clap-high',
       name: 'Clap up high',
+      hands: 'flat',
       beats: 4,
       colour: '#7be07b',
       make(b) {
@@ -305,6 +316,7 @@
     {
       id: 'test.knee-kicks',
       name: 'Knee lifts',
+      hands: 'fist',
       beats: 4,
       colour: '#ff6b6b',
       make(b) {
@@ -326,6 +338,7 @@
     {
       id: 'test.march',
       name: 'March',
+      hands: 'fist',
       beats: 4,
       colour: '#4dc3ff',
       make(b) {
@@ -365,6 +378,7 @@
     {
       id: 'test.star-pose',
       name: 'Star pose',
+      hands: 'open',
       beats: 4,
       hold: true, // a longer block holds the pose instead of starting again
       colour: '#ffe9a8',
@@ -411,8 +425,15 @@
   // A move's pose b beats in, without the floor fix (for blending first).
   function raw(move, b) {
     const n = move.beats;
-    if (move.hold) return move.make(Math.max(0, Math.min(b, n - 1e-6)));
-    return move.make(((b % n) + n) % n);
+    const at = move.hold ? Math.max(0, Math.min(b, n - 1e-6)) : ((b % n) + n) % n;
+    const p = move.make(at);
+    if (move.hands && DM.Fingers) {
+      for (const side of ['L', 'R']) {
+        const h = typeof move.hands === 'function' ? move.hands(at, side) : [move.hands, 1];
+        DM.Fingers.set(p.rot, side, h[0], h[1]);
+      }
+    }
+    return p;
   }
 
   const byId = new Map(MOVES.map((m) => [m.id, m]));

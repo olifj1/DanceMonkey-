@@ -37,6 +37,11 @@
 
     this.joints = skin.joints.map((name, i) => {
       const twist = name.startsWith(TWIST) ? name.slice(TWIST.length) : null;
+      if (DM.Fingers.is(name)) {
+        const up = nodes[nodes.findIndex((x) => x.name === name)].parent;
+        const parent = skin.joints.indexOf(nodes[up].name);
+        return { finger: name, parent, hand: this.skel.index['hand' + name.slice(-2)], offset: v3.sub(place[name], place[nodes[up].name]), inverse: skin.inverseBind[i] };
+      }
       const bone = this.skel.index[twist || name];
       if (bone === undefined) throw new Error(`This character has a bone the app doesn’t know: “${name}”.`);
       return { bone, twist, inverse: skin.inverseBind[i] };
@@ -76,6 +81,7 @@
     c.shape = DM.PieceFit.body({
       positions: m.positions, normals: m.normals, joints: m.joints, weights: m.weights, indices: m.indices, names: model.skin.joints,
     });
+    c.room = DM.ArmRoom.measure(c);
     return c;
   };
 
@@ -89,6 +95,7 @@
 
   Character.prototype.wear = function (pieces) {
     this.pieces = pieces;
+    this.room = DM.ArmRoom.measure(this, pieces.filter((p) => p.slot === 'top' || p.slot === 'legs'));
     this.drop = Math.max(0, ...pieces.map((p) => p.drop || 0));
     const close = pieces.filter((p) => p.close);
     if (!close.length && !this.changed) return;
@@ -110,7 +117,10 @@
   };
 
   // The pose for this body: the same turns, with the body moved to suit its legs.
-  Character.prototype.fit = function (pose) {
+  // Her arms are kept out of her body too (game/arm-room.js).
+  // dt: seconds since the last frame, when it's one frame after another.
+  Character.prototype.fit = function (pose, dt = 0) {
+    if (this.room) pose = DM.ArmRoom.clear(this, this.room, pose, dt > 0 ? (this.eased = this.eased || {}) : null, dt);
     const root = pose.root || [0, 0, 0];
     const off = -DM.Retarget.groundOffset(this.standard, pose); // how far the standard dancer's feet are off the floor
     const out = { root: [root[0] * this.stride, 0, root[2] * this.stride], rot: pose.rot };
@@ -128,13 +138,23 @@
     return [r[0] * s, 0, 0, r[3] * s];
   }
 
+  // How far a wrist is bent back (radians; the palm faces down in the T-pose, so back is up).
+  function bentBack(r, side) {
+    return r ? Math.asin(Math.max(-1, Math.min(1, q.rotate(r, [side === 'L' ? 1 : -1, 0, 0])[1]))) : 0;
+  }
+
   // Work out where every joint has moved the skin to. An arm's twist is shared along it:
   // the shoulder end of the upper arm doesn't twist, the wrist end of the forearm goes
   // with the hand.
   Character.prototype.update = function (mats) {
     const rot = (this.pose && this.pose.rot) || {};
+    const at = []; // each finger bone's own matrix (a finger's first bone is listed before its second)
     this.joints.forEach((j, i) => {
-      let m = mats[j.bone];
+      let m;
+      if (j.finger) {
+        const r = rot[j.finger] || DM.Fingers.relaxed(j.finger, bentBack(rot['hand' + j.finger.slice(-2)], j.finger.slice(-1)));
+        m = at[i] = m4.mul(at[j.parent] || mats[j.hand], m4.fromRT(r, j.offset));
+      } else m = mats[j.bone];
       if (j.twist) {
         const upper = j.twist.startsWith('upperArm');
         const t = twistOf(rot[upper ? j.twist : 'hand' + j.twist.slice(-2)]);

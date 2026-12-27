@@ -21,7 +21,7 @@
   const MAX_LIGHTS = 2;
   const SHADOW_SIZE = 1024;
   const RANGE = 16; // metres a shadow map can measure
-  const MAX_BONES = 24;
+  const MAX_BONES = 44; // 3 vectors each: well inside what phones allow
 
   // Bending with the skeleton: each point follows up to four bones.
   const SKIN = `

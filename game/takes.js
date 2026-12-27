@@ -35,6 +35,7 @@
     songId: (take.song && take.song.id) || null,
     projectId: take.projectId || null,
     clip: take.clip || null,
+    head: take.head || 1,
   });
 
   const Takes = {
@@ -142,8 +143,8 @@
   };
 
   // ---- Recording -------------------------------------------------------
-  function Recorder(skel, { model = 'lite', source = 'live' } = {}) {
-    this.bones = skel.bones.map((b) => b.name);
+  function Recorder(skel, { model = 'lite', source = 'live', more = [] } = {}) { // more: finger bones
+    this.bones = [...skel.bones.map((b) => b.name), ...more];
     this.model = model;
     this.source = source;
     this.times = [];
@@ -185,6 +186,7 @@
       poses: new Float32Array(this.poses),
       landmarks: new Float32Array(this.landmarks),
       duration: this.duration(),
+      head: 2, // how the head was worked out (1, or missing: before 0.32.0)
     };
   };
 

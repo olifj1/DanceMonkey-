@@ -7,8 +7,8 @@ const root = path.join(__dirname, '..');
 const ctx = { console, TextDecoder };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['engine/math.js', 'engine/rig.js', 'engine/glb.js', 'game/retarget.js', 'game/test-poses.js', 'game/moves.js', 'game/character.js']) {
-  if (f === 'game/character.js') ctx.DM.Renderer = { MAX_BONES: 24 };
+for (const f of ['engine/math.js', 'engine/rig.js', 'engine/glb.js', 'game/head-track.js', 'game/retarget.js', 'game/test-poses.js', 'game/moves.js', 'game/fingers.js', 'game/arm-room.js', 'game/character.js']) {
+  if (f === 'game/character.js') ctx.DM.Renderer = { MAX_BONES: 44 };
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
 }
 const DM = ctx.DM;
@@ -100,6 +100,51 @@ for (const entry of lib.characters) {
   const before = JSON.stringify(p);
   c.fit(p);
   ok(JSON.stringify(p) === before, `${entry.id}: fitting leaves the dance alone`);
+  // Fingers: two bones each, and a fist brings every fingertip near the palm.
+  ok(['L', 'R'].every((s) => DM.Fingers.all(s).every((f) => model.skin.joints.includes(f))), `${entry.id}: all ten fingers have bones`);
+  c.shape = { positions: mesh.positions, main: Array.from({ length: n }, (_, i) => model.skin.joints[mesh.joints[i * 4 + [0, 1, 2, 3].reduce((a, k) => (mesh.weights[i * 4 + k] > mesh.weights[i * 4 + a] ? k : a), 0)]]) };
+  c.room = null;
+  const reach = (shape, side) => {
+    const pose = DM.TestPoses.tpose();
+    DM.Fingers.set(pose.rot, side, shape);
+    const mats = DM.Rig.worldMatrices(c.skel, c.fit(pose));
+    c.update(mats);
+    const wrist = Array.from(mats[c.skel.index['hand.' + side]].slice(12, 15));
+    let far = 0;
+    for (let i = 0; i < n; i++) {
+      if (!/^(index|middle|ring|pinky)2/.test(c.shape.main[i]) || !c.shape.main[i].endsWith(side)) continue;
+      const p = [0, 0, 0];
+      for (let k = 0; k < 4; k++) for (let r = 0; r < 3; r++) {
+        const j = mesh.joints[i * 4 + k] * 12 + r * 4;
+        p[r] += mesh.weights[i * 4 + k] * (c.bones[j] * mesh.positions[i * 3] + c.bones[j + 1] * mesh.positions[i * 3 + 1] + c.bones[j + 2] * mesh.positions[i * 3 + 2] + c.bones[j + 3]);
+      }
+      far = Math.max(far, Math.hypot(p[0] - wrist[0], p[1] - wrist[1], p[2] - wrist[2]));
+    }
+    return far;
+  };
+  for (const s of ['L', 'R']) ok(reach('fist', s) < 0.75 * reach('open', s), `${entry.id}: the ${s} hand makes a fist (${reach('fist', s).toFixed(3)} against ${reach('open', s).toFixed(3)} m)`);
+
+  // Arms stay out of her body: an arm sent through her tummy and one pressed into her side.
+  c.room = DM.ArmRoom.measure(c);
+  const depth = (pose, room) => {
+    // How far into her slices the arm goes: what's still left to clear, as a turn.
+    const again = DM.ArmRoom.clear(c, room, pose);
+    return ['L', 'R'].reduce((m, s) => {
+      const [a, b] = [pose, again].map((p) => p.rot['upperArm.' + s] || [0, 0, 0, 1]);
+      return Math.max(m, 2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))));
+    }, 0);
+  };
+  const { arm } = DM.Moves.helpers;
+  for (const [name, up, lo] of [['through her tummy', [0.05, -1, 0.05], [-0.95, 0.1, 0.1]], ['pressed to her side', [-0.15, -1, 0], [-0.1, -1, 0]], ['behind her', [0.05, -0.9, -0.3], [-0.9, -0.1, 0.2]]]) {
+    const pose = DM.TestPoses.stand();
+    arm(pose.rot, 'L', up, lo);
+    const was = depth(pose, c.room);
+    const left = depth(DM.ArmRoom.clear(c, c.room, pose), c.room);
+    ok(was > 0.08 && left < 0.06, `${entry.id}: an arm ${name} comes out (${was.toFixed(2)}, then ${left.toFixed(2)} rad to go)`);
+  }
+  const free = DM.TestPoses.tpose();
+  ok(DM.ArmRoom.clear(c, c.room, free) === free, `${entry.id}: arms already clear are left alone`);
+
   // Twisting the hand twists the wrist end of the forearm with it.
   const hand = { root: [0, 0, 0], rot: { 'hand.L': DM.Math.q.axisAngle([1, 0, 0], 1.2) } };
   c.fit(hand);

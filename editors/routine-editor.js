@@ -501,6 +501,7 @@
       App.emit('project');
     }
     await DM.Routines.loadTakes(r);
+    if (!active || routine !== r) return; // another screen has the music now
     await App.chooseDance('routine:' + r.id);
     await App.chooseSong(r.songId || null);
     if (!active || routine !== r) return; // left, or another one opened, while loading

@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.43.0** (see `CHANGELOG.md`).
+Current version: **0.44.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -64,6 +64,7 @@ Current version: **0.43.0** (see `CHANGELOG.md`).
 | `game/head-track.js` | `DM.HeadTrack`: the head from a camera's face points (`fit`, `level`, `Tracker`) |
 | `game/swing.js` | `DM.Swing`: hair that swings: finds a piece's tail (`tail`), a chain of 5 links with its own bones (`step`, `bones`) |
 | `game/wardrobe.js` | `DM.Wardrobe`: her look (colours, what she wears) and the pieces (`SLOTS`, `dress`, `setColour`, `importFile`, `wear`, `refit`, `update`, `remove`) and outfits (`outfits`, `putOn`, `keepOutfit`, `updateOutfit`, `removeOutfit`); event `wardrobe` |
+| `game/dance-dancer.js` | `DM.DanceDancer`: the usual dancer and dances with their own (`show`, `sign`, `own`, `asUsual`, `makeUsual`); event `dance-dancer` |
 | `game/dancers.js` | `DM.Dancers`: who dances — a character from `characters/library.json` or the shape avatar; `body`, `ready`, `choose` |
 | `game/lights.js` | `DM.Lights`: saved lights (`list`, `lighting`, `add`, `change`, `remove`, `uses`, `base`, `dressing`); event `lights` |
 | `game/lighting-data.js` | `DM.LightingData`: `complete` a lighting object; `saved`: the one shared lighting from before 0.25.0 (read only) |
@@ -205,7 +206,11 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Making one:** `python3 tools/rig_character.py SOURCE.glb characters/x.joints.json characters/x.glb`. The source models aren't in the repo.
   The native dancer's joints are in the space of the first model (with hair, 1.65 m tall); `place` in her joints file puts the hairless base there.
 
-- **Look:** one per character, the same in every dance. `Dancers.load` awaits `Wardrobe.dress` so she's never seen undressed. Recolouring
+- **A dancer for each dance** (`dance.dancer`, `game/dance-dancer.js`): a dance has the usual dancer until something is changed inside it; then it keeps a set of clothes of its own,
+  following a saved look (`id`) while worn as saved. The wardrobe only knows what's worn *now*: `show(dance)` puts it on (quietly: `putOn(o, true)`), the usual one waits in
+  `look.usual`. Anything that changes what's worn must end in `W.onChange` (`save()` does). Only clothes, hair and colours so far; when there are more characters, which one dances goes in
+  `dance.dancer` too.
+- **Look:** what's worn now, one per character. `Dancers.load` awaits `Wardrobe.dress` so she's never seen undressed. Recolouring
   repaints the whole texture on the CPU (`Paint.repaint`, a table per zone), only when a colour changes.
 - **Pieces** are unskinned `.glb` files in the **source model's** space (A-pose, feet on y = 0), which is also the body mesh's own space, so
   they share her bones and bind matrices. `weights` blends the nearest body points allowed for the slot (`FOLLOWS`: a skirt never
@@ -476,7 +481,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   5. **Tools for us are in the dev menu** (`editors/dev-menu.js`, `DM.Dev.add`; opened by the version number on the start screen), never on people's screens: backup, space, updates.
   6. **Every dance is the same card** in one list, built in or not.
   7. **Everything about a show belongs to the dance:** moves, music, dancer, lights, cameras; backdrops and clothes packs when they come.
-- **Dance list** (`game/dance-ui.js`, `#dance-ui`, mode `dance`): sets `state.covered` (the scene isn't drawn) and draws each card with `App.snapshot`. Opening a built-in dance
+- **Dance list** (`game/dance-ui.js`, `#dance-ui`, mode `dance`): sets `state.covered` (the scene isn't drawn) and draws each card with `App.snapshot`, in its own dancer's clothes (kept in `drawn` while nothing changed). Opening a built-in dance
   makes the player's version of it (`DM.Dances.mine`, a routine with `from`); `DM.Dances.prune` forgets it again if nothing was changed (`KEEP` says what counts: add new
   per-dance fields there). A version takes the original's place in the list; copies of it lose `from`.
 - **Dance screen** (`editors/routine-editor.js`): watching and changing are one screen with one bar; the pencil (`editing`) only swaps what's under it. `begin({ edit })` before

@@ -250,8 +250,8 @@ tracker's hand model needs hands large in the picture, so probably only close up
 - **The avatar's part sliders:** default, kept for the shape avatar, moved one level down.
 
 ### Layout, agreed 28 Dec 2026
-The owner's rules are in `CLAUDE.md` → Interface. Done in 0.43.0: one screen for watching and changing, fixed button places, one card for every dance, the dev menu. Next: a dancer for
-each dance (0.44.0). Later: backdrops, clothes packs by style (street, ballet) and songs to match, each chosen per dance.
+The owner's rules are in `CLAUDE.md` → Interface. Done in 0.43.0: one screen for watching and changing, fixed button places, one card for every dance, the dev menu. A dancer for
+each dance: done in 0.44.0. Later: backdrops, clothes packs by style (street, ballet) and songs to match, each chosen per dance.
 
 ## Plan of works: projects, clip recording and two-phone capture (agreed 14 Dec 2026)
 Goal: make data the owner can trust, easily — record a song bit by bit, from two phones at once, with the result

@@ -48,7 +48,7 @@
   function bar(barEl) {
     const shapes = DM.Dancers.isShapes();
     barEl.append(
-      DM.Deck.titleBlock('Dancer', shapes ? 'Tap a part to change it' : 'In every dance'),
+      DM.Deck.titleBlock('Dancer', shapes ? 'Tap a part to change it' : DM.DanceDancer.own() ? 'Just this dance' : 'Your usual one'),
       seg([['stand', 'Stand'], ['tpose', 'T-pose'], ['dance', 'Moves']], App.state.pose, (v) => {
         if (v !== 'dance') {
           DM.MovePicker.stop();
@@ -114,6 +114,23 @@
               DM.Sheet.render();
             },
           }));
+        }
+        const dance = DM.DanceDancer.open();
+        if (dance && !DM.Dancers.isShapes()) {
+          const own = DM.DanceDancer.own();
+          b.append(section('In this dance'), el('p', 'hint', own
+            ? 'This dance has its own dancer. Changes here don’t touch your other dances.'
+            : 'This dance has your usual dancer. Change something and it gets its own.'));
+          if (own) {
+            const done = (what) => async () => {
+              await what();
+              DM.Sheet.close();
+            };
+            b.append(
+              button('Make this my usual dancer', 'btn wide', done(DM.DanceDancer.makeUsual), 'check'),
+              button('Back to my usual dancer', 'btn wide', done(DM.DanceDancer.asUsual), 'reset')
+            );
+          }
         }
         if (!DM.Dancers.isShapes()) {
           b.append(
@@ -238,7 +255,7 @@
       App.select(null);
       DM.Editors.render();
     }
-    if (what === 'wardrobe') DM.Editors.render();
+    if (what === 'wardrobe' || what === 'dance-dancer') DM.Editors.render();
     if (what === 'select') {
       const part = App.state.selected && App.partById(App.state.selected);
       if (part) partSheet(part);

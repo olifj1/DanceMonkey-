@@ -1506,6 +1506,45 @@ with sync_playwright() as p:
             print(f'{name}: cameras ->', cams)
             if cams != [['Dance cam', True], ['Free cam', False], ['Dance cam', True]]:
                 problems.append(f'{name}: cameras wrong: {cams}')
+            # A dancer for each dance: changing it inside this dance changes only this dance, its card shows it, a saved
+            # look it follows changes with it, and the usual dancer comes back outside. It is still so after a reload.
+            page.locator('.deck-tab', has_text='Dancer').click()
+            page.wait_for_timeout(600)
+            said = "document.querySelector('#deck-bar .bar-title p').textContent"
+            worn = "[DM.Wardrobe.wears('builtin.high-tops'), DM.Wardrobe.wears('builtin.varsity-jacket'), DM.Wardrobe.look().colours.skin || null]"
+            who = [page.evaluate(said)]
+            page.evaluate("async () => { const W = DM.Wardrobe; await W.wear('builtin.high-tops', true); W.setColour('skin', '#764630'); }")
+            page.wait_for_timeout(500)
+            who += [page.evaluate(said), page.evaluate("!!DM.Project.active().dancer")]
+            page.evaluate("DM.Wardrobe.keepOutfit('Street', DM.Dressing.photo())")
+            who.append(page.evaluate("DM.Project.active().dancer.id === DM.Wardrobe.outfits().list[0].id"))
+            page.locator('.deck-tab', has_text='Dance').first.click()
+            page.wait_for_timeout(800)
+            page.click('#scene-back')
+            page.wait_for_timeout(3000)
+            who.append(page.evaluate(worn))
+            page.evaluate("DM.App.setMode('dancer')")
+            page.wait_for_timeout(600)
+            who.append(page.evaluate(worn))
+            page.evaluate("async () => { const W = DM.Wardrobe; const o = W.outfits().list[0], mine = W.dressed(); await W.putOn(o); await W.wear('builtin.varsity-jacket', true); W.updateOutfit(o.id, {}, true); await W.putOn(mine); W.setColour('skin', '#f3c19c'); }")
+            page.wait_for_timeout(500)
+            page.evaluate("DM.App.setMode('dance')")
+            page.wait_for_timeout(3000)
+            page.screenshot(path=os.path.join(OUT, f'{name}-dancers.png'))
+            page.reload()
+            page.wait_for_timeout(2500)
+            who.append(page.evaluate(worn))
+            page.locator('.dance-card').first.click()
+            page.wait_for_timeout(5000)
+            who.append(page.evaluate(worn))
+            page.evaluate("DM.DanceDancer.asUsual()")
+            page.wait_for_timeout(500)
+            who += [page.evaluate(worn), page.evaluate("!!DM.Project.active().dancer")]
+            print(f'{name}: a dancer for each dance ->', who)
+            plain, street = [False, False, None], [True, True, '#764630']
+            light = [False, False, '#f3c19c']
+            if who != ['Your usual one', 'Just this dance', True, True, plain, plain, light, street, light, False]:
+                problems.append(f'{name}: a dancer for each dance wrong: {who}')
             # Repeat keeps to a move. Slower and Mirror.
             page.evaluate("DM.Music.seek(DM.App.state.song.offset + 18 * 0.5)")
             page.wait_for_timeout(200)

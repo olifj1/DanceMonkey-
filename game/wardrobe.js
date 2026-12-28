@@ -5,7 +5,7 @@
 //   piece   { id, name, slot, blob, size, created, triangles, colour, trim, light (its white parts),
 //             fit: { size, x, y, z, loose } }; a built-in one has builtIn and file instead of blob,
 //             and only the player's changes to it are stored
-//   look    { colours: { hair, ties, skin, top, legs }, wear: [piece ids], bald?, outfits?, draft?, from? }  one per character,
+//   look    { colours: { hair, ties, skin, top, legs }, wear: [piece ids], bald?, outfits?, draft?, from?, usual? }  one per character,
 //           in 'dancemonkey.look.v1' as { version, looks: { [characterId]: look } }
 //   outfit  { id, name, picture, wear, bald, colours (skin too: null as she came), paints: { [pieceId]: { colour, trim, light } } }
 //           called a look on screen. A whole set of clothes kept to put on again; draft is the same for what she had on before an
@@ -59,7 +59,11 @@
     if (!store.looks[id]) store.looks[id] = { colours: {}, wear: [] };
     return store.looks[id];
   }
-  const save = () => DM.Storage.write(KEY, store);
+  const save = () => {
+    const ok = DM.Storage.write(KEY, store);
+    if (W.onChange) W.onChange();
+    return ok;
+  };
 
   function load() {
     if (!loading) {
@@ -271,6 +275,11 @@
   const W = {
     SLOTS,
     look,
+    onChange: null, // called after every change to what is worn or its colours (game/dance-dancer.js)
+    save: () => DM.Storage.write(KEY, store),
+    dressed,
+    sign: (o) => sign(o, true),
+    same: (a, b) => sign(a, true) === sign(b, true),
     dress(character, id) {
       if (character !== who) {
         for (const b of built.values()) (b.parts || []).forEach((p) => who.renderer.release(p.gpu));
@@ -296,11 +305,12 @@
       const is = dressed();
       return { list, now: list.find((o) => sign(o) === sign(is, hasSkin(o))) || null, draft: l.draft || null, from: list.find((o) => o.id === l.from) || null };
     },
-    async putOn(outfit) {
-      await load();
+    // quiet: for another dance, not a choice of the player's.
+    async putOn(outfit, quiet = false) {
+      if (!quiet) await load();
       const l = look();
       // What she has on isn't kept anywhere: it stays one step away.
-      if (!W.outfits().now) l.draft = dressed();
+      if (!quiet && !W.outfits().now) l.draft = dressed();
       const o = copy(outfit);
       l.wear = o.wear.filter((id) => items.has(id));
       setBald(l, !!o.bald);
@@ -308,8 +318,7 @@
         if (o.colours[z]) l.colours[z] = o.colours[z];
         else delete l.colours[z];
       }
-      if (o.id) l.from = o.id;
-      save();
+      if (o.id && !quiet) l.from = o.id;
       for (const id of l.wear) {
         const item = items.get(id);
         const p = o.paints[id];
@@ -317,7 +326,11 @@
         Object.assign(item, p);
         put(item).catch(warn);
       }
-      emit();
+      if (quiet) W.save();
+      else {
+        save();
+        emit();
+      }
       await apply();
     },
     // null if there's no room to keep it.
@@ -421,6 +434,7 @@
         if ('fit' in patch) fit(item, b);
         else tint(item, b);
       }
+      if (W.onChange) W.onChange();
       await put(item);
       await apply();
       emit();
@@ -459,6 +473,7 @@
         if (W.wears(id)) paintHer();
       }
       put(item).catch(warn);
+      if (W.onChange) W.onChange();
     },
     async remove(id) {
       if (!items.has(id) || items.get(id).builtIn) return;

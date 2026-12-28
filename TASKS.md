@@ -3,6 +3,11 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.44.0 a dancer for each dance:**
+  1. Open a dance, *Dancer*, choose a look or change clothes. Back to the list: does only that card change?
+  2. Outside a dance, *Dancer* changes the usual one: do the other dances follow?
+  3. ⋯ on the Dancer screen: *Make this my usual dancer*, *Back to my usual dancer*.
+  4. Is the list still quick to come up with several different dancers?
 - **0.43.0 one layout:**
   1. *Pick a dance*: all cards alike? Open one: count-in, then it plays. Tap the pencil while it plays, and again.
   2. Go round all five buttons, in a dance and outside one: does anything move?

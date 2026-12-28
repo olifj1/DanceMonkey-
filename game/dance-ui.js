@@ -14,6 +14,8 @@
   const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
   let open = false; // the list is showing
+  const drawn = new Map(); // the cards' pictures, by dance
+  App.on((what) => ['wardrobe', 'dancer', 'takes'].includes(what) && drawn.clear());
   let ticket = 0; // the latest list, so slow loading can't land on another screen
   const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -59,8 +61,27 @@
       await DM.Routines.loadTakes(s.dance);
       await new Promise((r) => setTimeout(r, 0));
       if (mine !== ticket) return;
-      picture(s, cards.querySelector(`[data-dance="${s.dance.id}"] canvas`));
+      const out = cards.querySelector(`[data-dance="${s.dance.id}"] canvas`);
+      if (!out) continue;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      out.width = Math.max(2, Math.round(out.clientWidth * ratio));
+      out.height = Math.max(2, Math.round(out.clientHeight * ratio));
+      // Each in its own dancer's clothes. One that would look the same as last time isn't drawn again.
+      const shapes = DM.Dancers.isShapes();
+      const key = JSON.stringify([out.width, out.height, s.from.picture || s.dance.blocks, DM.StageSetup.of(s.dance), shapes || DM.DanceDancer.sign(s.dance)]);
+      let kept = !shapes && drawn.get(s.dance.id);
+      if (!kept || kept.key !== key) {
+        await DM.DanceDancer.show(s.dance);
+        if (mine !== ticket) return;
+        picture(s, out);
+        kept = { key, canvas: el('canvas') };
+        kept.canvas.width = out.width;
+        kept.canvas.height = out.height;
+        kept.canvas.getContext('2d').drawImage(out, 0, 0);
+        drawn.set(s.dance.id, kept);
+      } else out.getContext('2d').drawImage(kept.canvas, 0, 0);
     }
+    DM.DanceDancer.show(null);
   }
 
   // from: the built-in dance it is a version of (or itself): its level and picture.
@@ -82,10 +103,6 @@
 
   // The dancer doing a move from the dance, on the dance's own stage, beside the words.
   function picture({ dance, from }, out) {
-    if (!out) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    out.width = Math.max(2, Math.round(out.clientWidth * ratio));
-    out.height = Math.max(2, Math.round(out.clientHeight * ratio));
     let pose;
     if (from.picture) pose = DM.Moves.pose(DM.Moves.get(from.picture.moveId) || DM.Moves.IDLE, from.picture.beat);
     else {
@@ -94,7 +111,7 @@
     }
     const setup = DM.StageSetup.of(dance);
     const yaw = 0.3;
-    const aside = -0.29 * (out.width / out.height);
+    const aside = -0.24 * (out.width / out.height);
     App.snapshot(out, {
       pose,
       lighting: setup.lighting,

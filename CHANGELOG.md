@@ -3,6 +3,13 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.44.0 — 28 December 2026 (a dancer for each dance)
+- **Each dance can have its own dancer.** Change hair, clothes or skin on the *Dancer* screen inside a dance, or choose a saved look there, and only that dance changes. Dances you
+  haven't changed have your usual dancer.
+- **Follows saved looks:** a dance that wears a saved look changes when you change that look.
+- **⋯ on the Dancer screen:** *Make this my usual dancer*, or *Back to my usual dancer*.
+- **Pick a dance** shows each dance with its own dancer, and comes up faster when nothing has changed.
+
 ## 0.43.0 — 28 December 2026 (one layout)
 - **One screen for a dance:** watching and changing it are now the same screen, with the same bar in the same place. The pencil switches between them, without stopping the
   music. The separate player, with its own big buttons, is gone.

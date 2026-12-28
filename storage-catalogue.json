@@ -46,8 +46,8 @@
     "dancemonkey.games.best.v1": {
       "store": "localStorage",
       "scope": "progress",
-      "what": "Best scores in the games: { catch, face }.",
-      "writtenBy": "game/catch-game.js, game/face-game.js"
+      "what": "Best scores in games not in the app now: { catch, face } (kept, in case).",
+      "writtenBy": "game/face-game.js"
     },
     "dancemonkey.games.settings.v1": {
       "store": "localStorage",

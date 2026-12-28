@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.45.0** (see `CHANGELOG.md`).
+Current version: **0.46.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -43,8 +43,8 @@ Current version: **0.45.0** (see `CHANGELOG.md`).
 ## Layout
 | Path | What |
 |---|---|
-| `index.html` | Start screen: the artwork (`art/start-dance-break-tall.jpg`), a neon START (the song list) and a small Games button |
-| `play.html` | The scene. `?mode=dance` (the dance list), `?mode=make` (a dance: watching and changing it), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her), `?mode=library` (the Library on its own) or `?mode=game` (games, `&game=catch` or `face`) |
+| `index.html` | Start screen: the artwork (`art/start-dance-break-tall.jpg`), a neon START (the song list) and two small buttons, *Puppet* and *Dev* |
+| `play.html` | The scene. `?mode=dance` (the dance list), `?mode=make` (a dance: watching and changing it), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her), `?mode=library` (the Library on its own) or `?mode=game` (the puppet game) |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
 | `engine/glb.js` | `DM.GLB`: reads a `.glb` (`parse`: meshes, skin, nodes, images), `picture` |
@@ -92,8 +92,8 @@ Current version: **0.45.0** (see `CHANGELOG.md`).
 | `game/live.js` | `DM.Live`: one live tracking session (tracker → smoothing → pose → travel), shared by Capture and games |
 | `game/face.js` | `DM.Face`: face readings → avatar expression and head turn, mirroring, `TARGETS` and `match` for Copy the face |
 | `game/games.js` | `DM.Games`: the Games tabs; `register({ id, activate, deactivate })`, `setBusy` |
-| `game/catch-game.js` | Catch the stars (game tab): stars, hand hits, score, HUD, rounds |
-| `game/face-game.js` | Copy the face (game tab): face tracking, targets, hold bar, readings bars, rounds |
+| `game/puppet-game.js` | Puppet, the only game now: the dancer copies you live, like a mirror |
+| `game/face-game.js` | **Not loaded** (waits for dancers with faces that move; the smoke test loads it itself). Copy the face: face tracking, targets, hold bar, readings bars, rounds |
 | `game/video-process.js` | `DM.VideoProcess`: `track` a video frame by frame (Heavy model), `clean` (fill gaps, smooth both ways), `toTake` |
 | `game/db.js` | `DM.DB`: the shared IndexedDB `dancemonkey` (version 4: `takes`, `takeInfo`, `videos`, `songs`, `pieces`); `open`, `tx`, `req` |
 | `game/beat.js` | `DM.Beat`: `analyse(samples, rate)` → `{ bpm, offset, confidence }`, `TapTempo`, `position(bpm, offset, time)` |
@@ -314,10 +314,11 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Mocap licences:** CMU (`mocap.cs.cmu.edu`) is free for research and commercial use. Bandai Namco's set
   (CC BY-NC-ND), Motorica and the Cyprus dance DB are non-commercial: fine to try, never ship. AIST++ needs its
   terms checked before shipping. Built-in content must only use data we may ship.
-- **Games** (`?mode=game`): a game adds a scene layer with `App.addLayer({ update(dt, mats), casters(), draw(renderer, pulse) })`,
+- **Games** (`?mode=game`): only *Puppet* now (one game: no navigation). It shows the dancer from the front, mirrored, and sets the middle of the stage (`DM.Live.recentre`) once the whole body has been in view for a second.
+  A game that needs more: a game adds a scene layer with `App.addLayer({ update(dt, mats), casters(), draw(renderer, pulse) })`,
   frames the camera with `App.frame('behind')`, turns mirroring off, and swaps the lighting with `App.useLighting(fn)`
   (never saved; `useLighting(null)` restores). It starts the camera itself with `DM.Live` and only during a round.
-  Hands are hit-tested at 60% along the hand bone. `DM.CatchGame` has hooks for the headless test.
+  Hands are hit-tested at 60% along the hand bone.
 - **Games tabs** (`game/games.js`): `App.state.game` / `App.setGame(id)` (event `game`, kept in the URL). A game's
   `activate` sets its framing, mirroring, pose and lighting; `deactivate` stops its camera and puts them back. Only
   one runs at a time, so the games share `#game-status`, `#game-pip` and `#game-video`.
@@ -478,7 +479,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   3. **The scene as big as it can be** while the deck's controls stay easy to use, biggest when only watching.
   4. **Clean and grown-up enough for adults, playful enough for children:** one palette (the tokens), one button style (`.btn`), the neon in the accents and the stage.
      No oversized buttons, no second style for one screen.
-  5. **Tools for us are in the dev menu** (`editors/dev-menu.js`, `DM.Dev.add`; opened by the version number on the start screen), never on people's screens: backup, space, updates.
+  5. **Tools for us are in the dev menu** (`editors/dev-menu.js`, `DM.Dev.add`; opened by *Dev* on the start screen), never on people's screens: backup, space, updates.
   6. **Pick a dance:** the same card for every dance, in lists with a heading (`LISTS` in `game/dance-ui.js`): came with the app, my dances; later downloaded ones, and filters. Its own
      bottom bar: Customise dancer, New dance, Library.
   7. **Everything about a show belongs to the dance:** moves, music, dancer, lights, cameras; backdrops and clothes packs when they come.
@@ -525,7 +526,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   saved, that starting the camera offline gives a friendly message (tracker hosts are blocked in the test),
   that a saved take is listed and dances in Play, that the Lighting tab opens a lamp and saves a mirrored move,
   that an avatar saved before a redesign is kept and can be swapped back, the capture screen, and that the
-  CMU sample imports and dances, a game round (a star at the hand scores, no mirroring), switching to Copy the face and scoring three faces, and video processing (walks `tools/fixtures/test-clip.webm`
+  CMU sample imports and dances, the puppet game (frames pushed by hand), Copy the face (loaded by the test) scoring three faces, and video processing (walks `tools/fixtures/test-clip.webm`
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Library’s Songs (tempo edit saved and reset, a
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a

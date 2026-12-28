@@ -129,7 +129,7 @@
     time: 0, // seconds into the take
     livePose: null, // latest pose from the camera
     face: null, // latest face from the camera: { expression, head } (pose 'face')
-    game: 'catch', // which game is open in game mode
+    game: 'puppet', // which game is open in game mode
     songId: null, // the music playing with the dance (null: none)
     song: null, // that song's details (bpm, offset …)
     liveMirror: true, // show the camera pose like a mirror

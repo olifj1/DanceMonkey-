@@ -64,7 +64,7 @@
         return b;
       })
     );
-    document.body.classList.toggle('no-tabs', App.alone());
+    document.body.classList.toggle('no-tabs', App.alone() || tabsEl.children.length < 2);
   }
 
   function setAccent(colour) {

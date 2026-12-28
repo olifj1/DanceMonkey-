@@ -3,6 +3,12 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.46.0 puppet and the start screen:**
+  1. Start screen → *Puppet* → *Start*, stand the phone up and step back. Does the dancer copy you, on the side you expect (like a mirror)? Upright and sideways.
+  2. Is it quick enough to feel like you're moving the dancer? How far back do you have to stand?
+  3. Walk out of view and come back somewhere else: does the dancer start from the middle again?
+  4. Does the phone stay awake, and does *Stop* (and leaving) turn the camera off?
+  5. *Dev* on the start screen opens the dev menu.
 - **0.45.0 simpler watching, fuller editing:**
   1. Open a dance: is watching simple enough, and the dancer big enough? Upright and sideways.
   2. The person button: choose another look while it plays.
@@ -14,7 +20,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   2. Outside a dance, *Dancer* changes the usual one: do the other dances follow?
   3. ⋯ on the Dancer screen: *Make this my usual dancer*, *Back to my usual dancer*.
   4. Is the list still quick to come up with several different dancers?
-- **0.43.0 dev menu:** start screen → the version number → *Make a backup*.
+- **0.43.0 dev menu:** start screen → *Dev* → *Make a backup*.
 - **0.42.0 cameras:**
   1. *Dance* screen: tap the lowest strip, *Add camera*, *Close up*. Move the playhead on, *Add camera*, move the picture with your fingers, *Use the view I see now*.
   2. Play it there and on the dance screen: do the cuts land on the beat, and is the dancer clear of the controls?
@@ -26,7 +32,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   3. Are the thin tracks easy to hit with a finger, upright and sideways?
   4. Does it still run smoothly while lights are blending?
 - **0.40.0 backup (please do this one soon):**
-  1. Dev menu (the version number on the start screen) → *Make a backup* → *Save it* → *Save to Files*. Does the share sheet open, and is the file in Files?
+  1. *Dev* on the start screen → *Make a backup* → *Save it* → *Save to Files*. Does the share sheet open, and is the file in Files?
   2. *Put a backup back*, choose that file, *Add to what's here*: it should say nothing needed adding.
   3. With filmed videos switched on: does it cope with their size?
   4. Only when 1 and 2 work: it is safe to delete and add the app again (for the new icon), then put the backup back.
@@ -81,24 +87,24 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   5. An older filmed clip: open it in the Library and press *Fix the head*.
   6. Does everything still draw (the hands need more from the graphics chip), and is it as smooth as before?
 - **0.31.0 swinging ponytail:**
-  1. **My dancer → Hair → Braided ponytail**, then **Dance**. Does the swing look right: too floppy, too stiff, too slow?
+  1. **Customise dancer → Hair → Braided ponytail**, then **Dance**. Does the swing look right: too floppy, too stiff, too slow?
   2. A dance with a spin or star jumps, and a mocap clip: does the hair go through her face, hood or back anywhere?
   3. Pause mid-dance: the hair settles. Jump to another move: it doesn't fly across the stage.
 - **0.30.0 jacket, tee, cargo trousers, ponytail:**
-  1. **My dancer → Top:** put on *Varsity jacket*, then *Flash tee*. Tap each again to change *Colour* and *Trim*. Any lag?
+  1. **Customise dancer → Top:** put on *Varsity jacket*, then *Flash tee*. Tap each again to change *Colour* and *Trim*. Any lag?
   2. **Legs → Cargo trousers** and **Hair → Braided ponytail**, with the high-tops. Change her skin colour: the partings follow.
   3. Dance in each top with big arm moves and a mocap clip. Armpits, sleeve hems and waist tidy? Does the ponytail go through the
      jacket's hood or her shoulder too much (it doesn't swing yet)?
   4. A whole dance with everything on: still smooth?
 - **0.29.0 new base, hair and trainers:**
   1. Open the app: she still has her space buns, and any trousers and colours you'd chosen. The new face: do you like it?
-  2. **My dancer → Hair:** change *Hair colour* and *Hair ties*; try *No hair*, then *Space buns* again.
+  2. **Customise dancer → Hair:** change *Hair colour* and *Hair ties*; try *No hair*, then *Space buns* again.
   3. **Shoes → High-tops:** put them on with and without the trousers; tap again to change both colours.
   4. Play a whole dance with hair, trousers and trainers on. Smooth? Anything poking through at the hairline, ears or ankles?
 - **0.28.1 stiff head:** play the mocap clip that showed the warping. Does her face keep its shape? Do her neck and chin look right when
   she looks down or far to the side? (If she looks unchanged, close the app fully and open it again.)
 - **0.28.0 dance trousers:**
-  1. **My dancer → Legs → Dance trousers.** Tap again to change *Colour* and *Trim*. Any lag?
+  1. **Customise dancer → Legs → Dance trousers.** Tap again to change *Colour* and *Trim*. Any lag?
   2. Do they sit at the right height now, and are the waistband and cuffs tidy close up?
   3. Watch her in *Dance* and in a whole dance, from the front, back and sides. Does anything show through?
   4. The dance cards show them. Close and reopen the app: kept.
@@ -111,7 +117,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   6. **Add to routine** from a clip with and without music. **Delete** one that's in a dance: it says so, and the block goes.
   7. Library → **Songs**: play, *Use*, add a song, fix a beat, as before.
 - **0.26.0 dressing the dancer:**
-  1. Start screen → **My dancer** opens her straight away; the house goes back. *Start* → **Dancer** opens the same place; ‹ goes
+  1. *Start* → **Dancer** opens the same place; ‹ goes
      back to the dances.
   2. Change her hair, hair ties, skin, top and leggings. Any lag after a tap? Try the rainbow circle and drag about in it.
   3. Go back to the dances: every card shows her new look. Play one, and open the studio: the same.
@@ -136,7 +142,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   5. Do her feet stay on the floor and not slide more than before?
   6. **Old takes and routines** still play properly on her.
   7. Avatar → *Shapes* brings back your own avatar unchanged; *Dancer* brings her back. The choice is kept after closing the app.
-  8. *Catch the stars*: do the stars at her hands count? *Copy the face* shows the block figure (expected).
+  8. (*Catch the stars* and *Copy the face* are out of the app since 0.46.0.)
   9. Works with the phone in aeroplane mode after opening it once online.
 - **0.23.0 the Dance layer:**
   1. **START** opens *Pick a dance*. Each card shows your dancer. Portrait and landscape; scrolling is smooth.
@@ -209,17 +215,6 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
      do (your left on the screen's left). 60 s, then your score and best. Play again / Home.
   5. Try reaching high (or jumping) for the high stars. Is the reach distance fair? Too easy / too hard? Speed OK?
   6. Re-add the app to the Home Screen to see the new neutral icon.
-
-- **0.6.0 Copy the face:**
-  1. Start page → Games → tap **😜 Copy the face**. The avatar's face fills the view; it now has a mouth and eyebrows.
-  2. Start (internet the first time: the face tracker downloads once). Hold the phone or prop it close. The avatar
-     copies you like a mirror: blink, wink, open your mouth, smile, pucker, raise and lower your eyebrows, turn your head.
-  3. **Check the sides:** wink your right eye — the avatar's eye on the *same side of the screen* should close.
-     Turn your head to your right — the avatar should turn to the same side of the screen. Tell me if either is backwards.
-  4. Pull each face shown; the bars fill as you get closer and the big bar fills while you hold it. Which faces are too
-     hard or too easy? (Try *Easier*.) Skip works; a face is skipped after 10 s. 60 s → score and best.
-  5. Tabs hide during a round and come back after. Switch back to Catch the stars: it still works as before.
-  6. Make → Avatar: the new Mouth and Eyebrow parts can be coloured, sized and moved like any other part.
 
 - **0.7.0 video, then process:**
   1. Make → Capture → Start camera. Under Record choose **Video, then process**. Record a short dance (10–20 s) and stop.
@@ -330,7 +325,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
 ## Next
 *Plan of works: layers, characters and wardrobe* in `docs/PLAN.md`, in order. Each step is its own PR (I, the Dance layer, is done):
 1. **J. Importing characters, the rest:** importing your own on the phone, SideScroll characters. (The native dancer is in.)
-2. **Her face:** blinking and mouth shapes, so she can smile and play *Copy the face*. Bald head and separate hair from the
+2. **Her face:** blinking and mouth shapes, so she can smile and *Copy the face* (`game/face-game.js`, not loaded) can come back. Bald head and separate hair from the
    model maker (see L).
 3. **L. The wardrobe:** rows, items, colours and hiding rules from SideScroll; stand-in clothes.
 4. **M. The dressing screen.**
@@ -364,6 +359,6 @@ Other tasks, not in the plan's order:
 
 ## Later
 - Song sections (Intro / Verse / Chorus) marked on the song itself.
-- Puppet mode and gesture buttons for players in Play.
+- Gesture buttons for players (puppet mode: done in 0.46.0). Puppet ideas: music, choosing the dancer and lights there, recording what you did.
 - Swinging skirts, hood cords and loose cloth (the ponytail is done: `game/swing.js`).
 - Backing dancers. Rewards.

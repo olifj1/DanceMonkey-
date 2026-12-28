@@ -364,12 +364,12 @@
       const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#60a5fa';
       // Background: the song's length is lighter than beyond it.
       if (!this.follow) {
-        g.fillStyle = '#0f1116';
+        g.fillStyle = '#0e0b18';
         g.fillRect(0, 0, w, h);
       }
       const x0 = Math.max(0, this.xOf(this.minBeat()));
       const x1 = Math.min(w, this.xOf(total));
-      g.fillStyle = this.follow ? 'rgba(255,255,255,0.05)' : '#161920';
+      g.fillStyle = this.follow ? 'rgba(255,255,255,0.05)' : '#171327';
       g.fillRect(x0, this.ruler, Math.max(0, x1 - x0), h - this.ruler);
 
       // Waveform.

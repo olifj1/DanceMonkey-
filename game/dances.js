@@ -4,6 +4,7 @@
 //
 //   DM.Dances.list()       a promise of the built-in dances
 //   DM.Dances.mine(dance)  the player's copy of it, made the first time
+//   DM.Dances.prune(list)  forget copies that are still the same as the original (one is made on opening a dance)
 //   DM.Dances.version(dance)  that copy if there is one, or null: it takes the original's place in the list
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -44,5 +45,14 @@
     return r;
   }
 
-  DM.Dances = { list, mine, version };
+  const KEEP = ['blocks', ...DM.Cues.TRACKS, 'look', 'lighting', 'songId', 'name', 'dancer'];
+  const sign = (r) => JSON.stringify(KEEP.map((k) => (Array.isArray(r[k]) && !r[k].length ? null : r[k] || null)));
+  function prune(all) {
+    for (const d of all) {
+      const v = version(d);
+      if (v && sign(v) === sign(d)) DM.Routines.remove(v.id);
+    }
+  }
+
+  DM.Dances = { list, mine, version, prune };
 })();

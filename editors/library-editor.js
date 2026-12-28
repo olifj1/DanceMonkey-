@@ -29,12 +29,13 @@
     if (tab === 'cameras' && id !== 'cameras') noCamera();
     tab = id;
     DM.Sheet.close();
+    DM.Deck.refreshTabs();
     DM.Editors.render();
   }
 
   const showing = () => DM.Editors.isOpen('library') || (App.state.mode === 'library' && DM.Deck.isOpen('own-library'));
   DM.Library = {
-    isOpen: (id) => showing() && tab === id,
+    isOpen: (id) => showing() && (id === undefined || tab === id),
     open(id) {
       if (showing()) show(id);
       else {

@@ -199,6 +199,7 @@
     render,
     // Pull the camera back so the lamps are in view (they hang above and in front).
     enter: () => App.frame('rig'),
+    again: () => App.frame('rig'),
     leave: () => {
       App.selectLight(null);
       App.frame('dancer');

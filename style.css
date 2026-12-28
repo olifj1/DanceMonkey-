@@ -9,26 +9,26 @@
  */
 
 :root {
-  --bg: #15171d;
-  --scene: #1b1d24;
-  --surface: #1d2028;
-  --surface-2: #272b35;
-  --surface-3: #333845;
-  --surface-4: #424858;
-  --nav: #101216;
-  --popup: #252933;
+  --bg: #110e1c;
+  --scene: #0e0b18;
+  --surface: #1a1628;
+  --surface-2: #262138;
+  --surface-3: #332d4a;
+  --surface-4: #453d63;
+  --nav: #110e1c;
+  --popup: #231e36;
   --line: rgba(255, 255, 255, 0.1);
   --line-2: rgba(255, 255, 255, 0.18);
   --text: #f6f7fb;
-  --text-2: #c3c8d4;
-  --text-3: #8f95a5;
+  --text-2: #c8c4d8;
+  --text-3: #9791ad;
   --accent: #60a5fa;
   --accent-ink: #0d0f14;
   --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
   --show: #60a5fa;
   --danger: #ff6b6b;
   --ok: #3ddc97;
-  --glass: rgba(24, 26, 34, 0.66);
+  --glass: rgba(26, 21, 42, 0.66);
   --r-sm: 10px;
   --r: 14px;
   --r-lg: 22px;
@@ -132,7 +132,7 @@ body.studio, body.game, body.dance { position: fixed; inset: 0; overflow: hidden
 :root { --mini-deck-h: 168px; }
 @media (orientation: landscape) and (max-height: 500px) { :root { --mini-deck-h: 138px; } }
 body.theatre .deck, body.dance .deck, body.dance .scene-top { display: none; }
-body.theatre #stage, body.theatre .scene-ui, body.dance #stage, body.dance .scene-ui { width: 100%; height: 100%; }
+body.theatre #stage, body.theatre .scene-ui { width: 100%; height: 100%; }
 body.mini #stage, body.mini .scene-ui { width: 100%; height: calc(100% - var(--mini-deck-h) - var(--safe-b)); }
 body.mini .deck {
   top: auto;
@@ -873,7 +873,7 @@ body.home {
   text-decoration: none;
 }
 .start-games .icon { width: 16px; height: 16px; }
-.version { margin: 0; text-align: center; color: rgba(255, 255, 255, 0.35); font-size: 11.5px; }
+.version { margin: 0; padding: 10px 20px; text-decoration: none; text-align: center; color: rgba(255, 255, 255, 0.35); font-size: 11.5px; }
 
 /* What she wears, one at a time (editors/dressing.js). */
 .wear { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -978,214 +978,54 @@ body.home {
 .duo-info { margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
 .duo-info:empty { display: none; }
 
-/* ---------- The Dance layer: the song list and the player ---------- */
-.dance-ui { position: fixed; inset: 0; z-index: 6; font-family: var(--font-round); }
-.dance-ui.listing { background: #0e0a1c; display: flex; flex-direction: column; }
-.dance-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.dance-foot {
-  flex: none;
-  display: flex;
-  gap: 8px;
-  padding: 10px calc(var(--safe-r) + 12px) max(calc(var(--safe-b) - 6px), 12px) calc(var(--safe-l) + 12px);
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  background: #171129;
+/* ---------- The dance list ----------
+   Laid out like every other screen: the same buttons in the same places, over the same dark. */
+.dance-ui { position: fixed; inset: 0; z-index: 6; background: var(--bg); display: flex; flex-direction: column; }
+.dance-head { flex: none; display: flex; align-items: center; gap: 14px; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 14px) 12px calc(var(--safe-l) + 12px); }
+.dance-head h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.dance-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px calc(var(--safe-r) + 14px) 18px calc(var(--safe-l) + 14px); }
+.dance-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
+@media (orientation: landscape) {
+  /* The buttons stay at the bottom right, as in a dance. */
+  .dance-ui { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--deck-w) + var(--safe-r)); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .dance-scroll { grid-column: 1; grid-row: 1 / -1; padding-top: calc(var(--safe-t) + 12px); padding-right: 14px; }
+  .dance-head { grid-column: 2; grid-row: 1; padding-left: 14px; }
+  .dance-ui .deck-nav { grid-column: 2; grid-row: 3; border-left: 1px solid var(--line-2); }
 }
-.dance-foot-btn {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 60px;
-  padding: 6px 4px;
-  border: 0;
-  border-radius: 18px;
-  background: none;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 13px;
-  line-height: 16px;
-  font-weight: 700;
-}
-.dance-foot-btn.main { background: var(--accent); color: #071420; }
-.dance-foot-btn:active { transform: scale(0.98); }
-@media (orientation: landscape) and (max-height: 500px) {
-  .dance-foot { justify-content: center; padding-top: 7px; }
-  .dance-foot-btn { flex: 0 1 220px; flex-direction: row; gap: 9px; min-height: 44px; font-size: 15px; }
-}
-.dance-ui.playing { pointer-events: none; }
-.dance-list {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: calc(var(--safe-t) + 14px) calc(var(--safe-r) + 16px) 20px calc(var(--safe-l) + 16px);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.dance-head { display: flex; align-items: center; justify-content: space-between; }
-.dance-head h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
-.dance-list h2 { margin-top: 12px; font-size: 21px; font-weight: 800; }
-.dance-round {
-  flex: none;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: #1d1833;
-  color: var(--text);
-  display: grid;
-  place-items: center;
-}
-.dance-cards, .dance-mine { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 14px; }
-.dance-mine { gap: 10px; }
-.dance-backup { display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 12px 18px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px; background: none; color: #bdb8d2; text-align: left; }
 .ask-progress { height: 10px; border-radius: 5px; background: var(--surface-3); overflow: hidden; margin-top: 14px; }
 .ask-progress i { display: block; height: 100%; width: 0; border-radius: 5px; background: var(--accent); transition: width 0.2s; }
 .dance-none { color: var(--text-2); }
 .dance-card {
   position: relative;
-  height: 186px;
+  height: 178px;
   padding: 0;
   border: 0;
-  border-radius: 22px;
+  border-radius: 20px;
   overflow: hidden;
-  background: #1d1833;
+  background: var(--surface);
   color: var(--text);
   text-align: left;
 }
 .dance-card-box { position: relative; display: grid; }
-.dance-card-more { position: absolute; top: 8px; right: 8px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(10, 8, 24, 0.45); color: #fff; display: grid; place-items: center; }
+.dance-card-more { position: absolute; top: 10px; right: 10px; padding: 0; }
 .dance-card canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dance-card-words { position: absolute; left: 18px; bottom: 16px; width: 46%; display: flex; flex-direction: column; gap: 4px; font-size: 14px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
 .dance-card-words strong { font-size: 25px; line-height: 27px; font-weight: 800; }
-.dance-own { display: flex; align-items: stretch; border-radius: 20px; background: #1d1833; }
-.dance-own-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 76px;
-  padding: 8px 4px 8px 8px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  text-align: left;
-}
-.dance-own-more { flex: none; width: 54px; border: 0; background: none; color: #bdb8d2; display: grid; place-items: center; }
-.dance-own canvas { flex: none; width: 60px; height: 60px; border-radius: 14px; background: #2b2447; }
-.dance-own-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: #bdb8d2; }
-.dance-own-words strong { font-size: 18px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dance-card:active, .dance-own:active, .player-btn:active { transform: scale(0.98); }
+.dance-card:active { transform: scale(0.98); }
 
-.dance-player > * { pointer-events: auto; }
-.player-top {
-  position: absolute;
-  top: calc(var(--safe-t) + 10px);
-  left: calc(var(--safe-l) + 14px);
-  right: calc(var(--safe-r) + 14px);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  pointer-events: none !important;
-}
-.player-top > button { pointer-events: auto; }
-.player-title { flex: 1; min-width: 0; height: 48px; padding: 0; border: 0; background: none; color: var(--text); display: flex; align-items: center; justify-content: center; gap: 8px; }
-.player-title .icon { opacity: 0.6; }
-.player-title:disabled .icon { display: none; }
-.player-top h1 { min-width: 0; text-align: center; font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player-edit { height: 48px; padding: 0 16px; border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.2); background: #1d1833; color: var(--text); display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
-.player-panel {
-  position: absolute;
-  left: calc(var(--safe-l) + 12px);
-  right: calc(var(--safe-r) + 12px);
-  bottom: calc(var(--safe-b) + 12px);
-  padding: 12px 0 12px;
-  border-radius: 28px;
-  background: rgba(20, 14, 42, 0.9);
-  overflow: hidden;
-}
-.player-names { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 18px; }
-.player-names strong { font-size: 24px; line-height: 28px; font-weight: 800; white-space: nowrap; }
-.player-names span { min-width: 0; font-size: 14px; color: #cfcae2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player-strip { display: block; width: 100%; height: 112px; margin: 8px 0 12px; touch-action: none; }
-.cam-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 40px;
-  padding: 0 14px 0 11px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: var(--text);
-  font-family: var(--font-round);
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.cam-btn.free { background: var(--text); color: #120c26; }
-.player-cam { position: absolute; top: calc(var(--safe-t) + 70px); right: calc(var(--safe-r) + 14px); }
-.player-look { position: absolute; top: calc(var(--safe-t) + 70px); left: calc(var(--safe-l) + 14px); max-width: 45%; }
-.player-look span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.player-look[aria-expanded='true'] { background: var(--text); color: #120c26; }
-.player-looks { position: absolute; top: calc(var(--safe-t) + 120px); left: 0; display: flex; flex-direction: column; gap: 8px; max-height: 46%; padding: 0 8px 6px calc(var(--safe-l) + 14px); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.player-looks::-webkit-scrollbar { display: none; }
-.player-looks[hidden], .player-look[hidden] { display: none; }
-.player-looks .outfit { flex: none; width: 78px; background: rgba(20, 14, 42, 0.9); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
-.player-looks .outfit span { width: 100%; text-align: center; box-sizing: border-box; font-size: 12px; }
-/* Lighting has its own view, and dressing her looks at one part. */
-body.alone .scene-cam, body.game .scene-cam, body[data-screen='lighting'] .scene-cam, body[data-screen='avatar'] .scene-cam { display: none; }
-.player-controls { display: flex; gap: 8px; padding: 0 14px; }
-.player-btn {
-  flex: 1;
-  height: 72px;
-  padding: 0;
-  border: 0;
-  border-radius: 20px;
-  background: #352c57;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 14px;
-  font-weight: 700;
-}
-.player-btn.on { background: var(--text); color: #120c26; }
-.player-play { flex: 1.35; background: var(--accent); color: #071420; }
-.player-play .icon { width: 34px; height: 34px; }
-.player-play .icon, .dance-own .icon { fill: currentColor; }
-body.dance .toast { bottom: calc(var(--safe-b) + 250px); }
-@media (orientation: landscape) and (max-height: 500px) {
-  .player-title { justify-content: flex-start; }
-  .player-panel { display: grid; grid-template-columns: minmax(0, 1fr) 330px; column-gap: 4px; padding: 9px 0; border-radius: 24px; }
-  .player-names strong { font-size: 19px; line-height: 23px; }
-  .player-strip { margin: 5px 0 0; height: 72px; }
-  .player-cam, .player-look { top: calc(var(--safe-t) + 66px); }
-  .player-looks { top: calc(var(--safe-t) + 112px); flex-direction: row; max-height: none; max-width: 40%; }
-  .player-controls { grid-column: 2; grid-row: 1 / span 2; padding: 0 10px 0 0; gap: 6px; }
-  .player-btn { height: 72px; border-radius: 17px; font-size: 13px; }
-  body.dance .toast { bottom: calc(var(--safe-b) + 116px); }
-}
+/* ---------- Watching a dance ---------- */
+.watch-names { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 14px 7px; }
+.watch-names strong { font-family: var(--font-round); font-size: 20px; line-height: 24px; font-weight: 750; white-space: nowrap; }
+.watch-names span { min-width: 0; font-size: 13.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#watch-speed, #watch-mirror { flex: 1; }
+.cam-btn.free { background: var(--text); color: var(--accent-ink); }
 
 /* Who dances (the Avatar screen). */
 .dancer-choices { margin-bottom: 12px; min-height: 40px; }
 .dancer-choices .seg button { min-height: 40px; font-size: 15px; }
 
 /* ---------- Dressing the dancer ---------- */
-/* On its own (modes 'dancer' and 'library') there is one screen, so no row of screen buttons. */
-body.alone .deck-nav { display: none; }
-body.alone .deck-body { padding-bottom: calc(var(--safe-b) + 16px); }
 .start-more { display: flex; gap: 10px; }
-.dance-head { gap: 10px; }
-.dance-head h1 { flex: 1; min-width: 0; }
-@media (max-width: 430px) { .dance-head h1 { font-size: 27px; } }
 .slots { margin-bottom: 10px; }
 .slots button { flex: 1 1 auto; min-height: 40px; padding: 0 4px; }
 @media (orientation: landscape) { .slots button { padding: 0 2px; font-size: 12px; } }
@@ -1207,3 +1047,4 @@ body.alone .deck-body { padding-bottom: calc(var(--safe-b) + 16px); }
 .piece .icon { margin-left: auto; opacity: 0.8; }
 .hint.warn { color: #ffc46b; }
 @media (orientation: landscape) { .deck-bar .seg button { padding: 0 7px; font-size: 13px; } }
+@media (orientation: landscape) { #tl-snap span { display: none; } }

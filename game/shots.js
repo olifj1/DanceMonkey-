@@ -9,12 +9,10 @@
 //   DM.Shots.list(), get(id), add(name, how, view), rename(id, name), change(id, { how, view }), remove(id), uses(id)
 //   DM.Shots.look(shot, { at: [x, z], beats, part })   the view now: at: where the dancer is; beats: since it began; part: 0 to 1 of its block
 //   DM.Shots.viewAt(routine, beat, at, front)          what Dance cam sees (front: the view for the gaps), or null with no cameras
-//   DM.Shots.into(view, top, bottom)                   the same picture inside a part of the screen (0 to 1 from the top)
 // Event on DM.App: 'shots'. Saved in localStorage (dancemonkey.cameras.v1): { version: 1, shots: [{ id, name, how, view }] }
 (function () {
   const DM = (window.DM = window.DM || {});
   const KEY = 'dancemonkey.cameras.v1';
-  const MOST = 4; // metres: further back, a low camera would be under the curve of the wall
   const copy = (x) => JSON.parse(JSON.stringify(x));
   const v = (y, yaw, pitch, dist, fov = 0.6) => ({ yaw, pitch, dist, fov, target: [0, y, 0] });
   const READY = [
@@ -59,19 +57,7 @@
     };
   }
 
-  function into(view, top, bottom) {
-    const size = bottom - top;
-    if (size > 0.99) return view;
-    // As far back as there is room, then a wider view.
-    const dist = Math.min(Math.max(MOST, view.dist), view.dist / size);
-    const half = (Math.tan(view.fov / 2) * view.dist) / size / dist;
-    const down = (1 - (top + bottom)) * dist * half;
-    const s = Math.sin(view.pitch);
-    const up = [-s * Math.sin(view.yaw), Math.cos(view.pitch), -s * Math.cos(view.yaw)];
-    return Object.assign({}, view, { dist, fov: 2 * Math.atan(half), target: view.target.map((x, i) => x - up[i] * down) });
-  }
-
-  function viewAt(routine, beat, at, front, fit = (x) => x) {
+  function viewAt(routine, beat, at, front) {
     const list = routine.cams;
     if (!list || !list.length) return null;
     const c = DM.Cues.at(list, beat);
@@ -79,7 +65,7 @@
       const shot = block && (block.shot || Shots.get(block.id));
       if (!shot) return front;
       const beats = beat - block.beat;
-      return fit(look(shot, { at, beats, part: beats / block.beats }));
+      return look(shot, { at, beats, part: beats / block.beats });
     };
     return c.t >= 1 ? see(c.block) : mix(see(c.prev), see(c.block), c.t);
   }
@@ -114,7 +100,7 @@
       save();
     },
     uses: (id) => DM.Routines.list().filter((r) => (r.cams || []).some((b) => b.id === id)),
-    look, mix, into, viewAt,
+    look, mix, viewAt,
   };
   DM.Shots = Shots;
 })();

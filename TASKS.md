@@ -3,6 +3,12 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.43.0 one layout:**
+  1. *Pick a dance*: all cards alike? Open one: count-in, then it plays. Tap the pencil while it plays, and again.
+  2. Go round all five buttons, in a dance and outside one: does anything move?
+  3. Move the view with a finger, then tap the camera in the bar.
+  4. Start screen: tap the version number for the dev menu. Make a backup there.
+  5. Upright and sideways: is the dancer big enough, and is everything still easy to tap?
 - **0.42.0 cameras:**
   1. *Dance* screen: tap the lowest strip, *Add camera*, *Close up*. Move the playhead on, *Add camera*, move the picture with your fingers, *Use the view I see now*.
   2. Play it there and on the dance screen: do the cuts land on the beat, and is the dancer clear of the controls?
@@ -14,7 +20,7 @@ The only task list. Finished items move to `CHANGELOG.md`. The overall order is 
   3. Are the thin tracks easy to hit with a finger, upright and sideways?
   4. Does it still run smoothly while lights are blending?
 - **0.40.0 backup (please do this one soon):**
-  1. End of the dance list → *Backup* → *Make a backup* → *Save it* → *Save to Files*. Does the share sheet open, and is the file in Files?
+  1. Dev menu (the version number on the start screen) → *Make a backup* → *Save it* → *Save to Files*. Does the share sheet open, and is the file in Files?
   2. *Put a backup back*, choose that file, *Add to what's here*: it should say nothing needed adding.
   3. With filmed videos switched on: does it cope with their size?
   4. Only when 1 and 2 work: it is safe to delete and add the app again (for the new icon), then put the backup back.

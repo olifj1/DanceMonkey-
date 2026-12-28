@@ -1,7 +1,8 @@
 // The deck: the panel that shares the screen with the scene, the same size on
 // every screen (along the bottom in portrait, down the right in landscape).
-// Under it, the navigation: a button for each of the mode's screens, all in view
-// (only screens that work are registered).
+// Under it, the navigation: five buttons that never change places. In a dance: Dance, Film, Library, Dancer,
+// Lights; outside one: Dances, New, Library, Dancer, Lights (PLACES). The games have their own.
+//   DM.Deck.fillTabs(node)   the same buttons somewhere else (the dance list)
 //
 //   DM.Deck.register({ id, mode: 'make' | 'dancer' | 'library' | 'game', label, icon, accent, order?,
 //                      bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
@@ -9,7 +10,7 @@
 //              the bar shows the label
 //     render   fills the deck's body (call DM.Deck.render() to redraw, render(true) to stay where it's scrolled to)
 //     flush    the body has no padding and doesn't scroll (e.g. the timeline)
-//     enter / leave  when the screen opens / closes (also on switching modes)
+//     enter / leave  when the screen opens / closes (also on switching modes); again: its button tapped while it's open
 //   DM.Deck.open(id), DM.Deck.isOpen(id), DM.Deck.render(), DM.Deck.renderBar()
 //   DM.Deck.pick(mode, fn)  choose which screen a mode opens with (fn → id)
 //
@@ -51,19 +52,42 @@
 
   const ofMode = (mode) => screens.filter((s) => s.mode === mode).sort((a, b) => (a.order || 50) - (b.order || 50));
 
-  function buildTabs() {
-    tabsEl.replaceChildren(
-      ...ofMode(App.state.mode).map((s) => {
-        const b = el('button', 'deck-tab' + (s === current ? ' on' : ''));
+  // Outside a dance: the same places, for what isn't part of one dance.
+  const PLACES = [
+    { id: 'dances', label: 'Dances', icon: 'blocks', accent: '#60a5fa', go: () => App.state.mode !== 'dance' && App.setMode('dance') },
+    { id: 'new', label: 'New', icon: 'plus', accent: '#fb7185', go: () => DM.DanceUI.newDance() },
+    { id: 'library', label: 'Library', icon: 'folder', accent: '#34d399', go: () => place('library', 'moves') },
+    { id: 'my-dancer', label: 'Dancer', icon: 'user', accent: '#a78bfa', go: () => App.state.mode !== 'dancer' && App.setMode('dancer') },
+    { id: 'lights', label: 'Lights', icon: 'spotlight', accent: '#fbbf24', go: () => place('library', 'lights') },
+  ];
+  function place(mode, tab) {
+    if (App.state.mode !== mode) App.setMode(mode);
+    if (tab !== 'lights' && !DM.Library.isOpen('lights') && DM.Library.isOpen()) return;
+    DM.Library.open(tab);
+  }
+  const outside = () => ['dance', 'dancer', 'library'].includes(App.state.mode);
+  function here() {
+    if (App.state.mode === 'dance') return 'dances';
+    if (App.state.mode === 'dancer') return 'my-dancer';
+    return DM.Library && DM.Library.isOpen('lights') ? 'lights' : 'library';
+  }
+  function fillTabs(node) {
+    const on = outside() ? here() : current && current.id;
+    const list = outside() ? PLACES : ofMode(App.state.mode);
+    node.replaceChildren(
+      ...list.map((s) => {
+        const b = el('button', 'deck-tab' + (s.id === on ? ' on' : ''));
         b.type = 'button';
         b.dataset.screen = s.id;
         b.style.setProperty('--tab', s.accent || 'var(--accent)');
         b.append(DM.Icons.el(s.icon || 'sparkles', 22), el('span', null, s.label));
-        b.addEventListener('click', () => open(s.id));
+        b.addEventListener('click', () => (s.go ? s.go() : open(s.id)));
         return b;
       })
     );
   }
+  // (The list has its own, in its own page.)
+  const buildTabs = () => (App.state.mode === 'dance' ? tabsEl.replaceChildren() : fillTabs(tabsEl));
 
   function setAccent(colour) {
     document.documentElement.style.setProperty('--accent', colour);
@@ -84,10 +108,9 @@
       remember();
       setAccent(s.accent || '#ff5c8a');
       if (s.enter) s.enter();
-    }
-    tabsEl.querySelectorAll('.deck-tab').forEach((b) => {
-      b.classList.toggle('on', b.dataset.screen === id);
-    });
+    } else if (s.again) s.again();
+    else if (DM.Cam && DM.Cam.isFree()) DM.Cam.dance(); // its button again: the usual view
+    buildTabs();
     render();
   }
 
@@ -264,6 +287,8 @@
       screens.push(s);
     },
     open,
+    fillTabs,
+    refreshTabs: buildTabs,
     render,
     renderBar,
     titleBlock,

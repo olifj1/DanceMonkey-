@@ -3,6 +3,7 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.39.0 choose who dances:** open a dance, tap the name at the top left, tap another look. Does it change quickly, while dancing? Is the row clear of the dancer, upright and sideways?
 - **0.38.0 saved lights:**
   1. *Lights*: tap the pictures, change a lamp, *Save as new*. Use it in a second dance. Then *Library* → *Lights*, change it there: do both dances change?
   2. *Customise dancer* → ⋯ → *Lights here*.

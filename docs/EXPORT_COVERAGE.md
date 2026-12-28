@@ -21,4 +21,4 @@ when it is built it must cover every key marked **yes**.
 | `dancemonkey.look.v1` | localStorage | content | yes | The dancer's colours, which pieces she wears, and her saved outfits (each with a small picture, about 10 KB). |
 | IndexedDB `dancemonkey` → `pieces` | IndexedDB | content | yes (models can be a few MB each) | Clothes, hair, shoes and extras added from the phone. |
 | `dancemonkey.play.v1` | localStorage | local | no | Song chosen in Play. |
-| `dancemonkey.lights.v1` | content | Saved lights and which one new dances start with. |
+| `dancemonkey.lights.v1` | localStorage | content | yes | Saved lights, which one new dances start with, and the one used while customising the dancer. |

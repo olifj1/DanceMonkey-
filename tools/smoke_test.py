@@ -1386,6 +1386,26 @@ with sync_playwright() as p:
             print(f'{name}: cameras ->', cams)
             if cams != [['Dance cam', True], ['Free cam', False], ['Dance cam', True]]:
                 problems.append(f'{name}: cameras wrong: {cams}')
+            # Who dances: nothing to choose without saved looks; then a tap changes her while the dance goes on, and back.
+            who = [page.locator('.player-look').is_visible()]
+            page.evaluate('''async () => { const W = DM.Wardrobe; W.keepOutfit('Plain', DM.Dressing.photo()); await W.wear('builtin.high-tops', true); W.setColour('skin', '#764630'); }''')
+            page.wait_for_timeout(500)
+            page.locator('.player-look').click()
+            page.wait_for_timeout(300)
+            who.append(page.locator('.player-looks .outfit').all_text_contents())
+            page.screenshot(path=os.path.join(OUT, f'{name}-who.png'))
+            on = "[DM.Wardrobe.wears('builtin.high-tops'), document.querySelector('.player-look').textContent.trim(), DM.DanceUI.playState()]"
+            page.locator('.player-looks .outfit', has_text='Plain').click()
+            page.wait_for_timeout(700)
+            who.append(page.evaluate(on))
+            page.locator('.player-looks .outfit').first.click()
+            page.wait_for_timeout(700)
+            who.append(page.evaluate(on))
+            page.locator('.player-look').click()
+            who.append(page.locator('.player-looks').is_visible())
+            print(f'{name}: who dances ->', who)
+            if who != [False, ['Not saved', 'Plain'], [False, 'Plain', 'playing'], [True, 'Dancer', 'playing'], False]:
+                problems.append(f'{name}: who dances wrong: {who}')
             # Repeat keeps to a move. Slower and Mirror.
             page.evaluate("DM.Music.seek(DM.App.state.song.offset + 18 * 0.5)")
             page.wait_for_timeout(200)

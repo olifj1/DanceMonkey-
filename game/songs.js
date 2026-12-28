@@ -29,7 +29,7 @@
     const byId = new Map(rows.map((r) => [r.id, r]));
     const out = lib.map((s) => {
       const o = byId.get(s.id);
-      return o ? Object.assign({}, s, { bpm: o.bpm ?? s.bpm, offset: o.offset ?? s.offset, edited: true }) : s;
+      return o ? Object.assign({}, s, { bpm: o.bpm ?? s.bpm, offset: o.offset ?? s.offset, edited: true, came: { bpm: s.bpm, offset: s.offset } }) : s;
     });
     for (const r of rows) if (!r.builtIn) out.push(strip(r));
     return out;

@@ -88,7 +88,11 @@
         done(id);
       }],
       copy,
-      ['trash', 'Delete', async () => {
+      l.app ? ['reset', 'Back to the one in the app', async () => {
+        if (!(await DM.Ask.sure('Go back to the one in the app?', { text: 'Your changes since you published it will go.', yes: 'Go back', danger: true }))) return;
+        DM.Lights.remove(id);
+        done(id);
+      }, true] : ['trash', 'Delete', async () => {
         const used = DM.Lights.uses(id).length;
         const text = used ? `Used in ${many(used)}, which will keep looking the same.` : 'No dance uses it.';
         if (!(await DM.Ask.sure(`Delete “${l.name}”?`, { text, yes: 'Delete' }))) return;

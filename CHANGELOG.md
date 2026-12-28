@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.48.0 — 28 December 2026 (publish changes)
+- **Publish changes** takes the place of *Publish a dance*: it finds what is new or changed on your phone, you tick what should go, and it all goes in one file and one pull request.
+- **What can go:** dances, saved lights, cameras and looks, how the app's clothes fit, and the beat of the app's songs. Published lights, cameras and looks are there for everyone, in the Library and on the *Dancer* screen.
+- **You can keep changing yours:** on your phone a published light, camera or look is still yours to change and publish again, or to put back as it is in the app.
+- **The dev menu stays on the start screen:** it opens over it, comes back after each tool, and closing it leaves you there.
+
 ## 0.47.0 — 28 December 2026 (publishing a dance)
 - **Publish a dance:** in the dev menu. Choose a dance and its level, save its file, put the file on GitHub, merge the pull request that comes back, and the dance is in the app for everyone. The same way as SideScroll.
 - **Everything goes with it:** moves, clips (only the movement), music, saved lights and cameras, and its dancer. Songs and clothes added on the phone can't go this way.

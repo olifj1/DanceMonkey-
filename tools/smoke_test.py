@@ -1687,15 +1687,27 @@ with sync_playwright() as p:
                 const t = r.toTake('My clip'); await DM.Takes.save(t);
                 const d = DM.Routines.create('Kitchen dance', 'builtin.seize-the-day'); d.look = l.id;
                 DM.Routines.placeTake(d, t, 0, 8, { bpm: 120, takeFrom: 2 });
+                DM.Shots.add('Low', 'still', DM.Shots.get('low').view); await DM.Wardrobe.list(); DM.Wardrobe.keepOutfit('Party', DM.Dressing.photo());
                 d.dancer = { ...DM.Wardrobe.dressed(), wear: ['builtin.high-tops'], paints: { 'builtin.high-tops': { colour: '#ff0000', trim: null, light: null } } };
                 DM.Routines.save(); }''')
             page.goto(base + path)
             page.get_by_role('link', name='Dev').click()
             page.wait_for_timeout(1200)
             page.screenshot(path=os.path.join(OUT, f'{name}-menu.png'))
-            page.get_by_role('button', name='Publish a dance').click()
-            page.get_by_role('button', name='Kitchen dance').last.click()
-            page.locator('.ask').get_by_role('button', name='Medium').click()
+            # Closing a tool comes back to the menu; closing the menu, to the start screen.
+            page.get_by_role('button', name='Space used').click()
+            page.locator('.ask').get_by_role('button', name='Close').click()
+            page.get_by_role('button', name='Publish changes').wait_for()
+            page.locator('.ask').get_by_role('button', name='Close').click()
+            page.wait_for_url('**/index.html')
+            page.get_by_role('link', name='Dev').click()
+            page.get_by_role('button', name='Publish changes').click()
+            page.locator('.publish-list').wait_for()
+            ticks = page.locator('.publish-list .switch').all_inner_texts()
+            print(f'{name}: to tick ->', ticks)
+            if [x.split('\n')[0] for x in ticks] != ['Kitchen dance', 'Red', 'Low', 'Party']:
+                problems.append(f'{name}: the wrong things to publish: {ticks}')
+            page.locator('.publish-list').get_by_role('button', name='Medium').click()
             page.screenshot(path=os.path.join(OUT, f'{name}-how.png'))
             page.locator('.ask').get_by_role('button', name='Make the file').click()
             with page.expect_download() as got:
@@ -1704,7 +1716,7 @@ with sync_playwright() as p:
             page.screenshot(path=os.path.join(OUT, f'{name}-github.png'))
             app = os.path.join(OUT, 'published')
             shutil.rmtree(app, ignore_errors=True)
-            for f in ('content/dances.json', 'music/library.json'):
+            for f in ('content/dances.json', 'content/shared.js', 'music/library.json', 'wardrobe/library.json'):
                 os.makedirs(os.path.join(app, os.path.dirname(f)), exist_ok=True)
                 shutil.copy(os.path.join(ROOT, f), os.path.join(app, f))
             got.value.save_as(os.path.join(app, got.value.suggested_filename))
@@ -1714,7 +1726,8 @@ with sync_playwright() as p:
                 const d = DM.Dances.version(from) || DM.Dances.mine(from); await DM.Routines.loadTakes(d);
                 const p = DM.Routines.sample(d, 3.3);
                 return [all.length, [...document.querySelectorAll('#dance-ui h2')].map((h) => h.textContent).join(), document.querySelectorAll('.dance-card').length,
-                    DM.StageSetup.of(d).lighting.ambient, d.dancer.wear.join(), DM.Moves.IDLE !== null && p.rot['upperArm.L'].map((v) => v.toFixed(2)).join()]; }'''
+                    DM.StageSetup.of(d).lighting.ambient, d.dancer.wear.join(), DM.Moves.IDLE !== null && p.rot['upperArm.L'].map((v) => v.toFixed(2)).join(),
+                    d.look === DM.Lights.list().find((l) => l.name === 'Red').id, DM.Shots.list().some((s) => s.name === 'Low'), DM.Wardrobe.outfits().list.map((o) => o.name).join(), (await DM.Publish.changes()).length]; }'''
             other = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block')
             two = other.new_page()
             two.on('pageerror', lambda e, n=name: problems.append(f'{n}: another phone: {e}'))
@@ -1728,7 +1741,7 @@ with sync_playwright() as p:
             other.close()
             print(f'{name}: here and on another phone ->', seen)
             built = len(json.load(open(os.path.join(ROOT, 'content/dances.json')))['dances']) + 1
-            if seen[0] != seen[1] or seen[1][0] != built or seen[1][2] < built or seen[1][3:5] != [0.31, 'builtin.high-tops']:
+            if seen[0] != seen[1] or seen[1][0] != built or seen[1][2] < built or seen[1][3:5] != [0.31, 'builtin.high-tops'] or seen[1][6:] != [True, True, 'Party', 0]:
                 problems.append(f'{name}: the published dance is not the same: {seen}')
         if action == 'backup':
             # Everything made here goes into a file, and comes back on another phone: added to what is there, or in its place.

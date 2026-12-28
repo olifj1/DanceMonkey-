@@ -37,7 +37,7 @@
   }
 
   function menu(id, { done }) {
-    const s = S.get(id);
+    const s = S.list().find((x) => x.id === id);
     if (!s) return;
     const copy = ['copy', 'Make a copy', async () => {
       const name = await DM.Ask.name({ title: 'Name this camera', value: `${s.name} 2` });
@@ -50,7 +50,11 @@
         done(id);
       }],
       copy,
-      ['trash', 'Delete', async () => {
+      s.app ? ['reset', 'Back to the one in the app', async () => {
+        if (!(await DM.Ask.sure('Go back to the one in the app?', { text: 'Your changes since you published it will go.', yes: 'Go back', danger: true }))) return;
+        S.remove(id);
+        done(id);
+      }, true] : ['trash', 'Delete', async () => {
         const used = S.uses(id).length;
         const text = used ? `Used in ${DM.LightCards.many(used)}, which will keep it.` : 'No dance uses it.';
         if (!(await DM.Ask.sure(`Delete “${s.name}”?`, { text, yes: 'Delete' }))) return;

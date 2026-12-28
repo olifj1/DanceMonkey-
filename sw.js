@@ -46,6 +46,7 @@ const CORE_SHELL = [
   './wardrobe/dance-trousers.glb?v=2',
   './wardrobe/cargo-trousers.glb?v=1',
   './wardrobe/high-tops.glb?v=1',
+  './content/shared.js',
   './game/looks.js',
   './game/lighting-data.js',
   './game/lights.js',

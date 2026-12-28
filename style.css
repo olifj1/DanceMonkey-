@@ -1107,3 +1107,14 @@ body.mini .name-row { display: none; }
 .piece .icon { margin-left: auto; opacity: 0.8; }
 .hint.warn { color: #ffc46b; }
 @media (orientation: landscape) { .deck-bar .seg button { padding: 0 7px; font-size: 13px; } }
+
+/* Publish changes (dev menu): what to tick. */
+.publish-list { max-height: 50vh; margin-top: 12px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.publish-list h3 { margin: 14px 0 4px; font-size: 14px; color: var(--text-2); }
+.publish-list .switch { margin: 6px 0; padding: 6px 12px; }
+.publish-list .switch.dim { opacity: 0.6; }
+.publish-list small { display: block; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+.publish-dance .field { margin: 0 0 8px; }
+/* The dev menu is opened from the start screen, so that is what's behind it. */
+html.dev body::before { content: ''; position: fixed; inset: 0; z-index: 30; background: #0a031b url('art/start-dance-break-tall.jpg?v=1') center top / contain no-repeat; }
+@media (orientation: landscape) { html.dev body::before { background-position: left center; background-size: 58% auto; } }

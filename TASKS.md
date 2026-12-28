@@ -3,11 +3,12 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
-- **0.47.0 publishing a dance:**
+- **0.48.0 publish changes:**
   1. Once: on GitHub, Settings → Actions → General → Workflow permissions: *Read and write permissions* and *Allow GitHub Actions to create and approve pull requests*. (SideScroll has the same.)
-  2. *Dev* → *Publish a dance*: choose one, *Make the file*, *Save it* → *Save to Files*, *Open GitHub*, choose the file, *Commit changes*.
-  3. Does a pull request called *Publish: …* come a minute later? Merge it: is the dance under *Came with the app*?
-  4. Change that dance, publish it again: is the same one changed?
+  2. *Dev* opens over the start screen; *Close* leaves you there.
+  3. *Publish changes*: is everything you made in the list, and nothing you didn't? Tick some, *Make the file*, *Save it* → *Save to Files*, *Open GitHub*, choose the file, *Commit changes*.
+  4. Does a pull request called *Publish: …* come a minute later? Merge it and open the app again: is it all there, and gone from the *Publish changes* list?
+  5. Change a published light, publish again: is only that light in the list?
 - **0.46.0 puppet and the start screen:**
   1. Start screen → *Puppet* → *Start*, stand the phone up and step back. Does the dancer copy you, on the side you expect (like a mirror)? Upright and sideways.
   2. Is it quick enough to feel like you're moving the dancer? How far back do you have to stand?

@@ -37,6 +37,9 @@
     if (DM.App) DM.App.emit('shots');
   }
   const own = (id) => load().shots.find((s) => s.id === id) || null;
+  // Published ones (content/shared.js) are ready-made too; the player's own with the same id stands in for one (as in game/lights.js).
+  const PUBLISHED = ((DM.Shared && DM.Shared.cameras) || []).map((s) => Object.assign({}, s, { builtIn: true }));
+  const shared = (id) => PUBLISHED.find((s) => s.id === id) || null;
 
   function look(shot, { at = [0, 0], beats = 0, part = 0 } = {}) {
     const w = shot.view;
@@ -72,8 +75,8 @@
 
   const Shots = {
     KEY, HOW: [['follow', 'Follows'], ['still', 'Stays put'], ['in', 'Moves in'], ['circle', 'Circles']],
-    list: () => [...READY, ...load().shots.map((s) => Object.assign({ builtIn: false }, s))],
-    get: (id) => READY.find((s) => s.id === id) || own(id),
+    list: () => [...READY, ...PUBLISHED.filter((s) => !own(s.id)), ...load().shots.map((s) => Object.assign({ builtIn: false, app: !!shared(s.id) }, s))],
+    get: (id) => READY.find((s) => s.id === id) || own(id) || shared(id),
     add(name, how, view) {
       const s = { id: `shot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, name, how, view: copy(view) };
       load().shots.push(s);
@@ -94,7 +97,7 @@
     remove(id) {
       const s = own(id);
       if (!s) return;
-      for (const r of DM.Routines.list()) for (const b of r.cams || []) if (b.id === id) Object.assign(b, { id: null, name: s.name, shot: copy({ how: s.how, view: s.view }) });
+      if (!shared(id)) for (const r of DM.Routines.list()) for (const b of r.cams || []) if (b.id === id) Object.assign(b, { id: null, name: s.name, shot: copy({ how: s.how, view: s.view }) });
       DM.Routines.save();
       data.shots = data.shots.filter((x) => x !== s);
       save();

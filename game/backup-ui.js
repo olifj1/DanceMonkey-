@@ -1,5 +1,6 @@
 // Backup, in the dev menu (editors/dev-menu.js): make one (then the phone's own "Save to Files"), or put one back.
-//   DM.BackupUI.make(), choose() (a file to put back), last() (when, in words), save(file)
+//   DM.BackupUI.make(), choose() (a file to put back), last() (when, in words), save(file),
+//   busy() (a promise while one is put back, or null), working(title) (a card with a bar: { at(0 to 1), done() })
 (function () {
   const DM = window.DM;
   if (!DM || !DM.Backup || !DM.Ask) return;
@@ -70,13 +71,14 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
 
+  let busy = null; // putting one back
   const input = el('input', 'backup-input');
   input.type = 'file';
   input.hidden = true;
   input.addEventListener('change', () => {
     const file = input.files && input.files[0];
     input.value = '';
-    if (file) putBack(file);
+    if (file) busy = putBack(file).finally(() => (busy = null));
   });
   document.body.append(input);
 
@@ -111,5 +113,5 @@
 
   const last = () => (B.last() ? `Last backup: ${day(B.last())}` : 'No backup yet. Deleting the app deletes everything in it.');
 
-  DM.BackupUI = { make, save, choose: () => input.click(), last, putBack };
+  DM.BackupUI = { busy: () => busy, working, make, save, choose: () => input.click(), last, putBack };
 })();

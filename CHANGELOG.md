@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.47.0 — 28 December 2026 (publishing a dance)
+- **Publish a dance:** in the dev menu. Choose a dance and its level, save its file, put the file on GitHub, merge the pull request that comes back, and the dance is in the app for everyone. The same way as SideScroll.
+- **Everything goes with it:** moves, clips (only the movement), music, saved lights and cameras, and its dancer. Songs and clothes added on the phone can't go this way.
+- A dance of yours that has been published moves to *Came with the app* on your phone, and publishing it again changes the same one.
+
 ## 0.46.0 — 28 December 2026 (puppet, and a tidier start screen)
 - **Puppet:** the dancer copies you live, like a mirror. Press *Start*, step back until the camera sees all of you, and move. It takes the place of *Catch the stars*, which is gone.
 - **Start screen:** *Puppet* and *Dev* under START. *My dancer* has gone (it's *Customise dancer* on *Pick a dance*), and the dev menu has a proper button instead of hiding behind the version number.

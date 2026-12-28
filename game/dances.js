@@ -23,7 +23,10 @@
           // Before 0.38.0 a changed one was listed beside the original, so it needed a name of its own.
           const old = DM.Routines.list().filter((r) => r.from && all.some((d) => d.id === r.from && r.name === `${d.name} (mine)`));
           for (const r of old) r.name = r.name.slice(0, -7);
-          if (bare.length || old.length) DM.Routines.save();
+          // A dance published from this phone (game/publish.js) is the player's version of the one in the app now.
+          const out = DM.Routines.list().filter((r) => !r.from && all.some((d) => d.id === `dance.${r.id}`));
+          for (const r of out) r.from = `dance.${r.id}`;
+          if (bare.length || old.length || out.length) DM.Routines.save();
           return all;
         })
         .catch(() => {
@@ -41,7 +44,7 @@
     const r = DM.Routines.create(dance.name, dance.songId);
     r.from = dance.id;
     r.look = dance.look; // the same stage
-    for (const k of ['blocks', ...DM.Cues.TRACKS, 'dancer']) if (dance[k]) r[k] = JSON.parse(JSON.stringify(dance[k]));
+    for (const k of ['blocks', ...DM.Cues.TRACKS, 'lighting', 'dancer']) if (dance[k]) r[k] = JSON.parse(JSON.stringify(dance[k]));
     DM.Routines.save();
     return r;
   }

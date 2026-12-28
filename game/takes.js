@@ -45,6 +45,8 @@
       );
     },
     get(id) {
+      // Clips that came with a published dance are files in the app (game/publish.js).
+      if (/^pub-[0-9a-f]+$/.test(id)) return fetch(`content/clips/${id}.json`).then((r) => (r.ok ? r.json() : null)).then((c) => (c ? DM.Publish.clip(c) : null)).catch(() => null);
       return tx(['takes'], 'readonly', (t) => req(t.objectStore('takes').get(id)));
     },
     save(take) {

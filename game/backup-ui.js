@@ -1,5 +1,5 @@
 // Backup, in the dev menu (editors/dev-menu.js): make one (then the phone's own "Save to Files"), or put one back.
-//   DM.BackupUI.make(), choose() (a file to put back), last() (when, in words)
+//   DM.BackupUI.make(), choose() (a file to put back), last() (when, in words), save(file)
 (function () {
   const DM = window.DM;
   if (!DM || !DM.Backup || !DM.Ask) return;
@@ -45,18 +45,23 @@
     w.done();
     // iPhone only opens its share sheet straight from a tap: this one.
     if (!(await DM.Ask.card({ title: 'Your backup is ready', text: `${size(made.blob.size)}. Choose “Save to Files”, or send it to yourself.`, yes: 'Save it' }))) return null;
-    const file = new File([made.blob], made.name, { type: 'application/zip' });
+    if (await save(new File([made.blob], made.name, { type: 'application/zip' }))) B.saved();
+    return null;
+  }
+
+  // Straight from a tap: the phone's own share sheet ("Save to Files"). False if it was closed.
+  async function save(file) {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
       } catch (err) {
-        if (err.name === 'AbortError') return null; // closed without saving
+        if (err.name === 'AbortError') return false;
         download(file);
       }
     } else download(file);
-    B.saved();
-    return null;
+    return true;
   }
+
   function download(file) {
     const a = el('a');
     a.href = URL.createObjectURL(file);
@@ -106,5 +111,5 @@
 
   const last = () => (B.last() ? `Last backup: ${day(B.last())}` : 'No backup yet. Deleting the app deletes everything in it.');
 
-  DM.BackupUI = { make, choose: () => input.click(), last, putBack };
+  DM.BackupUI = { make, save, choose: () => input.click(), last, putBack };
 })();

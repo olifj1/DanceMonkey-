@@ -79,7 +79,7 @@ is gathered (short moves from CMU / Mixamo / one session with a dancer, assemble
 7. **Polish:** stages, rewards, swinging hair.
 
 **What comes next** is *Plan of works: layers, characters and wardrobe* (steps I–Q) just below. It takes over from items
-5–7 here for Learn mode, the Wardrobe, smooth bending, Project Backup and publishing built-in content.
+5–7 here for Learn mode, the Wardrobe, smooth bending, Project Backup (0.40.0) and publishing built-in content (dances: 0.47.0).
 
 ## Plan of works: layers, characters and wardrobe (24 Dec 2026)
 Goal: anyone can open the app and be dancing in two taps, with a dancer worth looking at, and find the deeper tools

@@ -25,7 +25,7 @@
       },
       cards: (on, pick) => DM.LightCards.grid({ on, pick }),
       fade: DM.Cues.FADE,
-      more: () => button('Make new lights', 'btn wide', () => DM.Editors.open('lighting'), 'plus'),
+      more: () => button('Make new lights', 'btn wide', () => DM.Library.open('lights'), 'plus'),
       set(b, id) {
         delete b.name;
         delete b.lighting;

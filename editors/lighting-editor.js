@@ -3,24 +3,14 @@
 // The left and right spotlights change together, mirrored, unless
 // "Both sides" is off. Above them, the saved lights (game/lights.js) as pictures: the dance follows the
 // one chosen; its own changes can be saved under a name, or into the light they started from.
-//   DM.LightingEditor.lamps(bodyEl)   the lamps and colours, for the Library's Lights
+//   DM.LightingEditor.forDance(bodyEl)   the open dance's lights: the Library's Lights inside a dance
+//   DM.LightingEditor.lamps(bodyEl)      only the lamps and colours, for a saved light (the Library outside one)
 (function () {
   const DM = window.DM;
   const App = DM.App;
   if (!App || !DM.Editors) return; // the scene failed to start
-  const { el, button, iconButton, row, section, slider, toggle, colourField } = DM.UI;
+  const { el, button, row, section, slider, toggle, colourField } = DM.UI;
   const { m, pc, deg2 } = DM.UI.show;
-
-  function bar(barEl) {
-    barEl.append(
-      DM.Deck.titleBlock('Lights', 'For this dance'),
-      iconButton('reset', 'Undo my light changes', async () => {
-        if (!setup().changed || !(await DM.Ask.sure('Undo your light changes?', { yes: 'Undo them' }))) return;
-        App.resetLighting();
-        DM.Editors.render();
-      })
-    );
-  }
 
   const setup = () => DM.StageSetup.of(DM.Project.active());
 
@@ -31,7 +21,8 @@
     DM.Editors.render();
   }
 
-  function render(body) {
+  // This dance's lights: follow a saved one, or change them here.
+  function forDance(body) {
     const now = setup();
     const light = DM.Lights.get(now.look);
     body.append(DM.LightCards.grid({
@@ -56,11 +47,16 @@
         DM.Editors.render();
       }, 'check'));
     }
+    keep.append(button('Undo', 'btn', async () => {
+      if (!(await DM.Ask.sure('Undo your light changes?', { yes: 'Undo them' }))) return;
+      App.resetLighting();
+      DM.Editors.render();
+    }, 'reset'));
     body.append(keep);
     lamps(body);
   }
   App.on((what) => {
-    if (what !== 'lighting' || !DM.Editors.isOpen('lighting')) return;
+    if (what !== 'lighting' || !DM.Library.isOpen('lights')) return;
     const keep = document.querySelector('.lights-keep');
     if (keep && setup().changed) keep.hidden = false;
   });
@@ -189,23 +185,6 @@
     });
   }
 
-  DM.Editors.register({
-    id: 'lighting',
-    order: 50,
-    label: 'Lights',
-    icon: 'spotlight',
-    accent: '#fbbf24',
-    bar,
-    render,
-    // Pull the camera back so the lamps are in view (they hang above and in front).
-    enter: () => App.frame('rig'),
-    again: () => App.frame('rig'),
-    leave: () => {
-      App.selectLight(null);
-      App.frame('dancer');
-    },
-  });
-
   App.on((what) => {
     if (what !== 'light-select' || !App.lampsOpen()) return;
     const light = App.state.selectedLight && App.lightById(App.state.selectedLight);
@@ -213,5 +192,5 @@
     else if (DM.Sheet.isOpen('light')) DM.Sheet.close();
     DM.Editors.render(true);
   });
-  DM.LightingEditor = { lamps };
+  DM.LightingEditor = { lamps, forDance };
 })();

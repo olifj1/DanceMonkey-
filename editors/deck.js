@@ -1,8 +1,7 @@
 // The deck: the panel that shares the screen with the scene, the same size on
 // every screen (along the bottom in portrait, down the right in landscape).
-// Under it, the navigation: five buttons that never change places. In a dance: Dance, Film, Library, Dancer,
-// Lights; outside one: Dances, New, Library, Dancer, Lights (PLACES). The games have their own.
-//   DM.Deck.fillTabs(node)   the same buttons somewhere else (the dance list)
+// Under it, the navigation: a button for each of the mode's screens. While changing a dance: Dance, Film, Library,
+// Dancer. Watching one, the deck is lower and has none (body.watching; editors/routine-editor.js).
 //
 //   DM.Deck.register({ id, mode: 'make' | 'dancer' | 'library' | 'game', label, icon, accent, order?,
 //                      bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
@@ -52,42 +51,21 @@
 
   const ofMode = (mode) => screens.filter((s) => s.mode === mode).sort((a, b) => (a.order || 50) - (b.order || 50));
 
-  // Outside a dance: the same places, for what isn't part of one dance.
-  const PLACES = [
-    { id: 'dances', label: 'Dances', icon: 'blocks', accent: '#60a5fa', go: () => App.state.mode !== 'dance' && App.setMode('dance') },
-    { id: 'new', label: 'New', icon: 'plus', accent: '#fb7185', go: () => DM.DanceUI.newDance() },
-    { id: 'library', label: 'Library', icon: 'folder', accent: '#34d399', go: () => place('library', 'moves') },
-    { id: 'my-dancer', label: 'Dancer', icon: 'user', accent: '#a78bfa', go: () => App.state.mode !== 'dancer' && App.setMode('dancer') },
-    { id: 'lights', label: 'Lights', icon: 'spotlight', accent: '#fbbf24', go: () => place('library', 'lights') },
-  ];
-  function place(mode, tab) {
-    if (App.state.mode !== mode) App.setMode(mode);
-    if (tab !== 'lights' && !DM.Library.isOpen('lights') && DM.Library.isOpen()) return;
-    DM.Library.open(tab);
-  }
-  const outside = () => ['dance', 'dancer', 'library'].includes(App.state.mode);
-  function here() {
-    if (App.state.mode === 'dance') return 'dances';
-    if (App.state.mode === 'dancer') return 'my-dancer';
-    return DM.Library && DM.Library.isOpen('lights') ? 'lights' : 'library';
-  }
-  function fillTabs(node) {
-    const on = outside() ? here() : current && current.id;
-    const list = outside() ? PLACES : ofMode(App.state.mode);
-    node.replaceChildren(
-      ...list.map((s) => {
-        const b = el('button', 'deck-tab' + (s.id === on ? ' on' : ''));
+  // A place of its own (the dancer, the library) has none: its back button goes to the dances.
+  function buildTabs() {
+    tabsEl.replaceChildren(
+      ...(App.alone() ? [] : ofMode(App.state.mode)).map((s) => {
+        const b = el('button', 'deck-tab' + (s === current ? ' on' : ''));
         b.type = 'button';
         b.dataset.screen = s.id;
         b.style.setProperty('--tab', s.accent || 'var(--accent)');
         b.append(DM.Icons.el(s.icon || 'sparkles', 22), el('span', null, s.label));
-        b.addEventListener('click', () => (s.go ? s.go() : open(s.id)));
+        b.addEventListener('click', () => open(s.id));
         return b;
       })
     );
+    document.body.classList.toggle('no-tabs', App.alone());
   }
-  // (The list has its own, in its own page.)
-  const buildTabs = () => (App.state.mode === 'dance' ? tabsEl.replaceChildren() : fillTabs(tabsEl));
 
   function setAccent(colour) {
     document.documentElement.style.setProperty('--accent', colour);
@@ -117,6 +95,7 @@
   function renderBar() {
     if (!current) return;
     barEl.replaceChildren();
+    barEl.className = 'deck-bar';
     if (current.bar) current.bar(barEl);
     else barEl.append(titleBlock(current.label));
   }
@@ -262,7 +241,7 @@
   // Views, cycled by the button over the scene: 'deck' (normal) → 'mini' (the
   // Routine's bar and timeline in a low strip, no tabs) → 'full' (just the dancer) → 'deck'.
   const viewBtn = $('theatre-toggle');
-  const VIEWS = () => (App.alone() ? ['deck', 'full'] : ['deck', 'mini', 'full']);
+  const VIEWS = () => (App.alone() || document.body.classList.contains('watching') ? ['deck', 'full'] : ['deck', 'mini', 'full']);
   let view = 'deck';
   function setView(next) {
     view = next;
@@ -287,8 +266,6 @@
       screens.push(s);
     },
     open,
-    fillTabs,
-    refreshTabs: buildTabs,
     render,
     renderBar,
     titleBlock,

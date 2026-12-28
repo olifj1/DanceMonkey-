@@ -1,10 +1,10 @@
 // The Dance screen: one dance (a routine: moves laid along a song on a beat timeline), to watch and to change.
-// Both have the same deck: the bar holds play / pause, previous / next move, the clock, loop, camera and the
-// pencil, always in the same places. The pencil switches between
-//   watching   the name of the move, the song and the dance flowing past a playhead (drag to move through it,
-//              tap a block to go to it), and under it speed and mirror. From the top it counts in.
-//   changing   the timeline (editors/timeline.js) and under it the dance's name, snapping and "Add move" — or,
-//              when a block is chosen, "Edit" and "Done".
+// Both have the dance's name with the camera and Edit / Done, and under them the same playing controls in the same
+// places: play, previous / next move, the clock, loop, speed and mirror. The rest is what each needs:
+//   watching   a low deck (body.watching, no navigation): the song and the dance flowing past a playhead (drag to
+//              move through it, tap a block to go to it), and who dances. From the top it counts in.
+//   changing   the timeline (editors/timeline.js) and under it snapping and "Add move", or, when a block is chosen,
+//              "Edit" and "Done". The name opens the dance's sheet.
 //   DM.RoutineEditor.begin({ edit })   what the next opening of the screen is for: changing it, or watching it (it starts)
 // Under the moves are thinner tracks for what else changes along the song (lights): tap one to change it.
 // Tap a block to choose it (then drag it or its handle), tap it again to open
@@ -132,34 +132,50 @@
   });
   const moveAt = (beat) => routine.blocks.find((b) => beat >= b.beat && beat < b.beat + b.beats) || null;
   const nextMove = (beat) => routine.blocks.find((b) => b.beat > beat) || null;
-  const named = (b) => (DM.Routines.info(b) || { name: 'Missing move' }).name;
   // While looping, the loop goes along to the move that was chosen.
   function loopHere(beat) {
     const b = loop.on && (moveAt(beat) || nextMove(beat));
     if (b) setLoopTo(b.beat, b.beat + b.beats);
   }
 
-  const words = el('div', 'watch-names');
-  const nowEl = el('strong');
-  nowEl.id = 'watch-now';
-  const nextEl = el('span');
-  nextEl.id = 'watch-next';
-  words.append(nowEl, nextEl);
-  const SPEEDS = [[1, 'Full speed'], [0.75, '¾ speed'], [0.5, '½ speed']];
-  function watchFoot() {
-    const at = Math.max(0, SPEEDS.findIndex(([v]) => v === App.state.speed));
-    const slow = button(SPEEDS[at][1], 'btn' + (at ? ' on' : ''), () => {
-      App.setSpeed(SPEEDS[(at + 1) % SPEEDS.length][0]);
-      renderFoot();
-    }, 'gauge');
-    slow.id = 'watch-speed';
-    const mirror = button('Mirror', 'btn' + (App.state.mirror ? ' on' : ''), () => {
-      App.setMirror(!App.state.mirror);
-      renderFoot();
-    }, 'mirror');
-    mirror.id = 'watch-mirror';
-    mirror.setAttribute('aria-pressed', App.state.mirror ? 'true' : 'false');
-    foot.append(slow, mirror);
+  // Who dances: the saved looks as pictures, tapped without stopping the dance. It is this dance's dancer that changes.
+  function openWho() {
+    DM.Sheet.open({ id: 'who', title: 'Who dances', sub: 'In this dance', icon: 'user', render: renderWho });
+  }
+  function renderWho(b) {
+    const { list, now, draft } = DM.Dancers.isShapes() ? { list: [] } : DM.Wardrobe.outfits();
+    if (!list.length) {
+      b.append(el('p', 'hint', 'Save some looks in Customise dancer, then choose one here.'));
+      return;
+    }
+    const strip = el('div', 'who-row');
+    // What was on before, if it wasn't saved, comes first.
+    for (const o of [...(!now ? [null] : draft ? [draft] : []), ...list]) {
+      const on = o === now;
+      const c = button('', 'outfit' + (on ? ' on' : ''), () => {
+        if (!o || on) return;
+        const before = now ? null : DM.Dressing.photo();
+        DM.Wardrobe.putOn(o);
+        const kept = DM.Wardrobe.outfits().draft;
+        if (before && kept) kept.picture = before; // so it can be found again
+        const at = strip.scrollLeft;
+        DM.Sheet.render();
+        const again = document.querySelector('.who-row');
+        if (again) again.scrollLeft = at;
+      });
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const pic = o ? o.picture : DM.Dressing.photo();
+      if (pic) {
+        const im = el('img');
+        im.src = pic;
+        im.alt = '';
+        im.draggable = false;
+        c.append(im);
+      } else c.append(DM.Icons.el('user', 30));
+      c.append(el('span', null, (o && o.name) || 'Not saved'));
+      strip.append(c);
+    }
+    b.append(strip);
   }
 
   // The sheets of the other tracks (editors/cue-sheets.js) work through this.
@@ -321,6 +337,7 @@
   let timeEl = null;
   let posEl = null;
   const shown = { time: '', pos: '', play: '' };
+  const SPEEDS = [[1, 'full'], [0.75, 'three quarters', '¾'], [0.5, 'half', '½']];
   const camBtn = DM.Cam.button('btn icon-only cam-btn'); // made once: it keeps itself up to date
   function setEditing(on) {
     if (editing === on) return;
@@ -330,6 +347,7 @@
     selected = null;
     App.setHint('');
     DM.Sheet.close();
+    size();
     DM.Editors.render();
     tl.show(App.state.beat);
   }
@@ -349,10 +367,56 @@
     shown.time = shown.pos = shown.play = '';
     const loopBtn = iconButton('loop', loop.on ? 'Looping: tap to stop' : 'Loop a part', toggleLoop, 'btn icon-only loop-btn' + (loop.on ? ' on' : ''));
     loopBtn.id = 'tl-loop';
-    const pencil = iconButton('pencil', editing ? 'Changing the dance. Go back to watching' : 'Change the dance', () => setEditing(!editing), 'btn icon-only edit-btn' + (editing ? ' on' : ''));
-    pencil.id = 'tl-edit';
-    pencil.setAttribute('aria-pressed', editing ? 'true' : 'false');
-    barEl.append(playBtn, prev, next, clock, el('span', 'bar-spacer'), loopBtn, camBtn, pencil);
+    const at = Math.max(0, SPEEDS.findIndex(([v]) => v === App.state.speed));
+    const slow = iconButton('gauge', `Speed: ${SPEEDS[at][1]}`, () => {
+      App.setSpeed(SPEEDS[(at + 1) % SPEEDS.length][0]);
+      DM.Editors.renderBar();
+    }, 'btn icon-only' + (at ? ' on' : ''));
+    if (at) slow.replaceChildren(el('b', null, SPEEDS[at][2]));
+    slow.id = 'tl-speed';
+    const mirror = iconButton('mirror', 'Mirror', () => {
+      App.setMirror(!App.state.mirror);
+      DM.Editors.renderBar();
+    }, 'btn icon-only' + (App.state.mirror ? ' on' : ''));
+    mirror.id = 'tl-mirror';
+    mirror.setAttribute('aria-pressed', App.state.mirror ? 'true' : 'false');
+    const controls = el('div', 'play-row');
+    controls.append(playBtn, prev, next, clock, el('span', 'bar-spacer'), loopBtn, slow, mirror);
+
+    // Above them: which dance it is.
+    const top = el('div', 'name-row');
+    let name;
+    if (editing) {
+      name = button(routine ? routine.name : '', 'dance-name', openRoutineSheet);
+      name.append(DM.Icons.el('down', 16));
+      DM.UI.hold(name, renameIt);
+    } else name = el('strong', 'dance-name', routine ? routine.name : '');
+    name.id = 'routine-name';
+    top.append(name);
+    if (!editing) {
+      const who = iconButton('user', 'Who dances', openWho);
+      who.id = 'watch-who';
+      top.append(who);
+    }
+    const edit = button(editing ? 'Done' : 'Edit', 'btn edit-btn' + (editing ? ' on' : ''), () => (editing ? setEditing(false) : change()), editing ? 'check' : 'pencil');
+    edit.id = 'tl-edit';
+    top.append(camBtn, edit);
+    barEl.classList.add('two');
+    barEl.append(top, controls);
+  }
+  // One that came with the app: change it, or a new one made from it?
+  async function change() {
+    const d = await DM.DanceCare.toChange(routine);
+    if (!d || !active) return;
+    if (d !== routine) openRoutine(d);
+    setEditing(true);
+  }
+  // Watching takes less room, so the dancer gets more.
+  function size() {
+    const low = active && !editing;
+    if (document.body.classList.contains('watching') === low) return;
+    document.body.classList.toggle('watching', low);
+    App.emit('view');
   }
 
   // ---- Jumping from move to move ------------------------------------------------------
@@ -426,12 +490,6 @@
       finish();
       return;
     }
-    const cur = moveAt(beat);
-    const next = nextMove(beat);
-    const now = cur ? named(cur) : routine.blocks.length ? 'Get ready' : 'No moves yet';
-    if (shown.now !== now) setText(nowEl, (shown.now = now));
-    const after = loop.on ? 'Repeating' : next ? `Next: ${named(next)}` : '';
-    if (shown.after !== after) setText(nextEl, (shown.after = after));
     flow.frame();
   }
 
@@ -440,10 +498,6 @@
   function renderFoot() {
     foot.replaceChildren();
     if (!routine) return;
-    if (!editing) {
-      watchFoot();
-      return;
-    }
     if (selected && blocks().includes(selected)) {
       const move = infoOf(selected);
       const edit = button(`Edit ${move ? move.name : 'block'}`, 'btn routine-name', () => open(selected), 'more');
@@ -458,10 +512,6 @@
       return;
     }
     selected = null;
-    const name = button(routine.name, 'btn routine-name', openRoutineSheet, 'blocks');
-    name.id = 'routine-name';
-    name.append(DM.Icons.el('down', 16));
-    DM.UI.hold(name, renameIt);
     const add = button(DM.CueSheets.tracks(track).find((t) => t.id === track).add, 'btn primary', track === 'moves' ? openMoves : () => DM.CueSheets.add(track, cueOn), 'plus');
     add.id = track === 'moves' ? 'add-move' : 'add-cue';
     const snapBtn = button(snap === 4 ? 'Bars' : 'Beats', 'btn snap-btn' + (snap === 4 ? ' on' : ''), () => {
@@ -470,13 +520,13 @@
     }, 'magnet');
     snapBtn.id = 'tl-snap';
     snapBtn.setAttribute('aria-label', snap === 4 ? 'Snapping to bars' : 'Snapping to beats');
-    foot.append(name, snapBtn, add);
+    foot.append(snapBtn, add);
   }
   function render(body) {
     if (!routine) ensureRoutine();
     renderFoot();
     if (editing) body.append(canvas, foot);
-    else body.append(words, strip, foot);
+    else body.append(strip);
     tl.redraw();
     flow.redraw();
   }
@@ -534,6 +584,7 @@
 
   function enter() {
     active = true;
+    size();
     ensureRoutine();
     cancelAnimationFrame(raf);
     tick();
@@ -541,6 +592,7 @@
   }
   function leave() {
     active = false;
+    size();
     pause();
     stopPreview();
     selected = null;

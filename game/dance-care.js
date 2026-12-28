@@ -3,6 +3,8 @@
 //   DM.DanceCare.rename(dance)   true if it was renamed
 //   DM.DanceCare.copy(dance), DM.DanceCare.remove(dance)   remove: true if it was deleted
 //   DM.DanceCare.original(dance)   the player's version of a built-in dance goes: true if it did
+//   DM.DanceCare.toChange(dance)   which dance to change: itself, or for one that came with the app, asked first,
+//                                  a new one made from it; null if neither
 //   DM.DanceCare.menu(dance, { edit, changed })   all of it, from the dance list
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -64,6 +66,20 @@
     return c;
   }
 
+  async function toChange(dance) {
+    if (!(await DM.Dances.untouched(dance))) return dance;
+    let answer = null;
+    await DM.Ask.menu({
+      title: `Change “${dance.name}”?`,
+      sub: 'It came with the app. You can always go back to the original.',
+      items: [
+        ['pencil', 'Change this dance', () => (answer = dance)],
+        ['copy', 'Make a new dance from it', () => (answer = copy(dance))],
+      ],
+    });
+    return answer;
+  }
+
   async function remove(dance) {
     if (!(await DM.Ask.sure(`Delete “${dance.name}”?`, { text: 'This can’t be undone. Clips you filmed for it are kept.', yes: 'Delete' }))) return false;
     DM.Project.remove(dance.id);
@@ -90,5 +106,5 @@
     });
   }
 
-  DM.DanceCare = { make, rename, copy, remove, original, menu };
+  DM.DanceCare = { make, rename, copy, toChange, remove, original, menu };
 })();

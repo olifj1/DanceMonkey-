@@ -189,6 +189,9 @@
     return { target: [0, 0.74, 0], yaw: FRONT, pitch: 0.1, dist: Math.max(3.1, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
   }
 
+  // The open dance's lights are being changed (the Library's Lights, inside a dance).
+  const dancesLights = () => state.mode === 'make' && !!DM.Library && DM.Library.isOpen('lights');
+
   const App = {
     state,
     frontView,
@@ -264,7 +267,7 @@
       useSetup();
     },
     // Can the lamps be tapped and changed now? (The Lights screen, or one of the player's own lights in the Library.)
-    lampsOpen: () => !!DM.Editors && (DM.Editors.isOpen('lighting') || !!(showing && !DM.Lights.get(showing).builtIn)),
+    lampsOpen: () => !!DM.Editors && (dancesLights() || !!(showing && !DM.Lights.get(showing).builtIn)),
     resetLighting() {
       const dance = DM.Project && DM.Project.active();
       if (dance) App.chooseLook(DM.StageSetup.of(dance).look);
@@ -452,7 +455,7 @@
   // The space above the deck changed shape (another view, or the phone turned): stay close, same angle.
   // While she's being dressed, the part being changed stays in view.
   const refit = () => {
-    if (!inScene() || (DM.Editors && DM.Editors.isOpen('lighting'))) return;
+    if (!inScene() || dancesLights()) return;
     if (DM.Cam && DM.Cam.isFree()) return; // it stays where it was put
     if (DM.Dressing && DM.Dressing.looking()) DM.Dressing.look();
     else App.frame('fit');
@@ -587,7 +590,7 @@
     for (const l of layers) l.update && l.update(dt, mats);
 
     // The camera keeps the dancer in view as they move about the stage.
-    const lightingOpen = state.mode === 'make' && DM.Editors && DM.Editors.isOpen('lighting');
+    const lightingOpen = dancesLights();
     const hips = mats[skel.index.hips];
     if (DM.Cam && DM.Cam.drive([hips[12], hips[14]], dt)) {
       // a saved camera has the view (game/cam.js)

@@ -3,6 +3,14 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.45.0 — 28 December 2026 (simpler watching, fuller editing)
+- **Watching a dance** is simpler: a low panel with the dance's name, the playing controls and the moves, and more room for the dancer. *Who dances* is back: choose a saved look
+  without stopping the dance.
+- **Editing** has the same name and playing controls in the same places, now with speed and mirror, and more room for the moves, lights and cameras tracks.
+- **Edit asks first** for a dance that came with the app: change it, or make a new dance from it.
+- **Lights are in the Library,** beside moves, clips, songs and cameras; no button of their own.
+- **Pick a dance** has headings again, *Came with the app* and *My dances*, and its own bottom bar: *Customise dancer*, *New dance*, *Library*.
+
 ## 0.44.0 — 28 December 2026 (a dancer for each dance)
 - **Each dance can have its own dancer.** Change hair, clothes or skin on the *Dancer* screen inside a dance, or choose a saved look there, and only that dance changes. Dances you
   haven't changed have your usual dancer.

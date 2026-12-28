@@ -1,5 +1,5 @@
-// The dance list (mode 'dance'): what START opens. Every dance is the same kind of card: the ones built in
-// (or the player's version, in the same place), then the player's own. Tapping one opens it on the Dance screen
+// The dance list (mode 'dance'): what START opens, in lists (LISTS): the ones that came with the app (or the
+// player's version, in the same place), then the player's own. Every dance is the same kind of card. Tapping one opens it on the Dance screen
 // (editors/routine-editor.js) and plays it; ⋯ or press and hold looks after it (game/dance-care.js).
 //   DM.DanceUI.showList()
 //   DM.DanceUI.openDance(dance, { edit })   watch it (it starts), or change it
@@ -30,11 +30,27 @@
   scroller.append(cards);
   let scrolled = 0; // where the list was, for coming back to it
   scroller.addEventListener('scroll', () => (scrolled = scroller.scrollTop), { passive: true });
-  const nav = el('nav', 'deck-nav');
-  nav.setAttribute('aria-label', 'Screens');
-  const tabs = el('div', 'deck-tabs');
-  nav.append(tabs);
-  root.append(head, scroller, nav);
+  const foot = el('nav', 'dance-foot');
+  foot.setAttribute('aria-label', 'Make and change');
+  const footBtn = (icon, text, fn, cls = '') => {
+    const b = el('button', 'dance-foot-btn' + cls);
+    b.type = 'button';
+    b.append(DM.Icons.el(icon, 22), el('span', null, text));
+    b.addEventListener('click', fn);
+    return b;
+  };
+  foot.append(
+    footBtn('user', 'Customise dancer', () => App.setMode('dancer')),
+    footBtn('plus', 'New dance', newDance, ' main'),
+    footBtn('folder', 'Library', () => App.setMode('library'))
+  );
+  root.append(head, scroller, foot);
+
+  // The lists, in order. A dance goes in the first that takes it. (Downloaded ones will be another.)
+  const LISTS = [
+    { title: 'Came with the app', takes: (s) => s.from.builtIn },
+    { title: 'My dances', takes: () => true, none: 'Dances you make are kept here.' },
+  ];
 
   async function showList() {
     const mine = ++ticket;
@@ -43,7 +59,6 @@
     App.setSpeed(1);
     App.setMirror(false);
     App.state.covered = true;
-    DM.Deck.fillTabs(tabs);
     const back = scrolled;
     const [built, songs] = await Promise.all([DM.Dances.list(), DM.Songs.list().catch(() => [])]);
     if (mine !== ticket) return;
@@ -51,7 +66,15 @@
     // The player's version of a built-in dance takes its place.
     const shown = built.map((d) => ({ dance: DM.Dances.version(d) || d, from: d }));
     for (const r of DM.Routines.list()) if (!shown.some((s) => s.dance === r)) shown.push({ dance: r, from: r });
-    cards.replaceChildren(...shown.map((s) => card(s, songs.find((x) => x.id === s.dance.songId))));
+    let left = shown;
+    cards.replaceChildren();
+    for (const { title, takes, none } of LISTS) {
+      const here = left.filter(takes);
+      left = left.filter((s) => !here.includes(s));
+      if (!here.length && !none) continue;
+      cards.append(el('h2', null, title), ...here.map((s) => card(s, songs.find((x) => x.id === s.dance.songId))));
+      if (!here.length) cards.append(el('p', 'dance-none', none));
+    }
     if (!built.length) cards.prepend(el('p', 'dance-none', 'The dances couldn’t be loaded. Check the internet and come back.'));
     scroller.scrollTop = back;
     // Pictures last, one at a time, so the list shows at once.
@@ -95,7 +118,7 @@
     words.append(el('b', null, [LEVELS[from.difficulty], song && minutes(song.duration)].filter(Boolean).join(', ')));
     b.append(el('canvas'), words);
     b.addEventListener('click', () => openDance(dance));
-    const menu = () => DM.DanceCare.menu(dance, { edit: (d) => openDance(d, { edit: true }), changed: showList });
+    const menu = () => DM.DanceCare.menu(dance, { edit: changeDance, changed: showList });
     DM.UI.hold(b, menu);
     box.append(b, iconButton('more', `More for ${dance.name}`, menu, 'glass-btn dance-card-more'));
     return box;
@@ -130,6 +153,12 @@
     App.setMode('make');
   }
 
+  // To change it: one that came with the app may be changed itself, or be the start of a new one.
+  async function changeDance(dance) {
+    const d = await DM.DanceCare.toChange(dance);
+    if (d) openDance(d, { edit: true });
+  }
+
   async function newDance() {
     const r = await DM.DanceCare.make();
     if (r) openDance(r, { edit: true });
@@ -140,7 +169,6 @@
     open = App.state.mode === 'dance';
     root.hidden = !open;
     if (!open) {
-      tabs.replaceChildren();
       ticket += 1;
       return;
     }

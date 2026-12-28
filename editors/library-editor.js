@@ -1,7 +1,8 @@
 // The Library: everything collected, in the studio and as a place of its own (mode 'library', from the
 // dance list). Moves (editors/move-picker.js), Clips (captured, or imported videos and mocap;
-// editors/clips.js), Songs (editors/songs-editor.js) and Lights (saved lights; editors/light-cards.js).
-//   DM.Library.open('moves' | 'clips' | 'songs' | 'lights'), DM.Library.isOpen(tab)
+// editors/clips.js), Songs (editors/songs-editor.js) Lights (saved lights; editors/light-cards.js) and
+// Cameras (saved cameras; editors/shot-cards.js).
+//   DM.Library.open('moves' | 'clips' | 'songs' | 'lights' | 'cameras'), DM.Library.isOpen(tab)
 (function () {
   const DM = window.DM;
   const App = DM.App;
@@ -25,6 +26,7 @@
     if (tab === 'songs' && id !== 'songs') DM.SongsPanel.leave();
     if (id !== 'moves') DM.MovePicker.stop();
     if (tab === 'lights' && id !== 'lights') App.showLight(null);
+    if (tab === 'cameras' && id !== 'cameras') noCamera();
     tab = id;
     DM.Sheet.close();
     DM.Editors.render();
@@ -70,12 +72,52 @@
     if (!l.builtIn) DM.LightingEditor.lamps(body);
   }
 
+  // ---- Cameras: tap one to look through it; move the view by hand and save that.
+  let shot = null;
+  const noCamera = () => {
+    DM.Cam.preview(null);
+    App.frame('dancer');
+  };
+  const lookAgain = (id) => {
+    shot = id;
+    DM.Editors.render(true);
+  };
+  async function newShot() {
+    const made = await DM.ShotCards.save();
+    if (made) lookAgain(made.id);
+  }
+  function cameras(body) {
+    const S = DM.Shots;
+    if (!shot || !S.get(shot)) shot = 'front';
+    const s = S.get(shot);
+    DM.Cam.preview(shot);
+    const menu = (id) => DM.ShotCards.menu(id, { done: lookAgain });
+    body.append(
+      button('Save the view I see now', 'btn primary wide cam-new', newShot, 'camera'),
+      el('p', 'hint', 'Move the picture with your fingers: one to turn, two to zoom and slide.'),
+      DM.ShotCards.grid({ on: shot, pick: lookAgain, hold: menu })
+    );
+    const more = el('div', 'btn-row');
+    more.append(button(s.name, 'btn', () => menu(shot), 'more'));
+    if (!s.builtIn) more.append(button('Change to this view', 'btn', () => {
+      const v = DM.Cam.views();
+      S.change(shot, { view: s.how === 'still' ? v.stage : v.dancer });
+      lookAgain(shot);
+    }, 'check'));
+    body.append(more);
+    if (!s.builtIn) body.append(DM.UI.chips('How it moves', S.HOW, s.how, (how) => {
+      S.change(shot, { how });
+      DM.Cam.preview(null);
+      lookAgain(shot);
+    }));
+  }
+
   const screen = {
     label: 'Library',
     icon: 'folder',
     accent: '#34d399',
     bar(barEl) {
-      const tabs = seg([['moves', 'Moves'], ['clips', 'Clips'], ['songs', 'Songs'], ['lights', 'Lights']], tab, show, 'What to show');
+      const tabs = seg([['moves', 'Moves'], ['clips', 'Clips'], ['songs', 'Songs'], ['lights', 'Lights'], ['cameras', 'Cameras']], tab, show, 'What to show');
       tabs.classList.add('library-tabs');
       barEl.append(tabs);
       const [label, add] = { clips: ['Import a video or mocap', () => input.click()], songs: ['Add a song from Files', () => DM.SongsPanel.add()], lights: ['New lights', newLight] }[tab] || [];
@@ -95,6 +137,10 @@
         lights(body);
         return;
       }
+      if (tab === 'cameras') {
+        cameras(body);
+        return;
+      }
       if (tab === 'songs') {
         DM.SongsPanel.render(body);
         return;
@@ -107,6 +153,7 @@
       DM.SongsPanel.leave();
       DM.CaptureEditor.quiet();
       App.showLight(null);
+      if (tab === 'cameras') noCamera();
     },
   };
   DM.Editors.register({ ...screen, id: 'library', order: 15 });

@@ -108,6 +108,12 @@
       "scope": "local",
       "what": "When the last backup was saved: { at }.",
       "writtenBy": "game/backup.js"
+    },
+    "dancemonkey.cameras.v1": {
+      "store": "localStorage",
+      "scope": "content",
+      "what": "The player's saved cameras: { version, shots: [{ id, name, how (follow, still, in or circle), view { yaw, pitch, dist, fov, target } }] }.",
+      "writtenBy": "game/shots.js"
     }
   },
   "renamed": {}

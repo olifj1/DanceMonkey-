@@ -183,8 +183,20 @@
     }
   }
 
+  // Looking at the whole dancer from the front: in the player (the whole screen, with the controls over the
+  // bottom of it), or in the space above the deck.
+  function frontView(show = state.mode === 'dance') {
+    if (show) {
+      const wide = innerWidth > innerHeight;
+      return { target: [0, wide ? 0.33 : 0.45, 0], yaw: FRONT, pitch: 0.1, dist: wide ? 3.7 : 4.2, fov: 0.75 };
+    }
+    const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
+    return { target: [0, 0.74, 0], yaw: FRONT, pitch: 0.1, dist: Math.max(3.1, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
+  }
+
   const App = {
     state,
+    frontView,
     syncMusic,
     parts,
     skel, // the standard skeleton: what dances are stored for
@@ -222,16 +234,15 @@
         else camera.glideTo({ target: [at[0], height, at[2]], yaw, pitch, dist, fov: 0.6 });
       } else if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [at[0], 1.0, at[2]] });
       else if (view === 'show') {
-        // The player: the whole screen, with the controls over the bottom of it.
-        const wide = innerWidth > innerHeight;
-        camera.glideTo({ target: [at[0], wide ? 0.33 : 0.45, at[2]], yaw: FRONT, pitch: 0.1, dist: wide ? 3.7 : 4.2, fov: 0.75 });
+        const f = frontView(true);
+        camera.glideTo(Object.assign(f, { target: [at[0], f.target[1], at[2]] }));
       } else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
       else {
         // The studio: the player's angle ('show'), close enough to fill the space above the
         // deck. 'fit' only changes the distance (a new shape of space), not where you look from.
-        const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-        const goal = { target: [at[0], 0.74, at[2]], dist: Math.max(3.1, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
-        camera.glideTo(view === 'fit' ? goal : Object.assign(goal, { yaw: FRONT, pitch: 0.1 }));
+        const f = frontView(false);
+        const goal = { target: [at[0], f.target[1], at[2]], dist: f.dist, fov: f.fov };
+        camera.glideTo(view === 'fit' ? goal : Object.assign(goal, { yaw: f.yaw, pitch: f.pitch }));
       }
     },
     selectLight(id) {
@@ -587,8 +598,10 @@
 
     // The camera keeps the dancer in view as they move about the stage.
     const lightingOpen = state.mode === 'make' && DM.Editors && DM.Editors.isOpen('lighting');
-    if (!lightingOpen && !camera.goal) {
-      const hips = mats[skel.index.hips];
+    const hips = mats[skel.index.hips];
+    if (DM.Cam && DM.Cam.drive([hips[12], hips[14]], dt)) {
+      // a saved camera has the view (game/cam.js)
+    } else if (!lightingOpen && !camera.goal) {
       camera.follow(hips[12], hips[14], dt);
     }
 

@@ -221,7 +221,7 @@ next, not agreed yet:
 neighbours; gaps use the dance's own light. Only the track being edited is full height. Two spotlights for now: shows are changes of colour, brightness,
 beam and direction. More lamps would cost speed: measure on the phone first.
 
-**U2. Cameras, saved and on the timeline.** Frame a shot by hand and save it: still, following her, moving in slowly, or circling her. Shots get their own track;
+**U2. Cameras, saved and on the timeline. Done in 0.42.0.** Frame a shot by hand and save it: still, following her, moving in slowly, or circling her. Shots get their own track;
 Dance cam plays them, and gaps use the front view.
 
 **V. Fingers. Done in 0.32.0** (`game/fingers.js`): two bones a finger, ready-made shapes, and real finger data from files that have it. CMU's

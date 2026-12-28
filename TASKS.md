@@ -3,6 +3,11 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.42.0 cameras:**
+  1. *Dance* screen: tap the lowest strip, *Add camera*, *Close up*. Move the playhead on, *Add camera*, move the picture with your fingers, *Use the view I see now*.
+  2. Play it there and on the dance screen: do the cuts land on the beat, and is the dancer clear of the controls?
+  3. *Library* → *Cameras*: *All round* and *Slowly in*: smooth?
+  4. Three tracks at once: still easy to use upright and sideways?
 - **0.41.0 lights along the song:**
   1. *Dance* screen: tap the thin strip under the moves, *Add lights*, pick one. Move the playhead, add another. Play it: do the lights change on the beat?
   2. Tap a block twice: *Cut*, *Quick blend*, *Slow blend*. Is the difference clear?

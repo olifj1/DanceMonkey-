@@ -42,18 +42,20 @@ const throws = async (fn) => fn().then(() => null, (e) => e.message);
   const [R, L, K] = Backup.KEYS;
   const dance = (id, name, more = {}) => ({ id, name, songId: null, blocks: [], ...more });
   const theirs = {
-    [R]: { version: 1, current: 'a', routines: [dance('a', 'One'), dance('b', 'Two', { look: 'l1' }), dance('d1', 'Demo'), dance('m', 'Seize', { from: 'x' })] },
+    [R]: { version: 1, current: 'a', routines: [dance('a', 'One'), dance('b', 'Two', { look: 'l1', cams: [{ id: 's1', beat: 0, beats: 4 }] }), dance('d1', 'Demo'), dance('m', 'Seize', { from: 'x' })] },
     [L]: { version: 1, lights: [{ id: 'l1', name: 'Red', lighting: { ambient: 1 } }] },
+    'dancemonkey.cameras.v1': { version: 1, shots: [{ id: 's1', name: 'Mine', how: 'still' }] },
     [K]: { version: 1, looks: { native: { colours: { skin: '#111111' }, wear: [], outfits: [{ id: 'o1', name: 'Party' }] } } },
     'dancemonkey.games.best.v1': { catch: 10, face: 3 },
   };
   const fresh = Backup.merge({}, theirs);
-  check('an empty phone gets everything as it was', Object.keys(theirs).every((k) => eq(fresh.local[k], theirs[k])) && eq(fresh.added, { dances: 4, looks: 1, lights: 1 }), JSON.stringify(fresh.added));
+  check('an empty phone gets everything as it was', Object.keys(theirs).every((k) => eq(fresh.local[k], theirs[k])) && eq(fresh.added, { dances: 4, looks: 1, lights: 1, cameras: 1 }), JSON.stringify(fresh.added));
   const again = Backup.merge(theirs, theirs);
-  check('the same backup twice changes nothing', Object.keys(theirs).every((k) => eq(again.local[k], theirs[k])) && eq(again.added, { dances: 0, looks: 0, lights: 0 }));
+  check('the same backup twice changes nothing', Object.keys(theirs).every((k) => eq(again.local[k], theirs[k])) && eq(again.added, { dances: 0, looks: 0, lights: 0, cameras: 0 }));
   const mine = {
     [R]: { version: 1, current: 'b', routines: [dance('b', 'Two, newer'), dance('d2', 'Demo'), dance('n', 'My Seize', { from: 'x' })] },
     [L]: { version: 1, base: 'l1', lights: [{ id: 'l1', name: 'Red', lighting: { ambient: 0.2 } }] },
+    'dancemonkey.cameras.v1': { version: 1, shots: [{ id: 's1', name: 'Mine', how: 'in' }] },
     [K]: { version: 1, looks: { native: { colours: { skin: '#222222' }, wear: [] } } },
     'dancemonkey.games.best.v1': { catch: 4, face: 9 },
   };
@@ -64,9 +66,11 @@ const throws = async (fn) => fn().then(() => null, (e) => e.message);
   check('missing dances come back, different ones beside, the demo once', eq(names, ['Two, newer', 'Demo', 'My Seize', 'One', 'Two (backup)', 'Seize (backup)']), names.join(', '));
   const two = both.local[R].routines.find((r) => r.name === 'Two (backup)');
   const third = Backup.merge(both.local, theirs);
-  check('put back a second time, nothing doubles', eq(third.added, { dances: 0, looks: 0, lights: 0 }), JSON.stringify(third.added));
+  check('put back a second time, nothing doubles', eq(third.added, { dances: 0, looks: 0, lights: 0, cameras: 0 }), JSON.stringify(third.added));
   const red = both.local[L].lights.find((l) => l.id === two.look);
   check('its dance keeps its own light', red && red.lighting.ambient === 1 && red.name === 'Red (backup)' && both.local[L].lights.length === 2);
+  const shots = both.local['dancemonkey.cameras.v1'].shots;
+  check('and its own camera', shots.length === 2 && shots.find((x) => x.id === two.cams[0].id).how === 'still');
   check('one version of a built-in dance', both.local[R].routines.filter((r) => r.from).length === 1);
   check('saved looks come back; what is worn now stays', both.local[K].looks.native.outfits.length === 1 && both.local[K].looks.native.colours.skin === '#222222');
   check('best scores: the higher of each', eq(both.local['dancemonkey.games.best.v1'], { catch: 10, face: 9 }));

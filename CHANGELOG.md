@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.42.0 — 27 December 2026 (saved cameras)
+- **Cameras on the timeline:** a third track. *Add camera* has eight ready-made ones (close up, feet, side, from below, from above, slowly in, all round …), or move the
+  picture with your fingers and choose *Use the view I see now*. A saved camera can follow the dancer, stay put, move in or circle.
+- **Dance cam plays them**, in the studio and on the dance screen, fitted above the controls. Between blocks it looks from the front. Moving the view is still *Free cam*.
+- **Library → Cameras:** look through each one, save new ones, rename, change, copy and delete them. They are in the backup too.
+
 ## 0.41.0 — 27 December 2026 (lights along the song)
 - **Lights on the timeline:** a thin track under the moves. Tap it, then *Add lights* puts saved lights in from the playhead on. Drag, stretch and tap them like moves. Each can
   start with a cut, a quick blend or a slow one; between blocks the dance has its own lights. They play in the studio and on the dance screen.

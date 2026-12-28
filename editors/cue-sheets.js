@@ -9,6 +9,7 @@
   const App = DM.App;
   if (!App || !DM.Cues || !DM.LightCards) return;
   const { el, button, chips } = DM.UI;
+  if (!DM.ShotCards) return;
 
   const KINDS = {
     lights: {
@@ -23,11 +24,40 @@
         return { name: b.lighting ? b.name : DM.Lights.get(b.id).name, colour: L.lights[0].colour, colours: L.lights.filter((l) => l.on).map((l) => l.colour).slice(0, 2) };
       },
       cards: (on, pick) => DM.LightCards.grid({ on, pick }),
-      more: ['Make new lights', () => DM.Editors.open('lighting')],
+      fade: DM.Cues.FADE,
+      more: () => button('Make new lights', 'btn wide', () => DM.Editors.open('lighting'), 'plus'),
       set(b, id) {
         delete b.name;
         delete b.lighting;
         b.id = id;
+      },
+    },
+    cams: {
+      name: 'Cameras',
+      add: 'Add camera',
+      empty: 'Cameras: tap to change the view along the song',
+      emptyNow: 'Press “Add camera” to change the view from the playhead on.',
+      gap: 'Between blocks the camera looks from the front.',
+      fade: 0,
+      info(b) {
+        const s = b.shot ? b : DM.Shots.get(b.id);
+        return s ? { name: s.name, colour: '#f0abfc' } : { name: 'Missing camera', colour: '#888' };
+      },
+      cards: (on, pick) => DM.ShotCards.grid({ on, pick }),
+      // Framed by hand: the scene above can be moved while the sheet is open.
+      first(pick) {
+        const box = el('div', 'cam-save');
+        box.append(button('Use the view I see now', 'btn primary wide', async () => {
+          const s = await DM.ShotCards.save();
+          if (s) pick(s.id);
+        }, 'camera'), el('p', 'hint', 'Move the picture above with your fingers first, or choose one of these.'));
+        return box;
+      },
+      set(b, id) {
+        delete b.name;
+        delete b.shot;
+        b.id = id;
+        DM.Cam.dance(); // back from the free view, to see it
       },
     },
   };
@@ -54,16 +84,18 @@
       sub: `From bar ${Math.floor(on.at() / 4) + 1}`,
       icon: 'plus',
       render(b) {
-        b.append(kind.cards(null, (id) => {
+        const pick = (id) => {
           const beat = on.at();
           // Up to the next one, or two bars.
           const next = (on.routine()[track] || []).find((x) => x.beat > beat);
-          const block = { beat, beats: next ? Math.min(8, next.beat - beat) : 8, fade: DM.Cues.FADE };
+          const block = { beat, beats: next ? Math.min(8, next.beat - beat) : 8, fade: kind.fade };
           kind.set(block, id);
           DM.Sheet.close();
           put(track, block, on);
-        }));
-        b.append(el('p', 'hint', kind.gap), button(kind.more[0], 'btn wide', kind.more[1], 'plus'));
+        };
+        if (kind.first) b.append(kind.first(pick));
+        b.append(kind.cards(null, pick), el('p', 'hint', kind.gap));
+        if (kind.more) b.append(kind.more());
       },
     });
   }

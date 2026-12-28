@@ -16,6 +16,7 @@
   const KEYS = [
     'dancemonkey.routines.v1', 'dancemonkey.lights.v1', 'dancemonkey.look.v1', 'dancemonkey.dancer.v1', 'dancemonkey.games.best.v1',
     'dancemonkey.avatar.v1', 'dancemonkey.avatar.previous.v1', 'dancemonkey.lighting.v1',
+    'dancemonkey.cameras.v1',
   ];
   const STORES = ['takes', 'takeInfo', 'songs', 'pieces', 'videos'];
   const LAST = 'dancemonkey.backup.v1'; // { at }
@@ -82,21 +83,23 @@
   }
   function merge(mine, theirs) {
     const local = {};
-    const added = { dances: 0, looks: 0, lights: 0 };
+    const added = { dances: 0, looks: 0, lights: 0, cameras: 0 };
     const [ROUTINES, LIGHTS, LOOK, , BEST] = KEYS;
+    const CAMERAS = 'dancemonkey.cameras.v1';
     // Whatever this phone has never saved comes back as it was.
     for (const k of KEYS) if (theirs[k] != null) local[k] = mine[k] == null ? copy(theirs[k]) : copy(mine[k]);
-    const moved = new Map(); // a light's id in the backup -> its id here
-    if (mine[LIGHTS] && theirs[LIGHTS]) {
-      const m = mergeList(mine[LIGHTS].lights || [], theirs[LIGHTS].lights || [], moved);
-      local[LIGHTS].lights = m.out;
-      added.lights = m.added;
-    } else if (theirs[LIGHTS]) added.lights = (theirs[LIGHTS].lights || []).length;
+    const moved = new Map(); // a light's or camera's id in the backup -> its id here
+    for (const [key, list, kind] of [[LIGHTS, 'lights', 'lights'], [CAMERAS, 'shots', 'cameras']]) {
+      if (!theirs[key]) continue;
+      const m = mergeList((mine[key] || {})[list] || [], theirs[key][list] || [], moved);
+      local[key][list] = m.out;
+      added[kind] = m.added;
+    }
     if (theirs[ROUTINES]) {
       const list = copy(theirs[ROUTINES].routines);
       for (const r of list) {
         if (moved.has(r.look)) r.look = moved.get(r.look);
-        for (const b of r.lights || []) if (moved.has(b.id)) b.id = moved.get(b.id);
+        for (const b of [...(r.lights || []), ...(r.cams || [])]) if (moved.has(b.id)) b.id = moved.get(b.id);
       }
       if (mine[ROUTINES]) {
         const before = mine[ROUTINES].routines;
@@ -140,6 +143,7 @@
       dances: ((local['dancemonkey.routines.v1'] || {}).routines || []).length,
       looks: looks.reduce((n, l) => n + (l.outfits || []).length, 0),
       lights: ((local['dancemonkey.lights.v1'] || {}).lights || []).length,
+      cameras: ((local['dancemonkey.cameras.v1'] || {}).shots || []).length,
       clips: stores.takeInfo.length,
       songs: stores.songs.filter((s) => !s.builtIn).length,
       clothes: stores.pieces.filter((p) => !p.builtIn).length,

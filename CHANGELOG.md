@@ -3,6 +3,14 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.49.0 — 28 December 2026 (press Play, and quicker taps)
+- **A dance waits for Play.** Opening one no longer starts it.
+- **Countdown button** (while watching): 3, 5 or 10 seconds, or off. It counts before every Play and is remembered.
+- **Back to the start:** a double arrow next to Play.
+- **Buttons say what they did:** countdown, repeat, speed and mirror show it in words for a moment.
+- **Start screen:** the buttons light up as soon as they're tapped and are bigger, and the next page opens from the copy on the phone instead of fetching about 90 files first. *Dev* says *Opening…* while it loads.
+- The clock and bar number are now only shown while changing a dance.
+
 ## 0.48.0 — 28 December 2026 (publish changes)
 - **Publish changes** takes the place of *Publish a dance*: it finds what is new or changed on your phone, you tick what should go, and it all goes in one file and one pull request.
 - **What can go:** dances, saved lights, cameras and looks, how the app's clothes fit, and the beat of the app's songs. Published lights, cameras and looks are there for everyone, in the Library and on the *Dancer* screen.

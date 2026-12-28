@@ -109,6 +109,12 @@
       "what": "When the last backup was saved: { at }.",
       "writtenBy": "game/backup.js"
     },
+    "dancemonkey.play.v1": {
+      "store": "localStorage",
+      "scope": "local",
+      "what": "Watching a dance: { version, countdown (0, 3, 5 or 10 seconds before it plays) }.",
+      "writtenBy": "editors/routine-editor.js"
+    },
     "dancemonkey.cameras.v1": {
       "store": "localStorage",
       "scope": "content",

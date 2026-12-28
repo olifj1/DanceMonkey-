@@ -877,16 +877,23 @@ body.home {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 14px;
+  min-height: 46px;
+  padding: 0 20px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: rgba(255, 255, 255, 0.8);
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 600;
   text-decoration: none;
 }
-.start-games .icon { width: 16px; height: 16px; }
+.start-games .icon { width: 18px; height: 18px; }
+.start-foot a { -webkit-touch-callout: none; -webkit-user-drag: none; touch-action: manipulation; }
+.start-games:active { transform: scale(0.96); }
+/* Tapped: lit until the next page is there. */
+.start-games.going { background: #fff; color: #0a031b; }
+.start-btn.going { animation: start-going 0.7s ease-in-out infinite; }
+@keyframes start-going { 50% { opacity: 0.55; } }
 .version { margin: 0; padding: 10px 20px; text-decoration: none; text-align: center; color: rgba(255, 255, 255, 0.35); font-size: 11.5px; }
 
 /* What she wears, one at a time (editors/dressing.js). */
@@ -1058,13 +1065,16 @@ body.home {
 .deck-bar.two { height: auto; flex-direction: column; align-items: stretch; gap: 0; padding: 3px 0 0; }
 .name-row, .play-row { display: flex; align-items: center; padding: 0 12px; }
 .name-row { height: 48px; gap: 8px; }
-.play-row { height: 50px; gap: 6px; }
+.play-row { height: 50px; gap: 5px; }
 .dance-name { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--text); font-family: var(--font-round); font-size: 19px; font-weight: 750; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button.dance-name { display: flex; align-items: center; gap: 6px; min-height: 44px; }
 button.dance-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .name-row .btn { min-height: 38px; }
-.play-row .tl-clock { min-width: 0; }
-#tl-speed b { font-size: 17px; }
+.play-row .tl-clock { width: 0; flex: 1 1 0; min-width: 0; overflow: hidden; }
+#tl-speed b, #tl-count b { font-size: 17px; }
+.play-row .btn.icon-only { flex: none; width: 38px; }
+.play-row .btn.round { flex: none; }
+@media (orientation: landscape) { .play-row { gap: 4px; } .play-row .btn.icon-only { width: 32px; } .play-row .tl-time { font-size: 13px; } .play-row .tl-pos { font-size: 10.5px; } }
 #tl-snap, #add-move, #add-cue { flex: 1; }
 .who-row { display: flex; gap: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .who-row .outfit { flex: 0 0 84px; }
@@ -1116,5 +1126,6 @@ body.mini .name-row { display: none; }
 .publish-list small { display: block; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
 .publish-dance .field { margin: 0 0 8px; }
 /* The dev menu is opened from the start screen, so that is what's behind it. */
+html.dev:not(.ready) body::after { content: 'Opening…'; position: fixed; left: 0; right: 0; bottom: 22%; z-index: 31; text-align: center; font: 700 18px var(--font-round); color: #fff; }
 html.dev body::before { content: ''; position: fixed; inset: 0; z-index: 30; background: #0a031b url('art/start-dance-break-tall.jpg?v=1') center top / contain no-repeat; }
 @media (orientation: landscape) { html.dev body::before { background-position: left center; background-size: 58% auto; } }

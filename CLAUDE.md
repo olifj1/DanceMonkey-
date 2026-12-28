@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.48.0** (see `CHANGELOG.md`).
+Current version: **0.49.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -31,7 +31,8 @@ Current version: **0.48.0** (see `CHANGELOG.md`).
    clearing data. Change a stored format with a step in `saved-data-migrations.js`. Every new storage key needs
    a line in `storage-catalogue.json` and an entry in `docs/EXPORT_COVERAGE.md`.
 5. **Service worker.** Don't change `CACHE` in `sw.js`: a new name throws away every cached file on every device.
-   Code is network-first; images and audio are cache-first by exact URL, so changed media needs a new name or `?v=`.
+   Pages and code without `?v=` are network-first (the copy after 1.5 s); **code with `?v=` comes from the copy at once** and is refreshed behind it, so a changed file without a
+   new `?v=` shows up one opening late. Images and audio are cache-first by exact URL, so changed media needs a new name or `?v=`.
    New scripts go in `CORE_SHELL`.
 6. **Bump `?v=`** on the script and style tags in `play.html` / `index.html` for files you change.
 7. **Per-frame code** may only write to the page when a value actually changes.
@@ -506,7 +507,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   makes the player's version of it (`DM.Dances.mine`, a routine with `from`); `DM.Dances.prune` forgets it again if nothing was changed (`KEEP` says what counts: add new
   per-dance fields there). A version takes the original's place in the list; copies of it lose `from`.
 - **Dance screen** (`editors/routine-editor.js`): watching and changing are one screen; *Edit* / *Done* (`editing`) swap what's under the shared controls and the deck's size
-  (`body.watching`). `begin({ edit })` before opening says which. Watching counts in 4 beats from the top (`countIn`), shows the moves as named blocks (the owner's rule: never
+  (`body.watching`). `begin({ edit })` before opening says which. It opens stopped. Play while watching counts down first (`countIn`; 0, 3, 5 or 10 seconds from `#tl-count`, kept in `dancemonkey.play.v1`). Buttons that switch something say so for a moment (`tell`). Watching shows the moves as named blocks (the owner's rule: never
   numbers) flowing past the playhead (`flow`: `DM.Timeline` with `follow`), and has *Who dances* (`openWho`: saved looks, without stopping); at the end it stops (`finish`).
   `DM.Music.prime()` runs inside the tap so iPhone allows the music after the count-in.
 - **One stage per dance, the same everywhere** (the owner's rule: the studio and the player must match). `DM.StageSetup.of(dance)` gives

@@ -1,5 +1,5 @@
 // The dev menu: tools for whoever looks after the app, never on the screens people dance and make things on.
-// Opened by tapping the version number on the start screen (play.html?mode=dance&dev=1).
+// Opened by the Dev button on the start screen (play.html?mode=dance&dev=1).
 //   DM.Dev.add(icon, text, fn)   put a tool in it
 //   DM.Dev.open()
 (function () {

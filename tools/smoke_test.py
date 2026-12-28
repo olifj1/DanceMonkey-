@@ -70,12 +70,9 @@ PAGES = [
     ('capturing-view', 'play.html?mode=make', 'capturing', (844, 390)),
     ('previous-avatar', 'play.html?mode=make', 'previous', (844, 390)),
     ('bvh-import', 'play.html?mode=make', 'import', (844, 390)),
-    ('game-start', 'play.html?mode=game', None, (844, 390)),
-    ('game-round', 'play.html?mode=game', 'game', (844, 390)),
-    ('game-portrait', 'play.html?mode=game', 'game', (390, 844)),
-    ('face-start', 'play.html?mode=game&game=face', None, (844, 390)),
-    ('face-round', 'play.html?mode=game', 'face', (844, 390)),
-    ('face-portrait', 'play.html?mode=game&game=face', 'face', (390, 844)),
+    ('puppet', 'play.html?mode=game', 'puppet', (844, 390)),
+    ('puppet-portrait', 'play.html?mode=game', 'puppet', (390, 844)),
+    ('face-round', 'play.html?mode=game', 'face', (390, 844)),
     ('video-import', 'play.html?mode=make', 'video', (844, 390)),
     ('music-play', 'play.html?mode=play', 'music', (844, 390)),
     ('songs-tab', 'play.html?mode=make', 'songs', (844, 390)),
@@ -211,38 +208,53 @@ with sync_playwright() as p:
             print(f'{name}: dancing in its sheet (mode, source, playing, sheet) ->', state)
             if state != ['make', 'bvh', True, True]:
                 problems.append(f'{name}: imported take did not dance: {state}')
-        if action == 'game':
-            # A round without the camera: poses are pushed by hand. A star at a hand is caught.
-            page.evaluate('''() => {
-                DM.App.setPose('live');
-                DM.App.setLivePose(DM.TestPoses.tpose());
-                DM.CatchGame.startWithoutCamera();
+        if action == 'puppet':
+            # Straight into the one game. Frames are pushed by hand: the dancer copies them like a mirror, and the
+            # middle of the stage is set once all of you has been seen for a moment. Then the camera won't start
+            # (none here): it says so and can be started again.
+            st = page.evaluate('''async () => {
+                const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+                const shown = (id) => document.getElementById(id).offsetHeight > 0;
+                const tabs = document.querySelector('.deck-nav').offsetHeight;
+                const before = [shown('puppet-go'), shown('puppet-stop'), DM.App.state.game, tabs];
+                let handlers = null, centred = 0;
+                const [start, recentre] = [DM.Live.start, DM.Live.recentre];
+                DM.Live.start = async (o) => { handlers = o; };
+                DM.Live.recentre = () => (centred += 1);
+                document.getElementById('puppet-go').click();
+                await wait(50);
+                const pose = DM.TestPoses.testDance(1.0);
+                const image = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 1 }));
+                const feet = image.map((p, i) => (i > 26 ? { ...p, visibility: 0.1 } : p));
+                handlers.onFrame({ pose, image: feet, t: 10 });
+                const said = document.getElementById('game-status').textContent;
+                for (const t of [11, 11.5, 12.1, 12.5]) handlers.onFrame({ pose, image, t });
+                await wait(300);
+                const on = [said, document.getElementById('game-status').textContent, centred, DM.App.state.pose, DM.App.state.liveMirror, shown('puppet-stop'), shown('game-pip')];
+                Object.assign(DM.Live, { start, recentre });
+                return [before, on];
             }''')
+            print(f'{name}: puppet ->', st)
+            if st != [[True, False, 'puppet', 0], ['Step back so I can see your feet', '', 1, 'live', True, True, True]]:
+                problems.append(f'{name}: puppet wrong: {st}')
+            page.wait_for_timeout(600)
+            page.screenshot(path=os.path.join(OUT, f'{name}-on.png'))
+            page.click('#puppet-stop')
             page.wait_for_timeout(300)
-            hand = page.evaluate('''() => {
-                const sk = DM.App.skel, i = sk.index['hand.L'];
-                const m = DM.Rig.worldMatrices(sk, DM.TestPoses.tpose())[i];
-                return [m[12] + 0.05, m[13], m[14]];
-            }''')
-            page.evaluate(f"DM.CatchGame.placeStar({hand})")
-            page.wait_for_timeout(400)
-            st = page.evaluate("DM.CatchGame.state()")
-            print(f'{name}: after a star at the left hand ->', st)
-            if st['score'] < 10:
-                problems.append(f'{name}: a star at the hand was not caught: {st}')
-            page.wait_for_timeout(2500)
-            mirror = page.evaluate("DM.App.state.liveMirror")
-            if mirror is not False:
-                problems.append(f'{name}: the game should not mirror the player')
+            if page.evaluate("[DM.App.state.pose, document.getElementById('puppet-go').offsetHeight > 0]") != ['stand', True]:
+                problems.append(f'{name}: Stop did not stop')
+            page.click('#puppet-go')
+            page.wait_for_function("document.getElementById('puppet-go').offsetHeight > 0 && document.getElementById('game-status').textContent", timeout=20000)
+            print(f'{name}: no camera ->', page.inner_text('#game-status'))
         if action == 'face':
-            # Switch tabs from Catch the stars to Copy the face, then play without a camera.
-            if 'game=face' not in path:
-                page.locator('.deck-tab[data-screen="game.face"]').click()
-                page.wait_for_timeout(400)
-            vis = page.evaluate("[document.getElementById('face-ui').hidden, document.getElementById('catch-ui').hidden, DM.App.state.liveMirror, DM.App.state.pose]")
-            print(f'{name}: face tab (face hidden, catch hidden, mirror, pose) ->', vis)
+            # Not in the app for now (game/face-game.js), but kept working: loaded here, then played without a camera.
+            page.add_script_tag(url='game/face-game.js')
+            page.evaluate("DM.App.setGame('face')")
+            page.wait_for_timeout(400)
+            vis = page.evaluate("[document.getElementById('face-ui').hidden, document.getElementById('puppet-ui').hidden, DM.App.state.liveMirror, DM.App.state.pose]")
+            print(f'{name}: face game (face hidden, puppet hidden, mirror, pose) ->', vis)
             if vis != [False, True, True, 'face']:
-                problems.append(f'{name}: face tab not set up: {vis}')
+                problems.append(f'{name}: face game not set up: {vis}')
             page.evaluate("DM.FaceGame.startWithoutCamera()")
             for _ in range(3):
                 tid = page.evaluate("DM.FaceGame.targetId()")
@@ -1714,17 +1726,17 @@ with sync_playwright() as p:
             if made != [True, 'Last backup:'] or before[:6] != [2, 1, 1, 1, 1, 300000] or added != [3] + before[1:] or twice != added or instead != before:
                 problems.append(f'{name}: backup wrong: {made} {before} {added} {twice} {instead}')
         if action == 'home':
-            # The start screen: the artwork loaded, Start goes to the song list, Games is there.
+            # The start screen: the artwork loaded, Start goes to the song list, Puppet and Dev are there.
             st = page.evaluate('''async () => {
                 const img = new Image();
                 img.src = 'art/start-dance-break-tall.jpg?v=1';
                 await img.decode().catch(() => {});
                 const start = document.querySelector('.start-btn').getBoundingClientRect();
                 return [img.naturalWidth, document.querySelector('.start-btn').getAttribute('href'),
-                        !!document.querySelector('.start-games'), start.bottom <= innerHeight && start.top >= 0 && start.width > 200];
+                        [...document.querySelectorAll('.start-games')].map((a) => a.textContent.trim()).join(), start.bottom <= innerHeight && start.top >= 0 && start.width > 200];
             }''')
             print(f'{name}: start screen (art width, start link, games, start in view) ->', st)
-            if st != [941, 'play.html?mode=dance', True, True]:
+            if st != [941, 'play.html?mode=dance', 'Puppet,Dev', True]:
                 problems.append(f'{name}: start screen wrong: {st}')
         if action == 'capturing':
             # What the scene looks like while the camera runs (simulated: no real camera here).

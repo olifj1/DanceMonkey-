@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.46.0 — 28 December 2026 (puppet, and a tidier start screen)
+- **Puppet:** the dancer copies you live, like a mirror. Press *Start*, step back until the camera sees all of you, and move. It takes the place of *Catch the stars*, which is gone.
+- **Start screen:** *Puppet* and *Dev* under START. *My dancer* has gone (it's *Customise dancer* on *Pick a dance*), and the dev menu has a proper button instead of hiding behind the version number.
+- ***Copy the face*** is put away until the dancers have faces that move.
+
 ## 0.45.0 — 28 December 2026 (simpler watching, fuller editing)
 - **Watching a dance** is simpler: a low panel with the dance's name, the playing controls and the moves, and more room for the dancer. *Who dances* is back: choose a saved look
   without stopping the dance.

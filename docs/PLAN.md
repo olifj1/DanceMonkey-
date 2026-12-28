@@ -38,7 +38,7 @@ with simple gestures.
 ## Body-as-controller games (direction agreed 8 Dec 2026)
 Content for full routines is the slow part, so games that need little content come alongside: the avatar seen
 from behind copies the player, and things come towards them to catch, dodge, duck, punch or pass through
-(hole in the wall). Catch the stars (0.5.0) is the first. These prove the tracking is fun while dance content
+(hole in the wall). *Catch the stars* (0.5.0) was the first; it was taken out for the simpler *Puppet* in 0.46.0, and *Copy the face* waits for dancers with proper faces. These prove the tracking is fun while dance content
 is gathered (short moves from CMU / Mixamo / one session with a dancer, assembled into routines on the beat).
 
 ## Player modes

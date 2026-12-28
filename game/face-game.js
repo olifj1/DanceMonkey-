@@ -6,6 +6,9 @@
 //
 // Targets are data in game/face.js (DM.Face.TARGETS). The camera only runs
 // during a round.
+//
+// NOT IN THE APP since 0.46.0: it waits for dancers with faces that move. It isn't loaded by play.html; to bring
+// it back, add its script tag after game/games.js and its line in sw.js. The smoke test still plays it.
 (function () {
   const DM = window.DM;
   const App = DM.App;
@@ -17,6 +20,43 @@
   const GIVE_UP = 10; // seconds before a face is skipped
   const BEST_KEY = 'dancemonkey.games.best.v1';
   const SETTINGS_KEY = 'dancemonkey.games.settings.v1';
+
+  // Its part of the page.
+  document.getElementById('game-status').insertAdjacentHTML('beforebegin', `
+    <div id="face-hud" class="game-hud" hidden>
+      <div class="hud-box"><span class="hud-label">Score</span><span id="face-score" class="hud-value">0</span></div>
+      <div class="hud-box"><span class="hud-label">Time</span><span id="face-time" class="hud-value">60</span></div>
+      <button type="button" id="face-skip" class="btn">Skip</button>
+      <button type="button" id="face-stop" class="btn">Stop</button>
+    </div>`);
+  document.getElementById('game-round').insertAdjacentHTML('beforebegin', `
+    <div id="face-ui" class="game-section" data-game="face">
+      <div id="face-start" class="game-card">
+        <h2>Copy the face</h2>
+        <p>Hold the phone or prop it up close, so your face fills the camera. Pull the face you’re shown and hold it until the bar fills!</p>
+        <div class="chips face-ease" role="group" aria-label="How hard">
+          <button type="button" class="chip" data-ease="0.75">Easier</button>
+          <button type="button" class="chip" data-ease="1">Normal</button>
+        </div>
+        <p id="face-best-start" class="hint"></p>
+        <button type="button" id="face-go" class="btn primary lg wide"><i data-icon="play" data-size="18"></i>Start</button>
+      </div>
+      <div id="face-target" class="face-target" hidden>
+        <div class="face-target-top">
+          <span id="face-emoji" class="face-emoji">😁</span>
+          <span id="face-name" class="face-name">Big smile</span>
+        </div>
+        <div class="face-hold"><div id="face-hold-fill" class="face-hold-fill"></div></div>
+        <div id="face-parts" class="face-parts"></div>
+      </div>
+      <div id="face-end" class="game-card" hidden>
+        <h2>Time’s up!</h2>
+        <p id="face-final" class="big-score">0</p>
+        <p id="face-best" class="hint"></p>
+        <button type="button" id="face-again" class="btn primary lg wide"><i data-icon="repeat" data-size="18"></i>Play again</button>
+      </div>
+    </div>`);
+  if (DM.Icons.fill) DM.Icons.fill(document.getElementById('game-ui'));
 
   const $ = (id) => document.getElementById(id);
   const ui = {

@@ -2,7 +2,10 @@
 // player's own are kept here. A dance names one (`look`) and follows it: change a saved light and every dance
 // using it changes, except those with changes of their own (`dance.lighting`; game/stage-setup.js).
 //
-//   DM.Lights.list()             [{ id, name, builtIn }], the ready-made ones first
+// Published ones (DM.Shared, content/shared.js) are ready-made too. On the phone they were made on, the player's own,
+// with the same id, stands in for the published one (`app`: there is one), so it can still be changed.
+//
+//   DM.Lights.list()             [{ id, name, builtIn, app? }], the ready-made ones first
 //   DM.Lights.get(id)            one of them, or null
 //   DM.Lights.lighting(id)       a copy of its lighting (game/lighting-data.js, plus `ring`: the floor ring's colour)
 //   DM.Lights.add(name, lighting), rename(id, name), remove(id)
@@ -42,16 +45,20 @@
   };
   const emit = () => DM.App && DM.App.emit('lights');
   const own = (id) => load().lights.find((l) => l.id === id) || null;
+  const shared = (id) => ((DM.Shared && DM.Shared.lights) || []).find((l) => l.id === id) || null;
 
   const Lights = {
     KEY,
     FIRST,
-    list: () => [...DM.Looks.list().map((l) => ({ id: l.id, name: l.name, builtIn: true })), ...load().lights.map((l) => ({ id: l.id, name: l.name, builtIn: false }))],
+    list: () => [
+      ...[...DM.Looks.list(), ...((DM.Shared && DM.Shared.lights) || []).filter((l) => !own(l.id))].map((l) => ({ id: l.id, name: l.name, builtIn: true })),
+      ...load().lights.map((l) => ({ id: l.id, name: l.name, builtIn: false, app: !!shared(l.id) })),
+    ],
     get(id) {
       return Lights.list().find((l) => l.id === id) || null;
     },
     lighting(id) {
-      const mine = own(id);
+      const mine = own(id) || shared(id);
       if (!mine) return Object.assign(DM.Looks.lighting(id) || DM.Looks.lighting(FIRST), { ring: (DM.Looks.get(id) || DM.Looks.get(FIRST)).ring });
       return Object.assign(DM.LightingData.complete(copy(mine.lighting)), { ring: mine.lighting.ring || DM.Looks.get(FIRST).ring });
     },
@@ -78,6 +85,12 @@
     // Dances that follow it keep how they look now.
     remove(id) {
       if (!own(id)) return;
+      if (shared(id)) { // the published one is there again
+        data.lights = data.lights.filter((l) => l.id !== id);
+        save();
+        emit();
+        return;
+      }
       const lighting = Lights.lighting(id);
       const { name } = Lights.get(id);
       for (const r of DM.Routines.list()) {

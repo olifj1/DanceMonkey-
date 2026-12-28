@@ -71,10 +71,10 @@
       const library = fetch('wardrobe/library.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('wardrobe/library.json is missing'))));
       loading = Promise.all([library.catch((err) => (warn(err), { pieces: [] })), stored])
         .then(([lib, rows]) => {
-          for (const p of lib.pieces) items.set(p.id, { created: '', colour: null, trim: null, fit: {}, ...p, builtIn: true });
+          for (const p of lib.pieces) items.set(p.id, { created: '', colour: null, trim: null, ...p, fit: { ...p.fit }, came: p.fit || {}, builtIn: true });
           for (const r of rows) {
             if (!r.builtIn) items.set(r.id, r);
-            else if (items.has(r.id)) Object.assign(items.get(r.id), { colour: r.colour, trim: r.trim, light: r.light, fit: r.fit || {} });
+            else if (items.has(r.id)) Object.assign(items.get(r.id), { colour: r.colour, trim: r.trim, light: r.light, ...(Object.keys(r.fit || {}).length ? { fit: r.fit } : {}) });
           }
         })
         .catch((err) => {
@@ -84,7 +84,9 @@
     }
     return loading;
   }
-  const changes = ({ id, colour, trim, light, fit }) => ({ id, builtIn: true, colour, trim, light, fit });
+  // A fit only while it's another than the one it came with, so a better one published later isn't hidden.
+  const sameFit = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => (a[k] ?? (k === 'size' ? 1 : 0)) === (b[k] ?? (k === 'size' ? 1 : 0)));
+  const changes = ({ id, colour, trim, light, fit, came }) => ({ id, builtIn: true, colour, trim, light, fit: sameFit(fit, came) ? {} : { size: 1, ...fit } });
   const put = (item) => tx(['pieces'], 'readwrite', (t) => void t.objectStore('pieces').put(item.builtIn ? changes(item) : item));
   async function bytes(item) {
     if (!item.builtIn) return item.blob.arrayBuffer();
@@ -301,9 +303,12 @@
     },
     outfits() {
       const l = look();
-      const list = l.outfits || [];
+      // Published looks (content/shared.js) come first; the player's own with the same id stands in for one.
+      const own = l.outfits || [];
+      const shared = ((DM.Shared && DM.Shared.looks) || []).filter((o) => o.who === (whoId || 'native'));
+      const list = [...shared.filter((s) => !own.some((o) => o.id === s.id)).map((o) => ({ ...o, builtIn: true })), ...own];
       const is = dressed();
-      return { list, now: list.find((o) => sign(o) === sign(is, hasSkin(o))) || null, draft: l.draft || null, from: list.find((o) => o.id === l.from) || null };
+      return { list, now: list.find((o) => sign(o) === sign(is, hasSkin(o))) || null, draft: l.draft || null, from: own.find((o) => o.id === l.from) || null };
     },
     // quiet: for another dance, not a choice of the player's.
     async putOn(outfit, quiet = false) {
@@ -334,6 +339,8 @@
       await apply();
     },
     // null if there's no room to keep it.
+    who: () => whoId || 'native',
+    refitted: () => [...items.values()].filter((i) => i.builtIn && !sameFit(i.fit, i.came)), // built-in pieces with another fit than they came with
     keepOutfit(name, picture) {
       const l = look();
       const o = { id: `outfit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, name, picture, ...copy(dressed()) };

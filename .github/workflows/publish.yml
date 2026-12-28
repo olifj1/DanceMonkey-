@@ -1,10 +1,10 @@
-# Publishing a dance: a file from the app's dev menu (Publish a dance), uploaded to publish/ on GitHub, is built into
+# Publishing: a file from the app's dev menu (Publish changes), uploaded to publish/ on GitHub, is built into
 # the app by tools/bake_dance.py and comes back as a pull request. Merge it and GitHub Pages has it a minute later.
 # The same way as SideScroll's.
 #
 # Once, in the repository's settings: Settings → Actions → General → Workflow permissions → "Read and write
 # permissions" and "Allow GitHub Actions to create and approve pull requests".
-name: Publish a dance
+name: Publish changes
 
 on:
   push:
@@ -45,14 +45,14 @@ jobs:
           if [ -z "$(ls -A "$files")" ]; then echo "Nothing in publish/."; exit 0; fi
           python3 -I tools/bake_dance.py "$files"/*.json | tee "$RUNNER_TEMP/said.txt"
           git rm -q --ignore-unmatch 'publish/*.json'
-          git add -A content music/library.json
+          git add -A content music/library.json wardrobe/library.json
           if git diff --cached --quiet; then echo "It's all in the app already."; exit 0; fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch="auto-publish/$(date -u +%Y%m%d-%H%M%S)"
           git checkout -q -b "$branch"
-          title="Publish: $(sed -nE 's/^(New dance|Changed): (.*) \(.*$/\2/p' "$RUNNER_TEMP/said.txt" | paste -sd ',' | sed 's/,/, /g')"
+          title="$(tail -n 1 "$RUNNER_TEMP/said.txt")"
           git commit -q -m "$title"
           git push -q origin "$branch"
           {

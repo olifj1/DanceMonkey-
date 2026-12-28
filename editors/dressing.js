@@ -200,6 +200,10 @@
   }
 
   function outfitMenu(o) {
+    if (o.builtIn) {
+      DM.Ask.card({ title: o.name, text: 'This look comes with the app. Put it on, change something, and save it as a new one.', yes: 'OK', no: 'Close' });
+      return;
+    }
     DM.Ask.menu({
       title: o.name,
       items: [
@@ -328,7 +332,7 @@
         const r = el('div', 'btn-row');
         r.append(
           button('Reset the fit', 'btn', async () => {
-            await W.update(id, { fit: {} });
+            await W.update(id, { fit: { ...item.came } });
             DM.Sheet.render();
           }, 'reset'),
           button('Take it off', 'btn', async () => {

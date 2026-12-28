@@ -4,7 +4,7 @@ Not iPhone acceptance — always test on the phone too.
 
 Usage: python3 tools/smoke_test.py [screenshot folder]
 """
-import functools, http.server, os, re, sys, threading
+import functools, http.server, json, os, re, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1109,11 +1109,11 @@ with sync_playwright() as p:
             # Her own place, from the dance list: colours and a piece change her everywhere, cards too.
             page.evaluate("DM.Dancers.ready()")
             page.wait_for_timeout(1800)
-            pictures = "[...document.querySelectorAll('.dance-list canvas')].map((c) => c.toDataURL())"
+            pictures = "[...document.querySelectorAll('.dance-cards canvas')].map((c) => c.toDataURL())"
             before = page.evaluate(pictures)
-            page.get_by_role('button', name='Customise dancer', exact=True).click()
+            page.get_by_role('button', name='Dancer', exact=True).click()
             page.wait_for_timeout(500)
-            st = page.evaluate("[DM.App.state.mode, getComputedStyle(document.querySelector('.deck-nav')).display, document.getElementById('scene-back').getAttribute('aria-label'), document.querySelectorAll('.slots button').length]")
+            st = page.evaluate("[DM.App.state.mode, document.querySelector('.deck-tab.on').textContent.trim(), document.getElementById('scene-back').getAttribute('aria-label'), document.querySelectorAll('.slots button').length]")
             # Choosing a part looks at it; two fingers slide the view, and it stays slid; another part starts afresh.
             page.locator('.slots').get_by_role('button', name='Shoes').click()
             page.wait_for_timeout(2000)
@@ -1182,7 +1182,7 @@ with sync_playwright() as p:
             page.locator('#sheet-close').click()
             page.wait_for_timeout(400)
             print(f'{name}: opened (mode, tabs, back, parts) ->', st, '; a wrong file says:', wrong)
-            if st != ['dancer', 'none', 'Back to the dances', 7] or 'glb' not in wrong:
+            if st != ['dancer', 'Dancer', 'Back to the dances', 7] or 'glb' not in wrong:
                 problems.append(f'{name}: her own place is wrong: {st} {wrong}')
             page.screenshot(path=os.path.join(OUT, f'{name}-worn.png'))
             page.locator('#scene-back').click()
@@ -1344,23 +1344,24 @@ with sync_playwright() as p:
             if gone != [0, 1, 1]:
                 problems.append(f'{name}: piece not deleted: {gone}')
         if action == 'dance':
-            # The song list: a card per built-in dance with a picture, the player's own dances, no deck.
+            # The list: the same card for every dance, built in or the player's own; no tools for us.
             page.wait_for_timeout(1500)
             st = page.evaluate('''() => {
-                const drawn = [...document.querySelectorAll('.dance-list canvas')].map((c) => {
+                const drawn = [...document.querySelectorAll('.dance-cards canvas')].map((c) => {
                     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
                     const seen = new Set();
                     for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4));
                     return seen.size > 8;
                 });
-                return [document.querySelectorAll('.dance-card').length, document.querySelectorAll('.dance-own').length, drawn.length === 3 && drawn.every(Boolean),
-                        getComputedStyle(document.getElementById('deck')).display, DM.App.state.covered, document.querySelector('.dance-card b').textContent];
+                const same = (q) => new Set([...document.querySelectorAll(q)].map((n) => n.offsetWidth + 'x' + n.offsetHeight)).size;
+                return [document.querySelectorAll('.dance-card').length, document.querySelectorAll('.dance-card-more').length, drawn.length === 3 && drawn.every(Boolean), same('.dance-card'),
+                        getComputedStyle(document.getElementById('deck')).display, DM.App.state.covered, document.querySelector('.dance-card b').textContent, /backup/i.test(document.body.innerText)];
             }''')
-            print(f'{name}: list (cards, own, pictures, deck, covered, level) ->', st)
-            if st != [2, 1, True, 'none', True, 'Easy, 1:40']:
+            print(f'{name}: list (cards, ⋯, pictures, sizes, deck, covered, level, backup) ->', st)
+            if st != [3, 3, True, 1, 'none', True, 'Easy, 1:40', False]:
                 problems.append(f'{name}: song list wrong: {st}')
             page.screenshot(path=os.path.join(OUT, f'{name}-list.png'))
-            # Naming: ⋯ or a hold on one of the player's own dances; a tap on its name in the player. Copy and delete.
+            # Naming: ⋯ or a hold on a card; a hold on its name while changing it. Copy and delete.
             # A new dance asks for its name and starts with some moves.
             names = "DM.Routines.list().map((r) => r.name)"
             page.get_by_role('button', name='More for Demo routine').click()
@@ -1369,14 +1370,14 @@ with sync_playwright() as p:
             page.keyboard.press('Enter')
             page.wait_for_timeout(1200)
             care = [page.evaluate(names)]
-            page.locator('.dance-own-main').scroll_into_view_if_needed()
-            box = page.locator('.dance-own-main').bounding_box()
+            page.locator('.dance-card').last.scroll_into_view_if_needed()
+            box = page.locator('.dance-card').last.bounding_box()
             page.mouse.move(box['x'] + 120, box['y'] + 30)
             page.mouse.down()
             page.wait_for_timeout(700)
             page.mouse.up()
             page.wait_for_timeout(200)
-            care.append(page.evaluate("[DM.Ask.isOpen(), DM.DanceUI.dance()]"))  # held: the menu, not the dance
+            care.append(page.evaluate("[DM.Ask.isOpen(), DM.App.state.mode]"))  # held: the menu, not the dance
             page.locator('.ask').get_by_role('button', name='Make a copy').click()
             page.wait_for_timeout(1200)
             care.append(page.evaluate(names))
@@ -1385,31 +1386,39 @@ with sync_playwright() as p:
             page.locator('.ask').get_by_role('button', name='Delete').click()
             page.wait_for_timeout(1200)
             care.append(page.evaluate(names))
-            page.locator('.dance-own-main').click()
+            page.locator('.dance-card').last.click()
             page.wait_for_timeout(600)
-            page.locator('.player-title').click()
+            page.click('#tl-edit')
+            page.wait_for_timeout(300)
+            page.click('#routine-name')
+            page.wait_for_timeout(400)
+            page.locator('.sheet').get_by_role('button', name='Rename').click()
             page.keyboard.type('Demo routine')
             page.locator('.ask').get_by_role('button', name='Save').click()
             page.wait_for_timeout(200)
-            care.append(page.locator('.player-title').text_content().strip())
-            page.get_by_role('button', name='Back to the dances').click()
+            care.append(page.locator('#sheet-title').text_content().strip())
+            page.click('#sheet-close')
+            page.click('#scene-back')
             page.wait_for_timeout(1200)
-            page.get_by_role('button', name='New dance').click()
+            page.get_by_role('button', name='New', exact=True).click()
             page.keyboard.type('Moon walk')
             page.keyboard.press('Enter')
             page.wait_for_timeout(1500)
-            care.append(page.evaluate("[DM.App.state.mode, DM.Project.active().name, DM.Project.active().blocks.length > 5]"))
+            care.append(page.evaluate("[DM.App.state.mode, DM.Project.active().name, DM.Project.active().blocks.length > 5, DM.RoutineEditor.editing()]"))
             page.evaluate("DM.Project.remove(DM.Project.id()); DM.App.setMode('dance')")
             page.wait_for_timeout(1500)
             print(f'{name}: naming ->', care)
-            if care != [['Party time'], [True, None], ['Party time', 'Party time 2'], ['Party time'], 'Demo routine', ['make', 'Moon walk', True]]:
+            if care != [['Party time'], [True, 'dance'], ['Party time', 'Party time 2'], ['Party time'], 'Demo routine', ['make', 'Moon walk', True, True]]:
                 problems.append(f'{name}: naming wrong: {care}')
-            # The Library on its own, from the bottom bar: moves to watch, clips, songs, and back.
+            # The Library on its own: moves to watch, clips, songs, and back. The buttons stay where they are, everywhere.
+            row = '''() => [...document.querySelectorAll('.deck-tab')].map((b) => { const q = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(q.left), Math.round(q.top), Math.round(q.width), b.scrollWidth <= b.clientWidth]; })'''
+            rows = [page.evaluate(row)]
             page.get_by_role('button', name='Library', exact=True).click()
             page.wait_for_timeout(500)
             page.locator('.tile', has_text='Robot').click()
             page.wait_for_timeout(400)
-            lib = page.evaluate("[DM.App.state.mode, DM.MovePicker.playing(), getComputedStyle(document.querySelector('.deck-nav')).display]")
+            lib = page.evaluate("[DM.App.state.mode, DM.MovePicker.playing(), document.querySelector('.deck-tab.on').textContent]")
+            rows.append(page.evaluate(row))
             page.evaluate('''async () => {
                 const r = new DM.Takes.Recorder(DM.App.skel); for (let i = 0; i < 40; i++) r.add(i / 30, DM.Moves.pose(DM.Moves.list()[0], i / 15), null);
                 const t = r.toTake('List clip'); await DM.Takes.save(t); }''')
@@ -1426,52 +1435,69 @@ with sync_playwright() as p:
             lib.append(page.locator('.deck .row').count() > 0)
             page.evaluate("async () => { DM.Project.remove(DM.Project.active().id); for (const t of await DM.Takes.list()) await DM.Clips.remove(t.id); DM.App.setMode('dance'); }")
             page.wait_for_timeout(1500)
-            foot = page.evaluate('''() => { const f = document.querySelector('.dance-foot').getBoundingClientRect(); return [Math.round(f.bottom) === innerHeight, [...document.querySelectorAll('.dance-foot-btn')].map((b) => b.textContent.trim()).join()]; }''')
-            print(f'{name}: the Library on its own ->', lib, 'bottom bar ->', foot)
-            if lib != ['library', 'test.robot', 'none', 1, 0, 'make', 'List clip', 1, True, True] or foot != [True, 'Customise dancer,New dance,Library']:
-                problems.append(f'{name}: the Library or the bottom bar wrong: {lib} {foot}')
-            # A card: count-in, then she dances to the music, with the moves' names.
+            print(f'{name}: the Library on its own ->', lib)
+            if lib != ['library', 'test.robot', 'Library', 1, 0, 'make', 'List clip', 1, True, True]:
+                problems.append(f'{name}: the Library wrong: {lib}')
+            # A card: count-in, then the dance goes to the music, with the moves' names. The deck is the usual size.
             page.locator('.dance-card').first.click()
-            page.wait_for_timeout(500)
-            counting = page.evaluate("[DM.DanceUI.playState(), !document.getElementById('countdown').hidden]")
+            page.wait_for_timeout(700)
+            counting = page.evaluate("[DM.RoutineEditor.going(), DM.RoutineEditor.playing(), !document.getElementById('countdown').hidden]")
             page.wait_for_timeout(3000)
-            st = page.evaluate('''() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
-                return [DM.DanceUI.playState(), DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5, s.covered, document.getElementById('stage').clientHeight === innerHeight,
-                        document.getElementById('player-now').textContent, document.getElementById('player-next').textContent,
-                        DM.DanceUI.items().slice(0, 3).map((i) => i.name).join()]; }''')
-            print(f'{name}: count-in {counting}; playing (state, music, on the beat, covered, full, now, next, blocks) ->', st)
-            if counting != ['counting', True] or st != ['playing', True, True, False, True, 'Gentle sway', 'Next: Step touch and clap', 'Gentle sway,Step touch and clap,Clap up high']:
-                problems.append(f'{name}: the player did not start: {counting} {st}')
+            now = "[document.getElementById('watch-now').textContent, document.getElementById('watch-next').textContent]"
+            st = page.evaluate("""() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
+                return [DM.RoutineEditor.playing(), DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5, s.covered, DM.RoutineEditor.editing()]; }""") + page.evaluate(now)
+            print(f'{name}: count-in {counting}; playing (playing, music, on the beat, covered, changing, now, next) ->', st)
+            if counting != [True, False, True] or st != [True, True, True, False, False, 'Gentle sway', 'Next: Step touch and clap']:
+                problems.append(f'{name}: the dance did not start: {counting} {st}')
+            rows.append(page.evaluate(row))
+            # Watching and changing: the same bar, the same sizes, and the dance goes on.
+            shape = """() => { const q = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; };
+                return JSON.stringify([[...document.querySelectorAll('#deck-bar .btn')].map(q), q(document.getElementById('deck')), document.getElementById('stage').clientHeight, document.querySelectorAll('.scene-top button:not([hidden]), .scene-top a').length]); }"""
+            watching = page.evaluate(shape)
+            page.click('#tl-edit')
+            page.wait_for_timeout(400)
+            both = [page.evaluate(shape) == watching, page.evaluate("[DM.RoutineEditor.editing(), DM.Music.playing()]"), json.loads(watching)[3]]
+            rows.append(page.evaluate(row))
+            page.click('#tl-edit')
+            page.wait_for_timeout(300)
+            print(f'{name}: watching and changing (same, state, buttons over the scene) ->', both)
+            if both != [True, [True, True], 2]:
+                problems.append(f'{name}: watching and changing differ: {both} {watching} {page.evaluate(shape)}')
+            places = [[b[1:4] for b in r] for r in rows]
+            words = [','.join(b[0] for b in r) for r in rows]
+            print(f'{name}: the buttons ->', words[0], '|', words[-1], '|', all(p == places[0] for p in places))
+            if any(p != places[0] for p in places) or not all(b[4] for r in rows for b in r) or words != ['Dances,New,Library,Dancer,Lights'] * 2 + ['Dance,Film,Library,Dancer,Lights'] * 2:
+                problems.append(f'{name}: the buttons moved: {rows}')
             # The strip: the playhead stays in the middle, a drag moves through the dance and it plays on from there,
             # a tap on a named block goes to it.
-            box = page.locator('#player-strip').bounding_box()
-            mid = page.evaluate("(() => { const t = DM.DanceUI.timeline; return Math.abs(t.xOf(DM.App.state.beat) - t.width / 2) < 3 && !!t.peaks; })()")
+            box = page.locator('#watch-strip').bounding_box()
+            mid = page.evaluate("(() => { const t = DM.RoutineEditor.flow; return Math.abs(t.xOf(DM.App.state.beat) - t.width / 2) < 3 && !!t.peaks; })()")
             y = box['y'] + box['height'] - 20
             b0 = page.evaluate("DM.App.state.beat")
-            page.mouse.move(box['x'] + 300, y)
+            page.mouse.move(box['x'] + 280, y)
             page.mouse.down()
-            page.mouse.move(box['x'] + 120, y, steps=6)
-            holding = page.evaluate("DM.DanceUI.playState()")
+            page.mouse.move(box['x'] + 100, y, steps=6)
+            holding = page.evaluate("DM.RoutineEditor.playing()")
             page.mouse.up()
-            page.wait_for_timeout(700)
-            moved = page.evaluate("[DM.App.state.beat, DM.DanceUI.playState(), DM.Music.playing()]")
-            x = page.evaluate("DM.DanceUI.timeline.xOf(17.5)")
+            page.wait_for_timeout(900)
+            moved = page.evaluate("[DM.App.state.beat, DM.RoutineEditor.playing(), DM.Music.playing()]")
+            x = page.evaluate("DM.RoutineEditor.flow.xOf(17.5)")
             page.mouse.click(box['x'] + x, y)
             page.wait_for_timeout(200)
             tapped = page.evaluate("DM.App.state.beat")
             strip = [mid, holding, 8 < moved[0] - b0 < 14, moved[1:], 15.9 < tapped < 17.4]
             print(f'{name}: the strip (centred, held, dragged on, plays on, tapped) ->', strip)
-            if strip != [True, 'stopped', True, ['playing', True], True]:
+            if strip != [True, False, True, [True, True], True]:
                 problems.append(f'{name}: the strip wrong: {strip} {b0} {moved} {tapped}')
             # Moving the view is Free cam; the button goes back to Dance cam, facing her.
-            cam = "[document.querySelector('.player-cam').textContent.trim(), Math.abs(DM.App.camera.yaw) < 0.02]"
+            cam = "[document.querySelector('.cam-btn').getAttribute('aria-label').slice(0, 9).replace('.', ''), Math.abs(DM.App.camera.yaw) < 0.02]"
             cams = [page.evaluate(cam)]
             page.mouse.move(100, 120)
             page.mouse.down()
             page.mouse.move(190, 130, steps=5)
             page.mouse.up()
             cams.append(page.evaluate(cam))
-            page.locator('.player-cam').click()
+            page.locator('.cam-btn').click()
             for _ in range(20):  # the glide is slow on a slow machine
                 page.wait_for_timeout(300)
                 if page.evaluate(cam)[1]:
@@ -1480,71 +1506,53 @@ with sync_playwright() as p:
             print(f'{name}: cameras ->', cams)
             if cams != [['Dance cam', True], ['Free cam', False], ['Dance cam', True]]:
                 problems.append(f'{name}: cameras wrong: {cams}')
-            # Who dances: nothing to choose without saved looks; then a tap changes her while the dance goes on, and back.
-            who = [page.locator('.player-look').is_visible()]
-            page.evaluate('''async () => { const W = DM.Wardrobe; W.keepOutfit('Plain', DM.Dressing.photo()); await W.wear('builtin.high-tops', true); W.setColour('skin', '#764630'); }''')
-            page.wait_for_timeout(500)
-            page.locator('.player-look').click()
-            page.wait_for_timeout(300)
-            who.append(page.locator('.player-looks .outfit').all_text_contents())
-            page.screenshot(path=os.path.join(OUT, f'{name}-who.png'))
-            on = "[DM.Wardrobe.wears('builtin.high-tops'), document.querySelector('.player-look').textContent.trim(), DM.DanceUI.playState()]"
-            page.locator('.player-looks .outfit', has_text='Plain').click()
-            page.wait_for_timeout(700)
-            who.append(page.evaluate(on))
-            page.locator('.player-looks .outfit').first.click()
-            page.wait_for_timeout(700)
-            who.append(page.evaluate(on))
-            page.locator('.player-look').click()
-            who.append(page.locator('.player-looks').is_visible())
-            print(f'{name}: who dances ->', who)
-            if who != [False, ['Not saved', 'Plain'], [False, 'Plain', 'playing'], [True, 'Dancer', 'playing'], False]:
-                problems.append(f'{name}: who dances wrong: {who}')
             # Repeat keeps to a move. Slower and Mirror.
             page.evaluate("DM.Music.seek(DM.App.state.song.offset + 18 * 0.5)")
             page.wait_for_timeout(200)
             page.wait_for_timeout(700)
-            page.click('#player-repeat')
+            page.click('#tl-loop')
             page.evaluate("DM.Music.seek(DM.App.state.song.offset + 23.6 * 0.5)")
             page.wait_for_timeout(1500)
-            page.click('#player-slow')
-            page.click('#player-mirror')
+            page.click('#watch-speed')
+            page.click('#watch-mirror')
             page.wait_for_timeout(300)
-            st = page.evaluate('''() => { const s = DM.App.state, r = DM.DanceUI.repeat();
-                return [r && r.name, s.beat >= 16 && s.beat < 24, document.getElementById('player-now').textContent, document.getElementById('player-next').textContent, s.speed, s.mirror]; }''')
+            st = page.evaluate('''() => { const s = DM.App.state, l = DM.RoutineEditor.loop();
+                return [l.on, l.from, l.to, s.beat >= 16 && s.beat < 24, s.speed, s.mirror]; }''') + page.evaluate(now)
             print(f'{name}: repeating a move, slower, mirrored ->', st)
-            if st != ['Clap up high', True, 'Clap up high', 'Repeating', 0.75, True]:
+            if st != [True, 16, 24, True, 0.75, True, 'Clap up high', 'Repeating']:
                 problems.append(f'{name}: player controls wrong: {st}')
             page.wait_for_timeout(500)
-            page.screenshot(path=os.path.join(OUT, f'{name}-player.png'))
-            page.click('#player-repeat')
+            page.screenshot(path=os.path.join(OUT, f'{name}-watching.png'))
+            page.click('#tl-loop')
             # The end: she stops, ready to go again.
             page.evaluate("DM.Music.seek(DM.App.state.song.offset + 197.5 * 0.5)")
             page.wait_for_timeout(1500)
-            st = page.evaluate("[DM.DanceUI.playState(), DM.Music.playing(), DM.App.state.beat]")
+            st = page.evaluate("[DM.RoutineEditor.going(), DM.Music.playing(), DM.App.state.beat]")
             print(f'{name}: at the end ->', st)
-            if st != ['stopped', False, 0]:
+            if st != [False, False, 0]:
                 problems.append(f'{name}: did not finish: {st}')
-            # Edit: the player's own copy, in the studio; twice gives the same copy. Back to the list.
-            page.locator('.player-edit').click()
-            page.wait_for_timeout(1500)
-            st = page.evaluate('''() => [DM.App.state.mode, DM.Editors.isOpen('routines'), DM.RoutineEditor.routine().name, DM.RoutineEditor.routine().from, DM.App.state.speed, DM.App.state.mirror,
-                [...document.querySelectorAll('.deck-tab')].map((t) => t.textContent.trim()).join(), [...document.querySelectorAll('.deck-tab')].every((t) => t.scrollWidth <= t.clientWidth)]''')
-            print(f'{name}: edit opens a copy in the studio ->', st)
-            if st != ['make', True, 'Seize The Day', 'dance.seize-the-day.easy', 1, False, 'Dance,Film,Library,Dancer,Lights', True]:
-                problems.append(f'{name}: edit wrong: {st}')
-            page.screenshot(path=os.path.join(OUT, f'{name}-studio.png'))
+            # Only looked at: nothing of the player's is kept. Changed: it is, in the same place.
             page.click('#scene-back')
             page.wait_for_timeout(1200)
-            # The same stage in the player and the studio: lighting, ring and camera angle. An old saved
-            # lighting doesn't get in the way, and a change made in the studio shows in the player.
+            kept = [page.evaluate("DM.Routines.list().filter((r) => r.from).length")]
+            page.locator('.dance-card').first.click()
+            page.wait_for_timeout(900)
+            page.evaluate("DM.RoutineEditor.setEditing(true); DM.Project.active().blocks[0].mirror = true; DM.Routines.save()")
+            page.click('#scene-back')
+            page.wait_for_timeout(1200)
+            kept += page.evaluate("[DM.Routines.list().filter((r) => r.from).map((r) => r.from), document.querySelectorAll('.dance-card').length, [...document.querySelectorAll('.dance-card b')].map((b) => b.textContent)]")
+            print(f'{name}: only looked at, then changed ->', kept)
+            if kept != [0, ['dance.seize-the-day.easy'], 3, ['Easy, 1:40', 'Medium, 1:40', '1:40']]:
+                problems.append(f'{name}: the player\'s versions wrong: {kept}')
+            # The same stage watching and changing: lighting, ring and camera angle. An old saved
+            # lighting doesn't get in the way, and a change made on the Lights screen shows.
             stage = '''() => { const r = DM.App.renderer.lighting, c = DM.App.camera; return JSON.stringify([r.amb, r.lights.map((l) => [l.pos, l.col]), DM.App.ringColour(), +c.yaw.toFixed(2), +c.pitch.toFixed(2), c.fov]); }'''
             page.evaluate("localStorage.setItem('dancemonkey.lighting.v1', JSON.stringify({ version: 1, ambient: 0.9, lights: [] }))")
             page.locator('.dance-card').nth(1).click()
             page.wait_for_timeout(2500)
             in_player = page.evaluate(stage)
-            page.locator('.player-edit').click()
-            page.wait_for_timeout(2500)
+            page.click('#tl-edit')
+            page.wait_for_timeout(1500)
             in_studio = page.evaluate(stage)
             page.screenshot(path=os.path.join(OUT, f'{name}-same-stage.png'))
             page.evaluate("DM.Editors.open('lighting')")
@@ -1553,19 +1561,17 @@ with sync_playwright() as p:
             page.wait_for_timeout(500)
             page.click('#scene-back')
             page.wait_for_timeout(1200)
-            versions = page.locator('.dance-card b').all_text_contents()
             page.locator('.dance-card').nth(1).click()
             page.wait_for_timeout(1500)
-            changed = page.evaluate("[Math.abs(JSON.parse(JSON.stringify(DM.StageSetup.of(DM.DanceUI.dance()).lighting.ambient)) - 0.77) < 1e-6, Math.abs(DM.App.renderer.lighting.amb[2] - 0.77 * DM.Renderer.hex(DM.StageSetup.of(DM.DanceUI.dance()).lighting.ambientColour)[2]) < 1e-6, JSON.parse(localStorage.getItem('dancemonkey.lighting.v1')).ambient]")
+            changed = page.evaluate("[Math.abs(JSON.parse(JSON.stringify(DM.StageSetup.of(DM.Project.active()).lighting.ambient)) - 0.77) < 1e-6, Math.abs(DM.App.renderer.lighting.amb[2] - 0.77 * DM.Renderer.hex(DM.StageSetup.of(DM.Project.active()).lighting.ambientColour)[2]) < 1e-6, JSON.parse(localStorage.getItem('dancemonkey.lighting.v1')).ambient]")
             print(f'{name}: same stage in player and studio -> {in_player == in_studio}; looks {looks}; a change shows in the player -> {changed}')
-            if in_player != in_studio or looks != ['Neon', 'Sunset', 'Ocean', 'Violet', 'My old lighting'] or changed != [True, True, 0.9] or versions != ['Easy, my version', 'Medium, my version']:
+            if in_player != in_studio or looks != ['Neon', 'Sunset', 'Ocean', 'Violet', 'My old lighting'] or changed != [True, True, 0.9]:
                 problems.append(f'{name}: the stage differs: {in_player} {in_studio} {looks} {changed}')
             # Saved lights: kept under a name, followed by every dance that uses them, changed in the Library, deleted
             # without changing a dance, and what a new dance starts with.
             amb = "(id) => DM.StageSetup.of(DM.Routines.get(id)).lighting.ambient"
-            page.locator('.player-edit').click()
-            page.wait_for_timeout(1000)
             page.evaluate("DM.Editors.open('lighting')")
+            page.wait_for_timeout(500)
             page.get_by_role('button', name='Save as new').click()
             page.keyboard.type('Bright')
             page.keyboard.press('Enter')
@@ -1592,22 +1598,14 @@ with sync_playwright() as p:
             page.evaluate("(id) => { DM.Routines.remove(id); DM.App.setMode('dance'); }", two[2])
             page.wait_for_timeout(1200)
             # Back to the original: the player's version goes, the card is the built-in one again.
-            page.locator('.dance-card-more').last.click()
+            page.locator('.dance-card-more').nth(1).click()
             page.locator('.ask').get_by_role('button', name='Back to the original').click()
             page.locator('.ask').get_by_role('button', name='Go back').click()
             page.wait_for_timeout(1200)
-            if page.locator('.dance-card b').all_text_contents() != ['Easy, my version', 'Medium, 1:40']:
-                problems.append(f'{name}: not back to the original')
-            page.locator('.dance-card').first.click()
-            page.wait_for_timeout(300)
-            page.locator('.player-edit').click()
-            page.wait_for_timeout(1000)
-            page.click('#scene-back')
-            page.wait_for_timeout(1500)
-            st = page.evaluate("[DM.App.state.mode, document.querySelectorAll('.dance-own').length, DM.Routines.list().filter((r) => r.from).length, DM.Music.playing()]")
-            print(f'{name}: back on the list (mode, own dances, copies, music) ->', st)
-            if st != ['dance', 1, 1, False]:
-                problems.append(f'{name}: back to the list wrong: {st}')
+            st = page.evaluate("[DM.App.state.mode, document.querySelectorAll('.dance-card').length, DM.Routines.list().filter((r) => r.from).map((r) => r.from), DM.Music.playing()]")
+            print(f'{name}: back to the original (mode, cards, versions, music) ->', st)
+            if st != ['dance', 3, ['dance.seize-the-day.easy'], False]:
+                problems.append(f'{name}: back to the original wrong: {st}')
         if action == 'backup':
             # Everything made here goes into a file, and comes back on another phone: added to what is there, or in its place.
             page.evaluate('''async () => {
@@ -1618,7 +1616,7 @@ with sync_playwright() as p:
                 const d = DM.Routines.create('Clip dance', 'builtin.seize-the-day'); d.look = l.id; DM.Routines.placeTake(d, t, 0, 8, { bpm: 120, takeFrom: 0 }); DM.Routines.save();
                 await DM.Takes.saveVideo(new Blob([new Uint8Array(300000)], { type: 'video/mp4' }), 'Film'); DM.DanceUI.showList(); }''')
             page.wait_for_timeout(1000)
-            page.locator('.dance-backup').click()
+            page.evaluate("void DM.Dev.open()")
             page.get_by_role('button', name='Make a backup').click()
             page.wait_for_timeout(500)
             page.screenshot(path=os.path.join(OUT, f'{name}-make.png'))
@@ -1630,7 +1628,7 @@ with sync_playwright() as p:
             zipped = os.path.join(OUT, 'backup.zip')
             got.value.save_as(zipped)
             page.wait_for_timeout(300)
-            made = [got.value.suggested_filename.startswith('Dance backup 20'), page.locator('.dance-backup').text_content()[:16]]
+            made = [got.value.suggested_filename.startswith('Dance backup 20'), page.evaluate("DM.BackupUI.last()")[:12]]
             here = '''async () => { const t = (await DM.Takes.list())[0]; const take = t && await DM.Takes.get(t.id); const c = await DM.Backup.now(); const d = DM.Routines.list().find((r) => r.name === 'Clip dance');
                 return [c.dances, c.looks, c.lights, c.clips, c.videos, c.videoBytes, !!take && take.poses.length + '/' + DM.Takes.sample(take, 0.5).root.map((v) => v.toFixed(3)).join(), !!d && DM.StageSetup.of(d).lighting.ambient, DM.Wardrobe.look().colours.skin || null]; }'''
             before = page.evaluate(here)
@@ -1657,7 +1655,7 @@ with sync_playwright() as p:
             instead = put_back(True)
             other.close()
             print(f'{name}: made {made}; here {before}; added {added}; replaced {instead}')
-            if made != [True, 'BackupLast one: '] or before[:6] != [2, 1, 1, 1, 1, 300000] or added != [3] + before[1:] or twice != added or instead != before:
+            if made != [True, 'Last backup:'] or before[:6] != [2, 1, 1, 1, 1, 300000] or added != [3] + before[1:] or twice != added or instead != before:
                 problems.append(f'{name}: backup wrong: {made} {before} {added} {twice} {instead}')
         if action == 'home':
             # The start screen: the artwork loaded, Start goes to the song list, Games is there.

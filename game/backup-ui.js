@@ -1,5 +1,5 @@
-// Backup, from the end of the dance list: make one (then the phone's own "Save to Files"), or put one back.
-//   DM.BackupUI.row()   the line to show in the list
+// Backup, in the dev menu (editors/dev-menu.js): make one (then the phone's own "Save to Files"), or put one back.
+//   DM.BackupUI.make(), choose() (a file to put back), last() (when, in words)
 (function () {
   const DM = window.DM;
   if (!DM || !DM.Backup || !DM.Ask) return;
@@ -55,7 +55,6 @@
       }
     } else download(file);
     B.saved();
-    refresh();
     return null;
   }
   function download(file) {
@@ -105,24 +104,7 @@
     return null;
   }
 
-  let sub = null;
-  function refresh() {
-    const at = B.last();
-    if (sub) sub.textContent = at ? `Last one: ${day(at)}` : 'Keep your dances and looks safe in a file';
-  }
-  function row() {
-    const b = button('', 'dance-backup', () => DM.Ask.menu({
-      title: 'Backup',
-      sub: 'Everything you’ve made, in one file. Deleting the app deletes it all, so make one first.',
-      items: [['upload', 'Make a backup', make], ['reset', 'Put a backup back', () => input.click()]],
-    }));
-    const text = el('span', 'dance-own-words');
-    sub = el('span');
-    text.append(el('strong', null, 'Backup'), sub);
-    b.append(DM.Icons.el('folder', 22), text, DM.Icons.el('next', 18));
-    refresh();
-    return b;
-  }
+  const last = () => (B.last() ? `Last backup: ${day(B.last())}` : 'No backup yet. Deleting the app deletes everything in it.');
 
-  DM.BackupUI = { row, putBack };
+  DM.BackupUI = { make, choose: () => input.click(), last, putBack };
 })();

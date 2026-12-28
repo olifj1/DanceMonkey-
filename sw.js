@@ -60,6 +60,7 @@ const CORE_SHELL = [
   './game/shots.js',
   './game/dances.js',
   './game/dance-ui.js',
+  './editors/dev-menu.js',
   './game/zip.js',
   './game/backup.js',
   './game/backup-ui.js',

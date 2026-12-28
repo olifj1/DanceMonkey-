@@ -76,12 +76,7 @@ check('moving in: closer at its end', see(19.9).dist < see(18.1).dist * 0.8);
 check('half way through a blend is half way between', near(see(17).pitch, (front.pitch + S.get('in').view.pitch) / 2, 1e-3));
 const turned = S.mix({ ...front, yaw: 3 }, { ...front, yaw: -3 }, 0.5).yaw;
 check('blends turn the short way round', near(Math.abs(turned), Math.PI, 0.01), turned.toFixed(2));
-// The same picture in the upper part of the screen: what was at its top and bottom is at the top and bottom of that part.
 const flat = { yaw: 0.4, pitch: 0, dist: 2, fov: 0.6, target: [0, 1, 0] };
-const small = S.into(flat, 0.05, 0.7);
-const onScreen = (w, y) => 0.5 - (y - w.target[1]) / w.dist / Math.tan(w.fov / 2) / 2;
-const edge = 2 * Math.tan(0.3);
-check('fitted above the controls', near(onScreen(small, 1 + edge), 0.05, 1e-6) && near(onScreen(small, 1 - edge), 0.7, 1e-6));
 const added = S.add('Mine', 'circle', flat);
 const gone = { id: 'g', cams: [b(added.id, 0, 4, 0)] };
 DM.Routines = { list: () => [gone], save() {} };

@@ -1,5 +1,5 @@
 // The play page: one scene, five modes.
-//   Dance (?mode=dance) the song list and the player (game/dance-ui.js); START opens it.
+//   Dance (?mode=dance) the dance list (game/dance-ui.js); START opens it.
 //   The studio (?mode=make; ?mode=play opens it on the Routine): the routine,
 //                      the avatar, capture, songs, lighting … as screens of the deck.
 //   My dancer (?mode=dancer) the Avatar screen on its own: no dance open, no tabs.
@@ -112,7 +112,7 @@
   }
 
   const state = {
-    mode: 'make', // 'dance' (the song list and player), 'make' (the studio), 'dancer' (dressing her), 'library' or 'game'
+    mode: 'make', // 'dance' (the dance list), 'make' (a dance: watching it and changing it), 'dancer' (dressing her), 'library' or 'game'
     from: null, // the mode this one was opened from (null: the start screen)
     covered: false, // the song list covers the scene: don't draw it
     playing: true,
@@ -183,13 +183,8 @@
     }
   }
 
-  // Looking at the whole dancer from the front: in the player (the whole screen, with the controls over the
-  // bottom of it), or in the space above the deck.
-  function frontView(show = state.mode === 'dance') {
-    if (show) {
-      const wide = innerWidth > innerHeight;
-      return { target: [0, wide ? 0.33 : 0.45, 0], yaw: FRONT, pitch: 0.1, dist: wide ? 3.7 : 4.2, fov: 0.75 };
-    }
+  // Looking at the whole dancer from the front, in the space above the deck.
+  function frontView() {
     const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
     return { target: [0, 0.74, 0], yaw: FRONT, pitch: 0.1, dist: Math.max(3.1, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
   }
@@ -233,14 +228,10 @@
         if (dist === undefined) camera.glideTo(fitted(height, keep ? camera.yaw : yaw, keep ? camera.pitch : pitch, at));
         else camera.glideTo({ target: [at[0], height, at[2]], yaw, pitch, dist, fov: 0.6 });
       } else if (view === 'behind') camera.glideTo({ yaw: Math.PI, pitch: 0.17, dist: 2.5, fov: 0.95, target: [at[0], 1.0, at[2]] });
-      else if (view === 'show') {
-        const f = frontView(true);
-        camera.glideTo(Object.assign(f, { target: [at[0], f.target[1], at[2]] }));
-      } else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
+      else if (view === 'rig') camera.glideTo({ target: [0, 1.85, 0], yaw: 0, pitch: 0.06, dist: 5.1, fov: 1.05 });
       else {
-        // The studio: the player's angle ('show'), close enough to fill the space above the
-        // deck. 'fit' only changes the distance (a new shape of space), not where you look from.
-        const f = frontView(false);
+        // From the front, close enough to fill the space above the deck. 'fit' only changes the distance (a new shape of space), not where you look from.
+        const f = frontView();
         const goal = { target: [at[0], f.target[1], at[2]], dist: f.dist, fov: f.fov };
         camera.glideTo(view === 'fit' ? goal : Object.assign(goal, { yaw: f.yaw, pitch: f.pitch }));
       }
@@ -396,7 +387,6 @@
       state.covered = false;
       document.body.classList.toggle('dance', state.mode === 'dance');
       document.body.classList.toggle('studio', inScene());
-      document.body.classList.toggle('alone', alone());
       document.body.classList.toggle('game', state.mode === 'game');
       const url = new URL(location.href);
       url.searchParams.set('mode', state.mode);

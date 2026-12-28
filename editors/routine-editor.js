@@ -1,13 +1,15 @@
-// The Routine: the show. Moves laid along a song on a beat timeline.
-// It's the studio's main screen. The deck's
-// bar holds play / pause, previous / next move, the time and the bar, loop and snapping; its body is
-// the timeline (editors/timeline.js) with, under it, the routine's name and
-// "Add move" — or, when a block is chosen, "Edit" and "Done".
+// The Dance screen: one dance (a routine: moves laid along a song on a beat timeline), to watch and to change.
+// Both have the same deck: the bar holds play / pause, previous / next move, the clock, loop, camera and the
+// pencil, always in the same places. The pencil switches between
+//   watching   the name of the move, the song and the dance flowing past a playhead (drag to move through it,
+//              tap a block to go to it), and under it speed and mirror. From the top it counts in.
+//   changing   the timeline (editors/timeline.js) and under it the dance's name, snapping and "Add move" — or,
+//              when a block is chosen, "Edit" and "Done".
+//   DM.RoutineEditor.begin({ edit })   what the next opening of the screen is for: changing it, or watching it (it starts)
 // Under the moves are thinner tracks for what else changes along the song (lights): tap one to change it.
 // Tap a block to choose it (then drag it or its handle), tap it again to open
 // its sheet. "Add move" opens the moves sheet (tap a move to see it danced,
-// then add it at the playhead); the routine's name opens the routine sheet
-// (choose, new, music, practice speed and mirror, rename…).
+// then add it at the playhead); the dance's name opens its sheet (music, rename, copy …).
 (function () {
   const DM = window.DM;
   const App = DM.App;
@@ -25,6 +27,11 @@
   let track = 'moves'; // the track being changed: the moves, or one beside them (game/cues.js)
   let raf = 0;
   let message = '';
+  let editing = true;
+  let starting = false; // play as soon as it has loaded
+  let last = null; // the dance shown last: coming back to it keeps the place
+  let counting = 0; // the count-in's timer
+  let wake = null;
 
   // ---- Beats and time ------------------------------------------------------------
   const bpm = () => (song ? song.bpm : App.state.bpm);
@@ -35,6 +42,7 @@
     if (song && song.duration) return Math.floor(beatOf(song.duration));
     return Math.max(64, Math.ceil((DM.Routines.length(routine) + 16) / 4) * 4);
   }
+  const endBeat = () => (DM.Routines.length(routine) ? DM.Routines.length(routine) + 2 : totalBeats());
   const playBeat = () => (preview ? preview.beat : App.state.beat);
   const barOf = (beat) => Math.floor(Math.max(0, beat) / 4) + 1;
 
@@ -88,6 +96,72 @@
     },
   });
 
+  // ---- Watching: the dance flows past a playhead in the middle -------------------------
+  const strip = el('canvas', 'tl-canvas');
+  strip.id = 'watch-strip';
+  strip.setAttribute('aria-label', 'The song and the dance: drag to move through it');
+  let held = false; // it was playing when a finger took hold of the strip
+  const flow = new DM.Timeline(strip, {
+    follow: true,
+    routine: () => routine || { blocks: [] },
+    song: () => song,
+    beat: () => App.state.beat,
+    playing: () => playing,
+    snap: () => 1,
+    selected: () => null,
+    totalBeats: () => (routine ? endBeat() : 0),
+    loop: () => loop,
+    onScrub(beat, done) {
+      if (going()) {
+        held = playing;
+        pause();
+      }
+      App.setHint('');
+      if (done) loopHere(beat);
+      seek(beat);
+      if (done && held) {
+        held = false;
+        play(true);
+      }
+    },
+    onSelect(block) {
+      loopHere(block.beat);
+      if (counting) pause();
+      seek(block.beat);
+    },
+  });
+  const moveAt = (beat) => routine.blocks.find((b) => beat >= b.beat && beat < b.beat + b.beats) || null;
+  const nextMove = (beat) => routine.blocks.find((b) => b.beat > beat) || null;
+  const named = (b) => (DM.Routines.info(b) || { name: 'Missing move' }).name;
+  // While looping, the loop goes along to the move that was chosen.
+  function loopHere(beat) {
+    const b = loop.on && (moveAt(beat) || nextMove(beat));
+    if (b) setLoopTo(b.beat, b.beat + b.beats);
+  }
+
+  const words = el('div', 'watch-names');
+  const nowEl = el('strong');
+  nowEl.id = 'watch-now';
+  const nextEl = el('span');
+  nextEl.id = 'watch-next';
+  words.append(nowEl, nextEl);
+  const SPEEDS = [[1, 'Full speed'], [0.75, '¾ speed'], [0.5, '½ speed']];
+  function watchFoot() {
+    const at = Math.max(0, SPEEDS.findIndex(([v]) => v === App.state.speed));
+    const slow = button(SPEEDS[at][1], 'btn' + (at ? ' on' : ''), () => {
+      App.setSpeed(SPEEDS[(at + 1) % SPEEDS.length][0]);
+      renderFoot();
+    }, 'gauge');
+    slow.id = 'watch-speed';
+    const mirror = button('Mirror', 'btn' + (App.state.mirror ? ' on' : ''), () => {
+      App.setMirror(!App.state.mirror);
+      renderFoot();
+    }, 'mirror');
+    mirror.id = 'watch-mirror';
+    mirror.setAttribute('aria-pressed', App.state.mirror ? 'true' : 'false');
+    foot.append(slow, mirror);
+  }
+
   // The sheets of the other tracks (editors/cue-sheets.js) work through this.
   const cueOn = {
     routine: () => routine,
@@ -129,11 +203,51 @@
     tl.redraw();
   }
 
-  async function play() {
-    stopPreview();
-    if (App.state.beat >= totalBeats() - 0.5) seek(minBeat());
-    if (loop.on && (App.state.beat < loop.from || App.state.beat >= loop.to)) seek(loop.from);
+  const going = () => playing || !!counting;
+  // Watching, from the top: a count of 4 first, to get into place.
+  const countEl = $('countdown');
+  function countIn() {
+    if (DM.Music) DM.Music.prime();
     App.setPose('dance');
+    App.state.playing = false;
+    let n = 4;
+    const count = () => {
+      if (n === 0) {
+        stopCount();
+        play(true);
+        return;
+      }
+      setText(countEl, String(n));
+      countEl.hidden = false;
+      n -= 1;
+      counting = setTimeout(count, 60000 / bpm() / App.state.speed);
+    };
+    count();
+  }
+  function stopCount() {
+    if (!counting) return;
+    clearTimeout(counting);
+    counting = 0;
+    countEl.hidden = true;
+  }
+
+  // counted: no count-in, just go on.
+  async function play(counted = false) {
+    stopPreview();
+    App.setHint('');
+    if (editing) {
+      if (App.state.beat >= totalBeats() - 0.5) seek(minBeat());
+    } else if (App.state.beat >= endBeat() - 0.5) seek(0);
+    if (loop.on && (App.state.beat < loop.from || App.state.beat >= loop.to)) seek(loop.from);
+    if (!editing && !counted && App.state.beat <= 0.01) {
+      seek(0);
+      countIn();
+      return;
+    }
+    const mine = routine;
+    App.setPose('dance');
+    App.state.playing = false;
+    playing = true; // the button shows it at once
     if (song) {
       await DM.Music.load(song).catch(() => {});
       DM.Music.setRate(App.state.speed);
@@ -141,20 +255,48 @@
       try {
         await DM.Music.play(Math.max(0, timeOf(App.state.beat)));
       } catch (err) {
-        App.state.playing = false;
-        App.setHint('Tap ▶ again to start the music');
+        if (!playing || routine !== mine) return;
+        pause();
+        App.setHint('Tap ▶ to start the music');
+        return;
+      }
+      if (!playing || !active || routine !== mine) {
+        // Stopped, or somewhere else, while the music was starting.
+        if (!playing || !active) DM.Music.pause();
         return;
       }
     }
-    App.setHint('');
     App.state.playing = true;
-    playing = true;
+    keepAwake(true);
+  }
+
+  // A phone propped up to dance to shouldn't go to sleep.
+  async function keepAwake(on) {
+    try {
+      if (on && !wake && navigator.wakeLock) {
+        wake = await navigator.wakeLock.request('screen');
+        if (!playing) keepAwake(false);
+      } else if (!on && wake) {
+        const w = wake;
+        wake = null;
+        await w.release();
+      }
+    } catch (err) {
+      wake = null;
+    }
+  }
+  function finish() {
+    pause();
+    seek(0);
+    App.setHint('Well done! Tap ▶ to dance it again');
   }
 
   function pause() {
+    stopCount();
+    playing = false;
+    keepAwake(false);
     if (DM.Music) DM.Music.pause();
     App.state.playing = false;
-    playing = false;
   }
 
   // A move from the moves sheet dances on its own (when not playing).
@@ -179,8 +321,20 @@
   let timeEl = null;
   let posEl = null;
   const shown = { time: '', pos: '', play: '' };
+  const camBtn = DM.Cam.button('btn icon-only cam-btn'); // made once: it keeps itself up to date
+  function setEditing(on) {
+    if (editing === on) return;
+    if (counting) pause();
+    stopPreview();
+    editing = on;
+    selected = null;
+    App.setHint('');
+    DM.Sheet.close();
+    DM.Editors.render();
+    tl.show(App.state.beat);
+  }
   function bar(barEl) {
-    playBtn = iconButton(playing ? 'pause' : 'play', playing ? 'Pause' : 'Play', () => (playing ? pause() : play()), 'btn round primary');
+    playBtn = iconButton(going() ? 'pause' : 'play', going() ? 'Pause' : 'Play', () => (going() ? pause() : play()), 'btn round primary');
     playBtn.id = 'tl-play';
     const prev = iconButton('back', 'Previous move', () => jump(-1));
     prev.id = 'tl-prev';
@@ -193,15 +347,12 @@
     posEl.id = 'tl-pos';
     clock.append(timeEl, posEl);
     shown.time = shown.pos = shown.play = '';
-    const snapBtn = button(snap === 4 ? 'Bars' : 'Beats', 'btn snap-btn' + (snap === 4 ? ' on' : ''), () => {
-      snap = snap === 4 ? 1 : 4;
-      DM.Editors.renderBar();
-    }, 'magnet');
-    snapBtn.id = 'tl-snap';
-    snapBtn.setAttribute('aria-label', snap === 4 ? 'Snapping to bars' : 'Snapping to beats');
     const loopBtn = iconButton('loop', loop.on ? 'Looping: tap to stop' : 'Loop a part', toggleLoop, 'btn icon-only loop-btn' + (loop.on ? ' on' : ''));
     loopBtn.id = 'tl-loop';
-    barEl.append(playBtn, prev, next, clock, el('span', 'bar-spacer'), loopBtn, snapBtn);
+    const pencil = iconButton('pencil', editing ? 'Changing the dance. Go back to watching' : 'Change the dance', () => setEditing(!editing), 'btn icon-only edit-btn' + (editing ? ' on' : ''));
+    pencil.id = 'tl-edit';
+    pencil.setAttribute('aria-pressed', editing ? 'true' : 'false');
+    barEl.append(playBtn, prev, next, clock, el('span', 'bar-spacer'), loopBtn, camBtn, pencil);
   }
 
   // ---- Jumping from move to move ------------------------------------------------------
@@ -261,13 +412,27 @@
     if (shown.time !== time) setText(timeEl, (shown.time = time));
     const pos = preview ? 'Showing a move' : beat < 0 ? 'Before the first beat' : `Bar ${Math.floor(beat / 4) + 1} · ${(Math.floor(beat) % 4) + 1}`;
     if (shown.pos !== pos) setText(posEl, (shown.pos = pos));
-    const icon = playing ? 'pause' : 'play';
+    const icon = going() ? 'pause' : 'play';
     if (playBtn && shown.play !== icon) {
       shown.play = icon;
       playBtn.replaceChildren(DM.Icons.el(icon, 20));
-      playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      playBtn.setAttribute('aria-label', going() ? 'Pause' : 'Play');
     }
-    tl.frame();
+    if (editing) {
+      tl.frame();
+      return;
+    }
+    if (App.state.playing && playing && !loop.on && beat >= endBeat()) {
+      finish();
+      return;
+    }
+    const cur = moveAt(beat);
+    const next = nextMove(beat);
+    const now = cur ? named(cur) : routine.blocks.length ? 'Get ready' : 'No moves yet';
+    if (shown.now !== now) setText(nowEl, (shown.now = now));
+    const after = loop.on ? 'Repeating' : next ? `Next: ${named(next)}` : '';
+    if (shown.after !== after) setText(nextEl, (shown.after = after));
+    flow.frame();
   }
 
   // ---- The body: the timeline, and under it the routine's name and Add move ------
@@ -275,6 +440,10 @@
   function renderFoot() {
     foot.replaceChildren();
     if (!routine) return;
+    if (!editing) {
+      watchFoot();
+      return;
+    }
     if (selected && blocks().includes(selected)) {
       const move = infoOf(selected);
       const edit = button(`Edit ${move ? move.name : 'block'}`, 'btn routine-name', () => open(selected), 'more');
@@ -295,13 +464,21 @@
     DM.UI.hold(name, renameIt);
     const add = button(DM.CueSheets.tracks(track).find((t) => t.id === track).add, 'btn primary', track === 'moves' ? openMoves : () => DM.CueSheets.add(track, cueOn), 'plus');
     add.id = track === 'moves' ? 'add-move' : 'add-cue';
-    foot.append(name, add);
+    const snapBtn = button(snap === 4 ? 'Bars' : 'Beats', 'btn snap-btn' + (snap === 4 ? ' on' : ''), () => {
+      snap = snap === 4 ? 1 : 4;
+      renderFoot();
+    }, 'magnet');
+    snapBtn.id = 'tl-snap';
+    snapBtn.setAttribute('aria-label', snap === 4 ? 'Snapping to bars' : 'Snapping to beats');
+    foot.append(name, snapBtn, add);
   }
   function render(body) {
     if (!routine) ensureRoutine();
     renderFoot();
-    body.append(canvas, foot);
+    if (editing) body.append(canvas, foot);
+    else body.append(words, strip, foot);
     tl.redraw();
+    flow.redraw();
   }
 
   // ---- Opening a routine -----------------------------------------------------------
@@ -311,6 +488,13 @@
     routine = r;
     selected = null;
     track = 'moves';
+    const from = last === r.id ? Math.max(0, DM.Project.cursor.beat || 0) : 0;
+    if (last !== r.id) {
+      App.setSpeed(1);
+      App.setMirror(false);
+      loop.on = false;
+    }
+    last = r.id;
     // Opening a routine makes it the active project (every screen follows).
     if (DM.Project.id() !== r.id) {
       DM.Routines.setCurrent(r.id);
@@ -323,16 +507,23 @@
     song = App.state.song;
     App.setPose('dance');
     App.state.playing = false;
-    seek(0);
+    seek(from);
     tl.setPeaks(null);
-    tl.show(0);
+    flow.setPeaks(null);
+    tl.show(from);
     if (song) {
       const id = song.id;
       DM.Songs.peaks(song)
-        .then((p) => song && song.id === id && tl.setPeaks(p))
+        .then((p) => {
+          if (!song || song.id !== id) return;
+          tl.setPeaks(p);
+          flow.setPeaks(p);
+        })
         .catch((err) => console.warn('Waveform', err));
     }
-    if (active) DM.Editors.render();
+    DM.Editors.render();
+    if (starting) play();
+    starting = false;
   }
 
   function ensureRoutine() {
@@ -352,6 +543,8 @@
     pause();
     stopPreview();
     selected = null;
+    starting = false;
+    App.setHint('');
     cancelAnimationFrame(raf);
     App.setPose('stand');
   }
@@ -554,14 +747,6 @@
             openRoutine(routine);
           })
         );
-        b.append(section('Practice'));
-        b.append(
-          DM.UI.seg([[0.5, '½ speed'], [0.75, '¾ speed'], [1, 'Full speed']], App.state.speed, (v) => {
-            App.setSpeed(Number(v));
-            if (DM.Music) DM.Music.setRate(App.state.speed);
-          }, 'Speed'),
-          toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
-        );
       },
     });
   }
@@ -590,19 +775,29 @@
     enter,
     leave,
   });
-  if (DM.Music) DM.Music.on((what) => what === 'ended' && active && pause());
+  if (DM.Music) DM.Music.on((what) => {
+    if (!active || !playing || !song) return;
+    if (what === 'ended') (editing ? pause : finish)();
+    // Something else paused it (a phone call, the headphones pulled out).
+    else if (what === 'pause' && App.state.playing && DM.Music.time() < DM.Music.duration() - 0.2) pause();
+  });
+  document.addEventListener('visibilitychange', () => document.hidden && active && going() && pause());
 
   // For the headless test.
   // Loop a range (beats) — used by Capture to move a clip's range and to watch a clip just recorded.
-  function setLoop(from, to) {
+  function setLoopTo(from, to) {
     loop.on = true;
     loop.from = from;
     loop.to = to;
     DM.Project.cursor.loop = { on: true, from, to };
+  }
+  function setLoop(from, to) {
+    setLoopTo(from, to);
     DM.Project.cursor.beat = from;
     if (tl) tl.redraw();
   }
   async function showRange(from, to) {
+    setEditing(true);
     setLoop(from, to);
     if (routine) await DM.Routines.loadTakes(routine);
     seek(from);
@@ -610,5 +805,10 @@
     DM.Editors.renderBar();
     if (!playing) play();
   }
-  DM.RoutineEditor = { track: () => track, setLoop, showRange, openBlock, timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
+  function begin({ edit }) {
+    editing = edit;
+    starting = !edit;
+    last = null; // from the top
+  }
+  DM.RoutineEditor = { begin, setEditing, editing: () => editing, going, flow, track: () => track, setLoop, showRange, openBlock, timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
 })();

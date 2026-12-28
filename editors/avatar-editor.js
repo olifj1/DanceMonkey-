@@ -219,6 +219,7 @@
       light();
       look();
     },
+    again: look,
     leave() {
       DM.MovePicker.stop();
       App.useLighting(null);

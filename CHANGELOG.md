@@ -3,6 +3,15 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.43.0 — 28 December 2026 (one layout)
+- **One screen for a dance:** watching and changing it are now the same screen, with the same bar in the same place. The pencil switches between them, without stopping the
+  music. The separate player, with its own big buttons, is gone.
+- **The buttons stay put:** the same five places along the bottom of every screen, the dance list too.
+- **Nothing over the dancer** but the back and full-screen buttons. Camera (tap for Dance cam) and the pencil are in the bar. Tapping a screen's own button again goes back to its usual view.
+- **Pick a dance:** every dance is the same card, with level and length and a ⋯. Opening a built-in dance without changing it leaves nothing behind.
+- **Dev menu:** tap the version number on the start screen. Backup lives there now, with space used and looking for a new version.
+- **One look:** the same dark violet, buttons and lettering everywhere.
+
 ## 0.42.0 — 27 December 2026 (saved cameras)
 - **Cameras on the timeline:** a third track. *Add camera* has eight ready-made ones (close up, feet, side, from below, from above, slowly in, all round …), or move the
   picture with your fingers and choose *Use the view I see now*. A saved camera can follow the dancer, stay put, move in or circle.

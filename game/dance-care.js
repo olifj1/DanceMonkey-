@@ -50,13 +50,14 @@
   async function rename(dance) {
     const name = await DM.Ask.name({ title: 'Name your dance', value: dance.name });
     if (!name || name === dance.name) return false;
-    dance.name = name;
+    (dance.builtIn ? DM.Dances.mine(dance) : dance).name = name;
     saved();
     return true;
   }
 
   function copy(dance) {
-    const c = DM.Routines.duplicate(dance.id);
+    // (Of a built-in one, its version is copied: the same thing.)
+    const c = DM.Routines.duplicate(dance.builtIn ? DM.Dances.mine(dance).id : dance.id);
     if (!c) return null;
     c.name = free(dance.name);
     saved();
@@ -84,7 +85,7 @@
         ['pencil', 'Rename', () => then(rename(dance))],
         ['sliders', 'Change the dance', () => edit(dance)],
         ['copy', 'Make a copy', () => then(copy(dance))],
-        dance.from ? ['reset', 'Back to the original', () => then(original(dance)), true] : ['trash', 'Delete', () => then(remove(dance)), true],
+        ...(dance.builtIn ? [] : [dance.from ? ['reset', 'Back to the original', () => then(original(dance)), true] : ['trash', 'Delete', () => then(remove(dance)), true]]),
       ],
     });
   }

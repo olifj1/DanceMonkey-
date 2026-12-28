@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.42.0** (see `CHANGELOG.md`).
+Current version: **0.43.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -44,7 +44,7 @@ Current version: **0.42.0** (see `CHANGELOG.md`).
 | Path | What |
 |---|---|
 | `index.html` | Start screen: the artwork (`art/start-dance-break-tall.jpg`), a neon START (the song list) and a small Games button |
-| `play.html` | The scene. `?mode=dance` (the song list and player), `?mode=make` (the studio), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her), `?mode=library` (the Library on its own) or `?mode=game` (games, `&game=catch` or `face`) |
+| `play.html` | The scene. `?mode=dance` (the dance list), `?mode=make` (a dance: watching and changing it), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her), `?mode=library` (the Library on its own) or `?mode=game` (games, `&game=catch` or `face`) |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
 | `engine/glb.js` | `DM.GLB`: reads a `.glb` (`parse`: meshes, skin, nodes, images), `picture` |
@@ -71,8 +71,9 @@ Current version: **0.42.0** (see `CHANGELOG.md`).
 | `game/looks.js` | `DM.Looks`: ready-made lighting (`neon`, `sunset`, `ocean`, `violet`); `lighting(id)`, `plain()` |
 | `game/shots.js` | `DM.Shots`: saved cameras (`list`, `add`, `remove`, `look`, `viewAt`, `into`); event `shots` |
 | `game/cues.js` | `DM.Cues`: tracks beside the moves, blocks `{ id, beat, beats, fade }` (`TRACKS`, `at`, `place`, `tidy`), and the lights at a beat (`lightsAt`, `mixLighting`) |
-| `game/dances.js` | `DM.Dances`: built-in dances (`content/dances.json`); `list`, `mine(dance)` = the player's own copy |
-| `game/dance-ui.js` | `DM.DanceUI`: the Dance layer — song list, player, `scene-back` button |
+| `game/dances.js` | `DM.Dances`: built-in dances (`content/dances.json`); `list`, `mine(dance)` = the player's own copy, `prune` |
+| `game/dance-ui.js` | `DM.DanceUI`: the dance list (`showList`, `openDance(dance, { edit })`, `newDance`) and the `scene-back` button |
+| `editors/dev-menu.js` | `DM.Dev`: the dev menu (`add`, `open`) |
 | `game/stage.js` | `DM.Stage`: the round cyclorama and the lamp fixtures; lamp picking |
 | `game/test-poses.js` | `DM.TestPoses`: stand, T-pose and a procedural test dance (until real moves exist) |
 | `game/retarget.js` | `DM.Retarget`: MediaPipe landmarks → rig pose (`Retargeter`), One Euro `Smoother`, `convert` (axes) |
@@ -100,7 +101,7 @@ Current version: **0.42.0** (see `CHANGELOG.md`).
 | `game/moves.js` | `DM.Moves`: the test moves (made in code), `pose(move, b)` (feet on the floor + `air`), `raw`, `grounded`, posing `helpers` |
 | `game/zip.js` | `DM.Zip`: zip files made and read (`make`, `open`) |
 | `game/backup.js` | `DM.Backup`: everything saved in one file (`make`, `read`, `restore`, `merge`); **a new storage key or store that holds work goes in `KEYS` / `STORES`** |
-| `game/backup-ui.js` | `DM.BackupUI`: the Backup line at the end of the dance list and its cards |
+| `game/backup-ui.js` | `DM.BackupUI`: making a backup and putting one back (in the dev menu) and their cards |
 | `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
@@ -447,15 +448,15 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   writes labels only when they change and redraws the canvas only when its signature changes. Tray moves preview by
   swapping `state.routine` for a one-block routine. `DM.RoutineEditor` exposes the timeline for the smoke test.
 - **Cameras** (`routine.cams`, `game/shots.js`): a shot's `view` is measured from the dancer. `DM.Cam.drive` sets the camera every frame while Dance cam is on and the dance has some;
-  `Shots.into` fits a shot above the player's controls. `App.frontView` is the view for the gaps.
+  `App.frontView` is the view for the gaps.
 - **Tracks beside the moves** (`routine.lights`, `routine.cams`): blocks of saved lights and cameras. Placing one cuts back what it covers (moves push along instead); moving moves doesn't move lights, which
   belong to the music. `cueLights` in `game/main.js` puts them on the stage each frame, only when `key` changes, never on `App.lighting`. The timeline shows the track being
   changed at full height, the others thin, or only that one if there's no room (`rows`). A deleted light leaves a copy in its blocks.
 - **Waveform:** `DM.Songs.peaks(song)` decodes once per song (kept while the page is open), 40 peaks a second.
 
 ## Interface
-- **Modes:** the Dance layer (`dance`: see below), the studio (`state.mode === 'make'`, body class `studio`), her own place (`dancer`: classes
-  `studio alone`, the default stage, no tabs or mini view; `state.from` says where the back button goes) and games (`game`). There is no Play mode:
+- **Modes:** the dance list (`dance`: see below), a dance or *the studio* (`state.mode === 'make'`, body class `studio`), her own place (`dancer`: classes
+  `studio`, `App.alone()`, the default stage, no mini view; `state.from` says where the back button goes) and games (`game`). There is no Play mode:
   watching happens in the screens (the Routine, a take's sheet, a song's sheet); `?mode=play` opens the studio on the
   Routine. `syncMusic` (old Play path) does nothing in the studio.
 - **Layout** (`style.css`): `#stage` and `.scene-ui` (Home, the full-screen button, the hint toast, the countdown, game
@@ -464,23 +465,33 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `deck` → `mini` (`body.mini`: the deck becomes a low full-width strip, `--mini-deck-h`, of the Routine's bar and
   timeline — no tabs, no foot; it opens the Routine; opening a sheet goes back to `deck`) → `full` (`body.theatre`: just
   the scene) → `deck`; event `view`.
-- **Dance layer** (`game/dance-ui.js`, `#dance-ui` over the scene; the deck and `.scene-top` are hidden): the list sets
-  `state.covered` (the scene isn't drawn) and draws each card with `App.snapshot(canvas, { pose, lighting, ring, view })`, using
-  the real avatar. The player sets `state.routine` itself and lets the music drive the beat. `.player-look` / `.player-looks` choose a saved look (`Wardrobe.putOn`) while it plays. States: `stopped`, `counting`
-  (4 beats, only from the top), `playing`. `DM.Music.prime()` runs inside the tap so iPhone allows the music after the
-  count-in. Moves are always shown by **name**, as blocks (the owner's rule), never as numbers: the strip is `DM.Timeline` with `follow` (watch only: playhead
-  in the middle, no bar numbers; a drag stops the music and plays on when let go; a tap goes to a block). `repeat` is one block. Built-in
-  dances are read-only: *Edit* → `DM.Dances.mine` (a routine with `from`), then the studio. That version takes the original's card; copies of it lose `from`. `ticket` guards slow loading.
+- **The owner's layout rules (28 Dec 2026). They come before any other idea about a screen:**
+  1. **One layout everywhere.** The deck is the same size, and its button row (`.deck-nav`) has the same five places, on every screen: in a dance Dance, Film, Library,
+     Dancer, Lights; outside one Dances, New, Library, Dancer, Lights (`PLACES`). A control that is on two screens is in the same place and looks the same on both (play is always
+     the round button at the left of the bar). People should learn where things are once. The smoke test compares the places in pixels.
+  2. **Nothing over the scene but the back button (left) and the full-screen button (right).** Everything else goes in the deck. No titles, pickers or camera buttons up there.
+  3. **The scene as big as it can be** while the deck's controls stay easy to use. New controls take the place of something or go in a sheet: never a taller deck.
+  4. **Clean and grown-up enough for adults, playful enough for children:** one palette (the tokens), one button style (`.btn`), the neon in the accents and the stage.
+     No oversized buttons, no second style for one screen.
+  5. **Tools for us are in the dev menu** (`editors/dev-menu.js`, `DM.Dev.add`; opened by the version number on the start screen), never on people's screens: backup, space, updates.
+  6. **Every dance is the same card** in one list, built in or not.
+  7. **Everything about a show belongs to the dance:** moves, music, dancer, lights, cameras; backdrops and clothes packs when they come.
+- **Dance list** (`game/dance-ui.js`, `#dance-ui`, mode `dance`): sets `state.covered` (the scene isn't drawn) and draws each card with `App.snapshot`. Opening a built-in dance
+  makes the player's version of it (`DM.Dances.mine`, a routine with `from`); `DM.Dances.prune` forgets it again if nothing was changed (`KEEP` says what counts: add new
+  per-dance fields there). A version takes the original's place in the list; copies of it lose `from`.
+- **Dance screen** (`editors/routine-editor.js`): watching and changing are one screen with one bar; the pencil (`editing`) only swaps what's under it. `begin({ edit })` before
+  opening says which. Watching counts in 4 beats from the top (`countIn`), shows the move by **name** (the owner's rule: never numbers) and the strip (`flow`: `DM.Timeline` with
+  `follow`); at the end it stops (`finish`). `DM.Music.prime()` runs inside the tap so iPhone allows the music after the count-in.
 - **One stage per dance, the same everywhere** (the owner's rule: the studio and the player must match). `DM.StageSetup.of(dance)` gives
-  its lighting and ring from `dance.look` (default `neon`) or `dance.lighting` (the player's own changes). The player, the cards and the
+  its lighting and ring from `dance.look` (default `neon`) or `dance.lighting` (the player's own changes). The cards and the
   studio (`useSetup` in `game/main.js`, on `project` and entering the studio) all use it; never light a screen another way. The
-  studio's `dancer` framing has the player's (`show`) angle; `fit` changes only the distance. Exceptions: games set their own
+  `dancer` framing is from the front; `fit` changes only the distance. Exceptions: games set their own
   lighting with `App.useLighting`, and the Avatar screen uses `Looks.plain()` for the shape avatar only.
-- **Places of their own** (`App.alone()`: modes `dancer` and `library`, class `alone`): opened from the dance list's bottom bar, no dance open, no tabs, the
+- **Places of their own** (`App.alone()`: modes `dancer` and `library`): opened from the buttons outside a dance, no dance open, the
   default stage. Each is the studio's screen registered a second time (`dancer`, `own-library`). New clips there belong to no dance.
-- **Dance cam / Free cam** (`game/cam.js`, the owner's rule): Dance cam faces her (`FRONT`, yaw 0, in the player and the studio) and keeps with her. A drag or
-  pinch (`camera.onMove`) is Free cam; its button, or any `App.frame` but `fit` (event `frame`), is Dance cam again. Hidden in Lighting, Avatar, games and places
-  of their own (`body[data-screen]`).
+- **Dance cam / Free cam** (`game/cam.js`, the owner's rule): Dance cam faces her (`FRONT`, yaw 0) and keeps with her. A drag or
+  pinch (`camera.onMove`) is Free cam; its button, or any `App.frame` but `fit` (event `frame`), is Dance cam again. The button is in the Dance screen's
+  bar; on other screens their own button in the row, tapped again, goes back to the usual view (`again`).
 - **Camera:** `App.frame('hair' | 'skin' | 'top' | 'legs' | 'shoes')` looks at a part (`PARTS`). A framing forgets the slide (`camera.pan`); following her keeps it.
 - **Deck** (`editors/deck.js`): a stack (`.deck-pane`: `bar` + body; the sheet) over the navigation (`.deck-nav`): a button per
   screen of the mode, by `order`, all in view. Only register screens that work (no *Soon* tabs). A screen has `bar` (one row

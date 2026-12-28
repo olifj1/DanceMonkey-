@@ -3,17 +3,18 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.45.0 simpler watching, fuller editing:**
+  1. Open a dance: is watching simple enough, and the dancer big enough? Upright and sideways.
+  2. The person button: choose another look while it plays.
+  3. *Edit* on a dance that came with the app: try both answers. Afterwards, is the new one under *My dances*?
+  4. In edit: are the playing controls where you expect them? Can you tap the lights and cameras tracks?
+  5. *Library* → *Lights* inside a dance: change them, then watch.
 - **0.44.0 a dancer for each dance:**
   1. Open a dance, *Dancer*, choose a look or change clothes. Back to the list: does only that card change?
   2. Outside a dance, *Dancer* changes the usual one: do the other dances follow?
   3. ⋯ on the Dancer screen: *Make this my usual dancer*, *Back to my usual dancer*.
   4. Is the list still quick to come up with several different dancers?
-- **0.43.0 one layout:**
-  1. *Pick a dance*: all cards alike? Open one: count-in, then it plays. Tap the pencil while it plays, and again.
-  2. Go round all five buttons, in a dance and outside one: does anything move?
-  3. Move the view with a finger, then tap the camera in the bar.
-  4. Start screen: tap the version number for the dev menu. Make a backup there.
-  5. Upright and sideways: is the dancer big enough, and is everything still easy to tap?
+- **0.43.0 dev menu:** start screen → the version number → *Make a backup*.
 - **0.42.0 cameras:**
   1. *Dance* screen: tap the lowest strip, *Add camera*, *Close up*. Move the playhead on, *Add camera*, move the picture with your fingers, *Use the view I see now*.
   2. Play it there and on the dance screen: do the cuts land on the beat, and is the dancer clear of the controls?

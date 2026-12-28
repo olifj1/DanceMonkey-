@@ -2,6 +2,7 @@
 // dance list). Moves (editors/move-picker.js), Clips (captured, or imported videos and mocap;
 // editors/clips.js), Songs (editors/songs-editor.js) Lights (saved lights; editors/light-cards.js) and
 // Cameras (saved cameras; editors/shot-cards.js).
+// More kinds of things to collect (backdrops …) are more tabs here, never buttons of their own.
 //   DM.Library.open('moves' | 'clips' | 'songs' | 'lights' | 'cameras'), DM.Library.isOpen(tab)
 (function () {
   const DM = window.DM;
@@ -25,11 +26,11 @@
   function show(id) {
     if (tab === 'songs' && id !== 'songs') DM.SongsPanel.leave();
     if (id !== 'moves') DM.MovePicker.stop();
-    if (tab === 'lights' && id !== 'lights') App.showLight(null);
+    if (tab === 'lights' && id !== 'lights') noLights();
+    if (id === 'lights' && tab !== 'lights') lampsView();
     if (tab === 'cameras' && id !== 'cameras') noCamera();
     tab = id;
     DM.Sheet.close();
-    DM.Deck.refreshTabs();
     DM.Editors.render();
   }
 
@@ -46,6 +47,15 @@
   };
 
   // ---- Lights: tap one to see it on the stage. The player's own are changed right here, for every dance that uses them.
+  // Inside a dance they are the dance's (editors/lighting-editor.js).
+  const inDance = () => App.state.mode === 'make';
+  // The camera moves back so the lamps are in view (they hang above and in front).
+  const lampsView = () => inDance() && App.frame('rig');
+  function noLights() {
+    App.showLight(null);
+    App.selectLight(null);
+    if (inDance()) App.frame('dancer');
+  }
   let light = null;
   const again = (id) => {
     if (id !== undefined) light = id;
@@ -56,6 +66,10 @@
     if (made) again(made.id);
   }
   function lights(body) {
+    if (inDance()) {
+      DM.LightingEditor.forDance(body);
+      return;
+    }
     if (!light || !DM.Lights.get(light)) light = DM.Lights.base();
     App.showLight(light);
     const l = DM.Lights.get(light);
@@ -121,7 +135,7 @@
       const tabs = seg([['moves', 'Moves'], ['clips', 'Clips'], ['songs', 'Songs'], ['lights', 'Lights'], ['cameras', 'Cameras']], tab, show, 'What to show');
       tabs.classList.add('library-tabs');
       barEl.append(tabs);
-      const [label, add] = { clips: ['Import a video or mocap', () => input.click()], songs: ['Add a song from Files', () => DM.SongsPanel.add()], lights: ['New lights', newLight] }[tab] || [];
+      const [label, add] = { clips: ['Import a video or mocap', () => input.click()], songs: ['Add a song from Files', () => DM.SongsPanel.add()], lights: !inDance() && ['New lights', newLight] }[tab] || [];
       if (add) barEl.append(DM.UI.iconButton('plus', label, add, 'btn icon-only primary'));
     },
     render(body) {
@@ -153,10 +167,10 @@
       DM.MovePicker.stop();
       DM.SongsPanel.leave();
       DM.CaptureEditor.quiet();
-      App.showLight(null);
+      if (tab === 'lights') noLights();
       if (tab === 'cameras') noCamera();
     },
   };
-  DM.Editors.register({ ...screen, id: 'library', order: 15 });
+  DM.Editors.register({ ...screen, id: 'library', order: 15, enter: () => tab === 'lights' && lampsView(), again: () => (tab === 'lights' ? lampsView() : DM.Cam.isFree() && DM.Cam.dance()) });
   DM.Editors.register({ ...screen, id: 'own-library', mode: 'library', enter: () => (tab = 'moves') });
 })();

@@ -5,6 +5,7 @@
 //   DM.Dances.list()       a promise of the built-in dances
 //   DM.Dances.mine(dance)  the player's copy of it, made the first time
 //   DM.Dances.prune(list)  forget copies that are still the same as the original (one is made on opening a dance)
+//   DM.Dances.untouched(dance)  a built-in dance, or a version whose moves, music, lights and cameras are still the original's
 //   DM.Dances.version(dance)  that copy if there is one, or null: it takes the original's place in the list
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -46,7 +47,13 @@
   }
 
   const KEEP = ['blocks', ...DM.Cues.TRACKS, 'look', 'lighting', 'songId', 'name', 'dancer'];
-  const sign = (r) => JSON.stringify(KEEP.map((k) => (Array.isArray(r[k]) && !r[k].length ? null : r[k] || null)));
+  const sign = (r, keep = KEEP) => JSON.stringify(keep.map((k) => (Array.isArray(r[k]) && !r[k].length ? null : r[k] || null)));
+  async function untouched(dance) {
+    if (dance.builtIn) return true;
+    const from = dance.from && (await list()).find((d) => d.id === dance.from);
+    const show = KEEP.filter((k) => k !== 'dancer');
+    return !!from && sign(dance, show) === sign(from, show);
+  }
   function prune(all) {
     for (const d of all) {
       const v = version(d);
@@ -54,5 +61,5 @@
     }
   }
 
-  DM.Dances = { list, mine, version, prune };
+  DM.Dances = { list, mine, version, prune, untouched };
 })();

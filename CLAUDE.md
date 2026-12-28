@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.44.0** (see `CHANGELOG.md`).
+Current version: **0.45.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -120,10 +120,10 @@ Current version: **0.44.0** (see `CHANGELOG.md`).
 | `editors/shot-cards.js` | `DM.ShotCards`: cameras as pictures, their menu, saving the view on the screen |
 | `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; `colours` gives each colour a button (`.pots`); the first tab, Looks (`outfits`), is also the full view |
 | `editors/clips.js` | `DM.Clips`: the list of clips (takes and unprocessed videos, this project's first), their sheets, `addToRoutine`, `remove` (also out of routines) |
-| `editors/library-editor.js` | `DM.Library`: the Library screen, *Moves*, *Clips* and *Songs*, and the one Import picker (`open('moves' | 'clips' | 'songs')`, `isOpen`) |
+| `editors/library-editor.js` | `DM.Library`: the Library screen, *Moves*, *Clips*, *Songs*, *Lights* and *Cameras*, and the one Import picker (`open(tab)`, `isOpen`) |
 | `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
 | `editors/capture-editor.js` | Capture: camera, live copying, recording, the clip just made; also `DM.CaptureEditor.importFile` / `processVideo` / `processPair` / `progress` for the Library |
-| `editors/lighting-editor.js` | Lighting tab |
+| `editors/lighting-editor.js` | `DM.LightingEditor`: the open dance's lights (`forDance`, the Library's Lights inside a dance) and the lamps (`lamps`) |
 | `editors/timeline.js` | `DM.Timeline`: the canvas strip (bar numbers, waveform, blocks, playhead) and its touch handling |
 | `editors/cue-sheets.js` | `DM.CueSheets`: what those tracks are called, how their blocks look, and their add / change sheets (`KINDS`: a new track goes here and in `Cues.TRACKS`) |
 | `editors/routine-editor.js` | The Routine (the studio's main screen): transport, timeline, block / moves / routine sheets |
@@ -257,7 +257,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Skin in coloured light:** the skinned shader keeps 30% of the light uncoloured, so skin doesn't turn green.
 - **Saved lights:** `dance.look` is the id of a light (built in or the player's own) and the dance **follows** it; `dance.lighting` is this dance's own changes. `App.showLight(id)` puts a
   light on the stage by itself and edits then change that light (the Library). Deleting one copies its lighting into the dances that used it. `lighting.ring` is the floor ring.
-- Changing lighting: edit `App.lighting` (the open dance's), then `App.lightingChanged()` (re-applies and saves it with the dance). The Lighting tab glides
+- Changing lighting: edit `App.lighting` (the open dance's), then `App.lightingChanged()` (re-applies and saves it with the dance). The Library's Lights glides
   the camera to the 'rig' framing (`App.frame`) and back to 'dancer' when left.
 
 ## Camera tracking
@@ -471,22 +471,26 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   timeline — no tabs, no foot; it opens the Routine; opening a sheet goes back to `deck`) → `full` (`body.theatre`: just
   the scene) → `deck`; event `view`.
 - **The owner's layout rules (28 Dec 2026). They come before any other idea about a screen:**
-  1. **One layout everywhere.** The deck is the same size, and its button row (`.deck-nav`) has the same five places, on every screen: in a dance Dance, Film, Library,
-     Dancer, Lights; outside one Dances, New, Library, Dancer, Lights (`PLACES`). A control that is on two screens is in the same place and looks the same on both (play is always
-     the round button at the left of the bar). People should learn where things are once. The smoke test compares the places in pixels.
-  2. **Nothing over the scene but the back button (left) and the full-screen button (right).** Everything else goes in the deck. No titles, pickers or camera buttons up there.
-  3. **The scene as big as it can be** while the deck's controls stay easy to use. New controls take the place of something or go in a sheet: never a taller deck.
+  1. **Consistent where it's the same thing.** A control that is on two screens looks the same and is in the same place on both: watching and changing a dance share the name
+     row (`.name-row`) and the playing controls (`.play-row`), which the smoke test compares in pixels. What only one of them needs is only there. The sizes needn't match: watching has a
+     low deck and no navigation, so the dancer gets the room; changing has a taller one for its tracks. (0.43.0 took this too far, with one row of five buttons everywhere: don't.)
+  2. **Nothing over the scene but the back button (left) and the full-screen button (right).** Everything else goes in the deck. The dance's name is always in the deck.
+  3. **The scene as big as it can be** while the deck's controls stay easy to use, biggest when only watching.
   4. **Clean and grown-up enough for adults, playful enough for children:** one palette (the tokens), one button style (`.btn`), the neon in the accents and the stage.
      No oversized buttons, no second style for one screen.
   5. **Tools for us are in the dev menu** (`editors/dev-menu.js`, `DM.Dev.add`; opened by the version number on the start screen), never on people's screens: backup, space, updates.
-  6. **Every dance is the same card** in one list, built in or not.
+  6. **Pick a dance:** the same card for every dance, in lists with a heading (`LISTS` in `game/dance-ui.js`): came with the app, my dances; later downloaded ones, and filters. Its own
+     bottom bar: Customise dancer, New dance, Library.
   7. **Everything about a show belongs to the dance:** moves, music, dancer, lights, cameras; backdrops and clothes packs when they come.
+  8. **The Library is the container** for what dances are made of (moves, clips, songs, lights, cameras …): new kinds are tabs in it, never buttons of their own.
+  9. **Changing a dance that came with the app asks first** (`DM.DanceCare.toChange`): change it, or make a new one from it. Not asked again once it has been changed.
 - **Dance list** (`game/dance-ui.js`, `#dance-ui`, mode `dance`): sets `state.covered` (the scene isn't drawn) and draws each card with `App.snapshot`, in its own dancer's clothes (kept in `drawn` while nothing changed). Opening a built-in dance
   makes the player's version of it (`DM.Dances.mine`, a routine with `from`); `DM.Dances.prune` forgets it again if nothing was changed (`KEEP` says what counts: add new
   per-dance fields there). A version takes the original's place in the list; copies of it lose `from`.
-- **Dance screen** (`editors/routine-editor.js`): watching and changing are one screen with one bar; the pencil (`editing`) only swaps what's under it. `begin({ edit })` before
-  opening says which. Watching counts in 4 beats from the top (`countIn`), shows the move by **name** (the owner's rule: never numbers) and the strip (`flow`: `DM.Timeline` with
-  `follow`); at the end it stops (`finish`). `DM.Music.prime()` runs inside the tap so iPhone allows the music after the count-in.
+- **Dance screen** (`editors/routine-editor.js`): watching and changing are one screen; *Edit* / *Done* (`editing`) swap what's under the shared controls and the deck's size
+  (`body.watching`). `begin({ edit })` before opening says which. Watching counts in 4 beats from the top (`countIn`), shows the moves as named blocks (the owner's rule: never
+  numbers) flowing past the playhead (`flow`: `DM.Timeline` with `follow`), and has *Who dances* (`openWho`: saved looks, without stopping); at the end it stops (`finish`).
+  `DM.Music.prime()` runs inside the tap so iPhone allows the music after the count-in.
 - **One stage per dance, the same everywhere** (the owner's rule: the studio and the player must match). `DM.StageSetup.of(dance)` gives
   its lighting and ring from `dance.look` (default `neon`) or `dance.lighting` (the player's own changes). The cards and the
   studio (`useSetup` in `game/main.js`, on `project` and entering the studio) all use it; never light a screen another way. The
@@ -508,7 +512,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   the scene. Lists open sheets rather than new pages; keep long settings out of the deck body.
 - **Simple for children** (the owner's rule: it has to work for kids who won't look through menus). Name things where the name shows: a tap on it, `⋯` or a hold
   (`DM.UI.hold`). Never the browser's `prompt` / `confirm`: `DM.Ask`. Words on screen: a *dance* (never project or routine), a *clip* (never take); the studio's
-  screens are *Dance*, *Film*, *Library*, *Dancer*, *Lights* (their ids stay `routines`, `capture`, `library`, `avatar`, `lighting`).
+  screens are *Dance*, *Film*, *Library*, *Dancer* (their ids stay `routines`, `capture`, `library`, `avatar`).
 - **Look:** dark tokens at the top of `style.css`; `--accent` is set per screen (`accent` in `register`); in the games it also
   colours the stage's floor ring (`App.setAccent`), elsewhere the ring is the dance's. Colours: lighter greys with clear borders
   (`--surface` … `--surface-4`, `--line-2`), `--nav` for the navigation band. Fonts: the system font (`--font`,

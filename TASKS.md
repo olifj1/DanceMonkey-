@@ -3,6 +3,11 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.38.0 saved lights:**
+  1. *Lights*: tap the pictures, change a lamp, *Save as new*. Use it in a second dance. Then *Library* → *Lights*, change it there: do both dances change?
+  2. *Customise dancer* → ⋯ → *Lights here*.
+  3. Dances: a changed built-in dance shows once, as *my version*. ⋯ → *Back to the original*.
+  4. Do the pictures come up quickly, without a flicker on the stage?
 - **0.37.3 hairline:** the forehead from the side and front with the ponytail and the buns: smooth? Ears whole? Eyes clean on dark skin? And while dancing?
 - **0.37.3 looks:** choose each look you saved earlier and pick its skin once; after that, do they swap skin and clothes together, matching their pictures?
 - **0.37.2 thin hair:** *Hair* → Braided ponytail in pink, blonde and silver, on light and dark skin: do the partings and hairline look like skin? Eyebrow edges clean?

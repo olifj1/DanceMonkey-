@@ -3,6 +3,14 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.38.0 — 27 December 2026 (saved lights, one card per dance)
+- **Saved lights:** the Lights screen shows every light as a picture of the dancer in it. Change the lamps, then *Save as new*. A dance follows the light it uses: change
+  that light and every dance using it changes, except dances with changes of their own.
+- **Library → Lights:** see, make, change, rename, copy and delete them, and choose what new dances start with. The old single lighting is in the list as *My old lighting*.
+- **Customise dancer:** ⋯ → *Lights here* chooses which light the dancer stands in.
+- **Floor ring:** its colour is part of the lights.
+- **One card per dance:** a built-in dance you have changed takes the original's place in the list (*my version*). ⋯ → *Back to the original* undoes it.
+
 ## 0.37.3 — 27 December 2026 (hairline, looks)
 - **Hairline:** no more ledge across the top of the forehead with the braided ponytail. Hair is settled onto the head; the face and ears keep their own shape, with every hairstyle.
 - **Looks:** what used to be *Outfits*. A saved look now keeps the skin colour as well. One saved before this takes the first skin colour you choose while it's on.

@@ -499,11 +499,11 @@
             DM.Sheet.close();
             if (copy) openRoutine(copy);
           }, 'copy'),
-          button('Delete', 'btn danger', async () => {
-            if (!(await DM.DanceCare.remove(routine))) return;
+          button(routine.from ? 'Original' : 'Delete', 'btn danger', async () => {
+            if (!(await (routine.from ? DM.DanceCare.original(routine) : DM.DanceCare.remove(routine)))) return;
             DM.Sheet.close();
             App.setMode('dance');
-          }, 'trash')
+          }, routine.from ? 'reset' : 'trash')
         );
         b.append(r);
         b.append(

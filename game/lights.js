@@ -1,0 +1,110 @@
+// Saved lights: ways to light the stage, under a name. The ready-made ones (game/looks.js) come first; the
+// player's own are kept here. A dance names one (`look`) and follows it: change a saved light and every dance
+// using it changes, except those with changes of their own (`dance.lighting`; game/stage-setup.js).
+//
+//   DM.Lights.list()             [{ id, name, builtIn }], the ready-made ones first
+//   DM.Lights.get(id)            one of them, or null
+//   DM.Lights.lighting(id)       a copy of its lighting (game/lighting-data.js, plus `ring`: the floor ring's colour)
+//   DM.Lights.add(name, lighting), rename(id, name), remove(id)
+//   DM.Lights.change(id, lighting)   its new lighting (saved a moment later: a slider changes fast)
+//   DM.Lights.uses(id)           the player's dances that follow it
+//   DM.Lights.base(), setBase(id)          what a new dance starts with
+//   DM.Lights.dressing(), setDressing(id)  what the dancer stands in while being customised (null: the base)
+// Event on DM.App: 'lights' (one was added, renamed or deleted, or its place changed).
+//
+// Saved in localStorage (dancemonkey.lights.v1): { version: 1, lights: [{ id, name, lighting }], base?, dressing?, old? }
+// old: the one lighting from before 0.25.0 has been taken in (as 'saved').
+(function () {
+  const DM = (window.DM = window.DM || {});
+  const KEY = 'dancemonkey.lights.v1';
+  const FIRST = 'neon';
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  let data = null;
+  const later = DM.Storage.debounced(KEY, 300);
+
+  function load() {
+    if (!data) {
+      data = DM.Storage.read(KEY) || { version: 1, lights: [] };
+      if (!Array.isArray(data.lights)) data.lights = [];
+    }
+    if (!data.old) {
+      const old = DM.LightingData.saved();
+      if (old) {
+        data.lights.push({ id: 'saved', name: 'My old lighting', lighting: old });
+        data.old = true;
+      }
+    }
+    return data;
+  }
+  const save = () => {
+    later.save(() => data);
+    later.flush();
+  };
+  const emit = () => DM.App && DM.App.emit('lights');
+  const own = (id) => load().lights.find((l) => l.id === id) || null;
+
+  const Lights = {
+    KEY,
+    FIRST,
+    list: () => [...DM.Looks.list().map((l) => ({ id: l.id, name: l.name, builtIn: true })), ...load().lights.map((l) => ({ id: l.id, name: l.name, builtIn: false }))],
+    get(id) {
+      return Lights.list().find((l) => l.id === id) || null;
+    },
+    lighting(id) {
+      const mine = own(id);
+      if (!mine) return Object.assign(DM.Looks.lighting(id) || DM.Looks.lighting(FIRST), { ring: (DM.Looks.get(id) || DM.Looks.get(FIRST)).ring });
+      return Object.assign(DM.LightingData.complete(copy(mine.lighting)), { ring: mine.lighting.ring || DM.Looks.get(FIRST).ring });
+    },
+    add(name, lighting) {
+      const l = { id: `light-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, name, lighting: copy(lighting) };
+      load().lights.push(l);
+      save();
+      emit();
+      return Lights.get(l.id);
+    },
+    rename(id, name) {
+      const l = own(id);
+      if (!l) return;
+      l.name = name;
+      save();
+      emit();
+    },
+    change(id, lighting) {
+      const l = own(id);
+      if (!l) return;
+      l.lighting = copy(lighting);
+      later.save(() => data);
+    },
+    // Dances that follow it keep how they look now.
+    remove(id) {
+      if (!own(id)) return;
+      const lighting = Lights.lighting(id);
+      for (const r of DM.Routines.list()) {
+        if (r.look !== id) continue;
+        r.look = FIRST;
+        if (!r.lighting) r.lighting = copy(lighting);
+      }
+      DM.Routines.save();
+      const d = load();
+      d.lights = d.lights.filter((l) => l.id !== id);
+      if (d.base === id) delete d.base;
+      if (d.dressing === id) delete d.dressing;
+      save();
+      emit();
+    },
+    uses: (id) => DM.Routines.list().filter((r) => (r.look || FIRST) === id && !r.lighting),
+    base: () => (Lights.get(load().base) ? data.base : FIRST),
+    setBase(id) {
+      load().base = id;
+      save();
+      emit();
+    },
+    dressing: () => (Lights.get(load().dressing) ? data.dressing : null),
+    setDressing(id) {
+      load().dressing = id;
+      save();
+      emit();
+    },
+  };
+  DM.Lights = Lights;
+})();

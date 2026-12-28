@@ -1,12 +1,14 @@
 // Lighting editor: the spotlights (tap a lamp in the scene, or in the list),
 // the soft fill light and the backdrop colour, each in its own sheet.
 // The left and right spotlights change together, mirrored, unless
-// "Both sides" is off.
+// "Both sides" is off. Above them, the saved lights (game/lights.js) as pictures: the dance follows the
+// one chosen; its own changes can be saved under a name, or into the light they started from.
+//   DM.LightingEditor.lamps(bodyEl)   the lamps and colours, for the Library's Lights
 (function () {
   const DM = window.DM;
   const App = DM.App;
   if (!App || !DM.Editors) return; // the scene failed to start
-  const { el, button, iconButton, row, section, slider, toggle, colourField, chips } = DM.UI;
+  const { el, button, iconButton, row, section, slider, toggle, colourField } = DM.UI;
   const { m, pc, deg2 } = DM.UI.show;
 
   function bar(barEl) {
@@ -22,21 +24,50 @@
 
   const setup = () => DM.StageSetup.of(DM.Project.active());
 
+  // Follow another light: asks first if this dance's own changes would go.
+  async function follow(id) {
+    if (setup().changed && !(await DM.Ask.sure('Change the lights?', { text: 'Your light changes to this dance will go, unless you save them first.', yes: 'Change them' }))) return;
+    App.chooseLook(id);
+    DM.Editors.render();
+  }
+
   function render(body) {
-    const L = App.lighting;
-    // A look to start from; the lamps below change it for this dance.
     const now = setup();
-    body.append(
-      section('Ready-made lights'),
-      chips(null, DM.StageSetup.choices(), now.look, async (id) => {
-        if (setup().changed && !(await DM.Ask.sure('Change the lights?', { text: 'Your own light changes to this dance will go.', yes: 'Change it' }))) {
-          DM.Editors.render();
-          return;
-        }
-        App.chooseLook(id);
+    const light = DM.Lights.get(now.look);
+    body.append(DM.LightCards.grid({
+      on: now.look,
+      pick: (id) => (id !== now.look || now.changed) && follow(id),
+      hold: (id) => DM.LightCards.menu(id, { done: () => DM.Editors.render() }),
+    }));
+    const keep = el('div', 'btn-row lights-keep');
+    keep.hidden = !now.changed;
+    // Kept under a name, the dance follows it from now on.
+    keep.append(button('Save as new', 'btn primary', async () => {
+      const made = await DM.LightCards.save(App.lighting);
+      if (made) App.chooseLook(made.id);
+      DM.Editors.render();
+    }, 'plus'));
+    if (!light.builtIn) {
+      const others = DM.Lights.uses(light.id).length;
+      keep.append(button(`Change “${light.name}”`, 'btn', async () => {
+        if (others && !(await DM.Ask.sure(`Change “${light.name}”?`, { text: `It changes in ${DM.LightCards.many(others)} more.`, yes: 'Change it' }))) return;
+        DM.Lights.change(light.id, App.lighting);
+        App.chooseLook(light.id);
         DM.Editors.render();
-      })
-    );
+      }, 'check'));
+    }
+    body.append(keep);
+    lamps(body);
+  }
+  App.on((what) => {
+    if (what !== 'lighting' || !DM.Editors.isOpen('lighting')) return;
+    const keep = document.querySelector('.lights-keep');
+    if (keep && setup().changed) keep.hidden = false;
+  });
+
+  // The lamps, the soft light, the backdrop and the ring: changes whatever lighting is on the stage.
+  function lamps(body) {
+    const L = App.lighting;
     body.append(section('Spotlights'));
     const list = el('div', 'list');
     for (const light of L.lights) {
@@ -49,7 +80,7 @@
       onOff.addEventListener('change', () => {
         light.on = onOff.checked;
         App.lightingChanged();
-        DM.Editors.render();
+        DM.Editors.render(true);
       });
       sw.append(onOff);
       sw.addEventListener('click', (e) => e.stopPropagation());
@@ -69,7 +100,8 @@
     const scene = el('div', 'list');
     scene.append(
       row({ icon: 'sun', title: 'Fill light', meta: `${Math.round(L.ambient * 100)}% · lights everything softly`, onClick: fillSheet, chevron: true }),
-      row({ swatch: L.backdrop, title: 'Backdrop', meta: 'The colour of the stage', onClick: backdropSheet, chevron: true })
+      row({ swatch: L.backdrop, title: 'Backdrop', meta: 'The colour of the stage', onClick: () => colourSheet('backdrop', 'Backdrop', 'The curved wall and floor'), chevron: true }),
+      row({ swatch: L.ring, title: 'Floor ring', meta: 'The bright line on the floor', onClick: () => colourSheet('ring', 'Floor ring', 'The bright line on the floor'), chevron: true })
     );
     body.append(scene);
   }
@@ -93,25 +125,25 @@
           })
         );
       },
-      onClose: () => DM.Editors.render(),
+      onClose: () => DM.Editors.render(true),
     });
   }
-  function backdropSheet() {
+  function colourSheet(what, title, sub) {
     const L = App.lighting;
     DM.Sheet.open({
-      id: 'backdrop',
-      title: 'Backdrop',
-      sub: 'The curved wall and floor',
-      swatch: L.backdrop,
+      id: what,
+      title,
+      sub,
+      swatch: L[what],
       render(b) {
         b.append(
-          colourField('Colour', L.backdrop, (v) => {
-            L.backdrop = v;
+          colourField('Colour', L[what], (v) => {
+            L[what] = v;
             App.lightingChanged();
           })
         );
       },
-      onClose: () => DM.Editors.render(),
+      onClose: () => DM.Editors.render(true),
     });
   }
 
@@ -174,10 +206,11 @@
   });
 
   App.on((what) => {
-    if (what !== 'light-select' || !DM.Editors.isOpen('lighting')) return;
+    if (what !== 'light-select' || !App.lampsOpen()) return;
     const light = App.state.selectedLight && App.lightById(App.state.selectedLight);
     if (light) lightSheet(light);
     else if (DM.Sheet.isOpen('light')) DM.Sheet.close();
-    DM.Editors.render();
+    DM.Editors.render(true);
   });
+  DM.LightingEditor = { lamps };
 })();

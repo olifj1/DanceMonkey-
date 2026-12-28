@@ -2,6 +2,7 @@
 //   DM.DanceCare.make()          asks for a name and music; the new dance, or null
 //   DM.DanceCare.rename(dance)   true if it was renamed
 //   DM.DanceCare.copy(dance), DM.DanceCare.remove(dance)   remove: true if it was deleted
+//   DM.DanceCare.original(dance)   the player's version of a built-in dance goes: true if it did
 //   DM.DanceCare.menu(dance, { edit, changed })   all of it, from the dance list
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -68,6 +69,13 @@
     return true;
   }
 
+  // Back to a built-in dance as it came: the player's version goes.
+  async function original(dance) {
+    if (!(await DM.Ask.sure('Go back to the original?', { text: 'Your changes to this dance will go.', yes: 'Go back', danger: true }))) return false;
+    DM.Project.remove(dance.id);
+    return true;
+  }
+
   function menu(dance, { edit, changed }) {
     const then = (p) => Promise.resolve(p).then((did) => did && changed());
     return DM.Ask.menu({
@@ -76,10 +84,10 @@
         ['pencil', 'Rename', () => then(rename(dance))],
         ['sliders', 'Change the dance', () => edit(dance)],
         ['copy', 'Make a copy', () => then(copy(dance))],
-        ['trash', 'Delete', () => then(remove(dance)), true],
+        dance.from ? ['reset', 'Back to the original', () => then(original(dance)), true] : ['trash', 'Delete', () => then(remove(dance)), true],
       ],
     });
   }
 
-  DM.DanceCare = { make, rename, copy, remove, menu };
+  DM.DanceCare = { make, rename, copy, remove, original, menu };
 })();

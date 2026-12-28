@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.37.3** (see `CHANGELOG.md`).
+Current version: **0.38.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -65,6 +65,7 @@ Current version: **0.37.3** (see `CHANGELOG.md`).
 | `game/swing.js` | `DM.Swing`: hair that swings: finds a piece's tail (`tail`), a chain of 5 links with its own bones (`step`, `bones`) |
 | `game/wardrobe.js` | `DM.Wardrobe`: her look (colours, what she wears) and the pieces (`SLOTS`, `dress`, `setColour`, `importFile`, `wear`, `refit`, `update`, `remove`) and outfits (`outfits`, `putOn`, `keepOutfit`, `updateOutfit`, `removeOutfit`); event `wardrobe` |
 | `game/dancers.js` | `DM.Dancers`: who dances — a character from `characters/library.json` or the shape avatar; `body`, `ready`, `choose` |
+| `game/lights.js` | `DM.Lights`: saved lights (`list`, `lighting`, `add`, `change`, `remove`, `uses`, `base`, `dressing`); event `lights` |
 | `game/lighting-data.js` | `DM.LightingData`: `complete` a lighting object; `saved`: the one shared lighting from before 0.25.0 (read only) |
 | `game/stage-setup.js` | `DM.StageSetup`: how a dance's stage is set (`of`, `choose`, `keep`, `choices`): its look, lighting and ring |
 | `game/looks.js` | `DM.Looks`: ready-made lighting (`neon`, `sunset`, `ocean`, `violet`); `lighting(id)`, `plain()` |
@@ -108,6 +109,7 @@ Current version: **0.37.3** (see `CHANGELOG.md`).
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`); the shape avatar's parts |
 | `editors/move-picker.js` | `DM.MovePicker`: moves (and clips) to watch her do: `tiles`, `play`, `stop`, the *Try some moves* sheet |
+| `editors/light-cards.js` | `DM.LightCards`: lights as pictures (`grid`), their ⋯ menu, and saving one under a name |
 | `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; `colours` gives each colour a button (`.pots`); the first tab, Looks (`outfits`), is also the full view |
 | `editors/clips.js` | `DM.Clips`: the list of clips (takes and unprocessed videos, this project's first), their sheets, `addToRoutine`, `remove` (also out of routines) |
 | `editors/library-editor.js` | `DM.Library`: the Library screen, *Moves*, *Clips* and *Songs*, and the one Import picker (`open('moves' | 'clips' | 'songs')`, `isOpen`) |
@@ -238,6 +240,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   the dancer **shadows herself** (the owner asked for this: keep it). 16 smoothed samples on a character, spread `SOFT` (3) texels apart for a 2 cm soft edge, 9 elsewhere. Only the
   dancer and game things cast shadows; the cyclorama and lamps don't. Lamps don't receive shadows.
 - **Skin in coloured light:** the skinned shader keeps 30% of the light uncoloured, so skin doesn't turn green.
+- **Saved lights:** `dance.look` is the id of a light (built in or the player's own) and the dance **follows** it; `dance.lighting` is this dance's own changes. `App.showLight(id)` puts a
+  light on the stage by itself and edits then change that light (the Library). Deleting one copies its lighting into the dances that used it. `lighting.ring` is the floor ring.
 - Changing lighting: edit `App.lighting` (the open dance's), then `App.lightingChanged()` (re-applies and saves it with the dance). The Lighting tab glides
   the camera to the 'rig' framing (`App.frame`) and back to 'dancer' when left.
 
@@ -452,7 +456,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   (4 beats, only from the top), `playing`. `DM.Music.prime()` runs inside the tap so iPhone allows the music after the
   count-in. Moves are always shown by **name**, as blocks (the owner's rule), never as numbers: the strip is `DM.Timeline` with `follow` (watch only: playhead
   in the middle, no bar numbers; a drag stops the music and plays on when let go; a tap goes to a block). `repeat` is one block. Built-in
-  dances are read-only: *Edit* → `DM.Dances.mine` (a routine with `from`), then the studio. `ticket` guards slow loading.
+  dances are read-only: *Edit* → `DM.Dances.mine` (a routine with `from`), then the studio. That version takes the original's card; copies of it lose `from`. `ticket` guards slow loading.
 - **One stage per dance, the same everywhere** (the owner's rule: the studio and the player must match). `DM.StageSetup.of(dance)` gives
   its lighting and ring from `dance.look` (default `neon`) or `dance.lighting` (the player's own changes). The player, the cards and the
   studio (`useSetup` in `game/main.js`, on `project` and entering the studio) all use it; never light a screen another way. The

@@ -56,6 +56,8 @@
 
   // A made-up routine that fills a song: phrases of 8-beat blocks, a calm start,
   // a star pose at the end. `seed` picks the variation.
+  // New dances start in the player's chosen light.
+  const lit = () => (DM.Lights && DM.Lights.base() !== DM.Lights.FIRST ? { look: DM.Lights.base() } : {});
   function demo(name, songId, beats, seed = 1) {
     let s = seed * 9301 + 49297;
     const rand = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
@@ -262,13 +264,13 @@
       save();
     },
     create(name, songId) {
-      const r = { id: newId(), name, songId: songId || null, blocks: [] };
+      const r = { id: newId(), name, songId: songId || null, blocks: [], ...lit() };
       load().routines.push(r);
       save();
       return r;
     },
     createDemo(name, songId, beats, seed) {
-      const r = demo(name, songId, beats, seed);
+      const r = Object.assign(demo(name, songId, beats, seed), lit());
       load().routines.push(r);
       save();
       return r;
@@ -281,6 +283,7 @@
       const copy = JSON.parse(JSON.stringify(src));
       copy.id = newId();
       copy.name = `${src.name} (copy)`;
+      delete copy.from; // a dance of its own, not another version of the built-in one
       load().routines.push(copy);
       save();
       return copy;

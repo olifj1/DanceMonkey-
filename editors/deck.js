@@ -7,7 +7,7 @@
 //                      bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
 //     bar      fills the deck's top bar (the screen's main controls); without it
 //              the bar shows the label
-//     render   fills the deck's body (call DM.Deck.render() to redraw)
+//     render   fills the deck's body (call DM.Deck.render() to redraw, render(true) to stay where it's scrolled to)
 //     flush    the body has no padding and doesn't scroll (e.g. the timeline)
 //     enter / leave  when the screen opens / closes (also on switching modes)
 //   DM.Deck.open(id), DM.Deck.isOpen(id), DM.Deck.render(), DM.Deck.renderBar()
@@ -98,13 +98,15 @@
     else barEl.append(titleBlock(current.label));
   }
 
-  function render() {
+  // keep: stay where it was scrolled to.
+  function render(keep = false) {
     if (!current) return;
+    const top = keep === true ? bodyEl.scrollTop : 0;
     renderBar();
     bodyEl.replaceChildren();
     bodyEl.className = 'deck-body' + (current.flush ? ' flush' : '');
-    bodyEl.scrollTop = 0;
     current.render(bodyEl);
+    bodyEl.scrollTop = top;
   }
 
   // A title (and a smaller line under it) for a bar.

@@ -1,30 +1,28 @@
 // How the stage is set for a dance: its lighting and the colour of the floor ring.
 // It belongs to the dance, so the player and the studio always show the same thing.
 //
-//   dance.look       a ready-made look (game/looks.js), or 'saved': the one lighting this device
-//                    had for every dance before 0.25.0. Missing: neon
-//   dance.lighting   the player's own changes to it: a full lighting object. Missing: the look as it is
+//   dance.look       the saved light it follows (game/lights.js). Missing: neon
+//   dance.lighting   this dance's own changes to it: a full lighting object. Missing: the light as it is
 //
 //   DM.StageSetup.of(dance)          { look, lighting, ring, changed } (lighting is a copy)
-//   DM.StageSetup.choose(dance, id)  use a look (drops the player's own changes)
+//                                    of(null): no dance open (the dancer's own place, the Library)
+//   DM.StageSetup.choose(dance, id)  follow a light (drops the dance's own changes)
 //   DM.StageSetup.keep(dance, lighting)  remember changed lighting (saved a moment later)
-//   DM.StageSetup.choices()          [[id, name]] looks to offer
 (function () {
   const DM = (window.DM = window.DM || {});
-  const FIRST = 'neon';
   const copy = (x) => JSON.parse(JSON.stringify(x));
 
   function of(dance) {
-    let look = (dance && dance.look) || FIRST;
-    const saved = look === 'saved' ? DM.LightingData.saved() : null;
-    if (!saved && !DM.Looks.get(look)) look = FIRST;
+    const L = DM.Lights;
+    let look = dance ? dance.look : L.dressing() || L.base();
+    if (!look || !L.get(look)) look = L.FIRST;
     const changed = !!(dance && dance.lighting);
-    return {
-      look,
-      changed,
-      lighting: changed ? DM.LightingData.complete(copy(dance.lighting)) : saved || DM.Looks.lighting(look),
-      ring: (DM.Looks.get(look) || DM.Looks.get(FIRST)).ring,
-    };
+    const lighting = L.lighting(look);
+    if (changed) {
+      const ring = dance.lighting.ring || lighting.ring;
+      Object.assign(lighting, DM.LightingData.complete(copy(dance.lighting)), { ring });
+    }
+    return { look, changed, lighting, ring: lighting.ring };
   }
 
   let timer = 0;
@@ -39,7 +37,6 @@
 
   DM.StageSetup = {
     of,
-    choices: () => [...DM.Looks.list().map((l) => [l.id, l.name]), ...(DM.LightingData.saved() ? [['saved', 'My old lighting']] : [])],
     choose(dance, id) {
       dance.look = id;
       delete dance.lighting;

@@ -96,6 +96,12 @@
       "scope": "content",
       "what": "Who dances: { id }, a character from characters/library.json or 'shapes' (the shape avatar). Missing: the native dancer.",
       "writtenBy": "game/dancers.js"
+    },
+    "dancemonkey.lights.v1": {
+      "store": "localStorage",
+      "scope": "content",
+      "what": "The player's saved lights: { version, lights: [{ id, name, lighting (with ring, the floor ring's colour) }], base? (what a new dance starts with), dressing? (used while customising the dancer), old? (the lighting from before 0.25.0 was taken in as 'saved') }.",
+      "writtenBy": "game/lights.js"
     }
   },
   "renamed": {}

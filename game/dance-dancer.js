@@ -7,6 +7,7 @@
 // character's look (`usual`), so it's there again even if the app is closed in the middle.
 //
 //   DM.DanceDancer.show(dance | null)   dress for a dance, or as usual; a promise
+//   DM.DanceDancer.of(dance)            the clothes and colours it is danced in
 //   DM.DanceDancer.sign(dance)          a string that changes when its dancer would look different
 //   DM.DanceDancer.own()                the open dance has its own dancer
 //   DM.DanceDancer.asUsual()            the open dance goes back to the usual dancer
@@ -94,6 +95,7 @@
 
   DM.DanceDancer = {
     show,
+    of,
     sign: (dance) => W.sign(of(dance)),
     own: () => !!(open && open.dancer),
     open: () => open,

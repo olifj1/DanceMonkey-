@@ -4,7 +4,8 @@ Not iPhone acceptance — always test on the phone too.
 
 Usage: python3 tools/smoke_test.py [screenshot folder]
 """
-import functools, http.server, json, os, re, sys, threading
+
+import functools, http.server, json, os, re, shutil, subprocess, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,6 +58,7 @@ PAGES = [
     ('dance', 'play.html?mode=dance', 'dance', (390, 844)),
     ('dance-landscape', 'play.html?mode=dance', 'dance', (844, 390)),
     ('backup', 'play.html?mode=dance', 'backup', (390, 844)),
+    ('publish', 'index.html', 'publish', (390, 844)),
     ('play-landscape', 'play.html?mode=play', None, (844, 390)),
     ('make-landscape', 'play.html?mode=make', 'tap', (844, 390)),
     ('make-portrait', 'play.html?mode=make', None, (390, 844)),
@@ -1674,6 +1676,60 @@ with sync_playwright() as p:
             print(f'{name}: back to the original (mode, cards, versions, music) ->', st)
             if st != ['dance', 3, ['dance.seize-the-day.easy'], False]:
                 problems.append(f'{name}: back to the original wrong: {st}')
+        if action == 'publish':
+            # A dance with a filmed clip, its own light and its own dancer goes into a file from the dev menu, is built
+            # into the app, and dances the same on a phone that has never seen any of it.
+            page.goto(base + 'play.html?mode=dance')
+            page.evaluate('''async () => {
+                await DM.Dancers.ready();
+                const l = DM.Lights.add('Red', Object.assign(DM.Lights.lighting('neon'), { ambient: 0.31 }));
+                const r = new DM.Takes.Recorder(DM.App.skel); for (let i = 0; i < 300; i++) r.add(i / 30, DM.Moves.pose(DM.Moves.list()[0], i / 15), null);
+                const t = r.toTake('My clip'); await DM.Takes.save(t);
+                const d = DM.Routines.create('Kitchen dance', 'builtin.seize-the-day'); d.look = l.id;
+                DM.Routines.placeTake(d, t, 0, 8, { bpm: 120, takeFrom: 2 });
+                d.dancer = { ...DM.Wardrobe.dressed(), wear: ['builtin.high-tops'], paints: { 'builtin.high-tops': { colour: '#ff0000', trim: null, light: null } } };
+                DM.Routines.save(); }''')
+            page.goto(base + path)
+            page.get_by_role('link', name='Dev').click()
+            page.wait_for_timeout(1200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-menu.png'))
+            page.get_by_role('button', name='Publish a dance').click()
+            page.get_by_role('button', name='Kitchen dance').last.click()
+            page.locator('.ask').get_by_role('button', name='Medium').click()
+            page.screenshot(path=os.path.join(OUT, f'{name}-how.png'))
+            page.locator('.ask').get_by_role('button', name='Make the file').click()
+            with page.expect_download() as got:
+                page.locator('.ask').get_by_role('button', name='Save it').click()
+            page.get_by_role('link', name='Open GitHub').wait_for()
+            page.screenshot(path=os.path.join(OUT, f'{name}-github.png'))
+            app = os.path.join(OUT, 'published')
+            shutil.rmtree(app, ignore_errors=True)
+            for f in ('content/dances.json', 'music/library.json'):
+                os.makedirs(os.path.join(app, os.path.dirname(f)), exist_ok=True)
+                shutil.copy(os.path.join(ROOT, f), os.path.join(app, f))
+            got.value.save_as(os.path.join(app, got.value.suggested_filename))
+            subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools/bake_dance.py'), '--root', app, os.path.join(app, got.value.suggested_filename)], check=True)
+            look = '''async () => {
+                await DM.Dancers.ready(); const all = await DM.Dances.list(); const from = all.find((d) => d.name === 'Kitchen dance');
+                const d = DM.Dances.version(from) || DM.Dances.mine(from); await DM.Routines.loadTakes(d);
+                const p = DM.Routines.sample(d, 3.3);
+                return [all.length, [...document.querySelectorAll('#dance-ui h2')].map((h) => h.textContent).join(), document.querySelectorAll('.dance-card').length,
+                    DM.StageSetup.of(d).lighting.ambient, d.dancer.wear.join(), DM.Moves.IDLE !== null && p.rot['upperArm.L'].map((v) => v.toFixed(2)).join()]; }'''
+            other = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block')
+            two = other.new_page()
+            two.on('pageerror', lambda e, n=name: problems.append(f'{n}: another phone: {e}'))
+            seen = []
+            for q in (page, two):
+                q.route('**/content/**', lambda route: route.fulfill(path=os.path.join(app, 'content', route.request.url.split('?')[0].split('/content/')[1])))
+                q.goto(base + 'play.html?mode=dance')
+                q.wait_for_timeout(2500)
+                seen.append(q.evaluate(look))
+            two.locator('.dance-card', has_text='Kitchen dance').screenshot(path=os.path.join(OUT, f'{name}-card.png'))
+            other.close()
+            print(f'{name}: here and on another phone ->', seen)
+            built = len(json.load(open(os.path.join(ROOT, 'content/dances.json')))['dances']) + 1
+            if seen[0] != seen[1] or seen[1][0] != built or seen[1][2] < built or seen[1][3:5] != [0.31, 'builtin.high-tops']:
+                problems.append(f'{name}: the published dance is not the same: {seen}')
         if action == 'backup':
             # Everything made here goes into a file, and comes back on another phone: added to what is there, or in its place.
             page.evaluate('''async () => {

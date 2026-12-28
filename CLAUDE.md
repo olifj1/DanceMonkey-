@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.46.0** (see `CHANGELOG.md`).
+Current version: **0.47.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -75,6 +75,7 @@ Current version: **0.46.0** (see `CHANGELOG.md`).
 | `game/dances.js` | `DM.Dances`: built-in dances (`content/dances.json`); `list`, `mine(dance)` = the player's own copy, `prune` |
 | `game/dance-ui.js` | `DM.DanceUI`: the dance list (`showList`, `openDance(dance, { edit })`, `newDance`) and the `scene-back` button |
 | `editors/dev-menu.js` | `DM.Dev`: the dev menu (`add`, `open`) |
+| `editors/publish-ui.js` | `DM.PublishUI`: *Publish a dance* in the dev menu: choose, save the file, open GitHub |
 | `game/stage.js` | `DM.Stage`: the round cyclorama and the lamp fixtures; lamp picking |
 | `game/test-poses.js` | `DM.TestPoses`: stand, T-pose and a procedural test dance (until real moves exist) |
 | `game/retarget.js` | `DM.Retarget`: MediaPipe landmarks → rig pose (`Retargeter`), One Euro `Smoother`, `convert` (axes) |
@@ -103,6 +104,7 @@ Current version: **0.46.0** (see `CHANGELOG.md`).
 | `game/zip.js` | `DM.Zip`: zip files made and read (`make`, `open`) |
 | `game/backup.js` | `DM.Backup`: everything saved in one file (`make`, `read`, `restore`, `merge`); **a new storage key or store that holds work goes in `KEYS` / `STORES`** |
 | `game/backup-ui.js` | `DM.BackupUI`: making a backup and putting one back (in the dev menu) and their cards |
+| `game/publish.js` | `DM.Publish`: a dance as one file to build into the app (`pack`), and its clips read back (`clip`) |
 | `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
@@ -148,6 +150,8 @@ Current version: **0.46.0** (see `CHANGELOG.md`).
 | `tools/test_swing.js` | Swinging hair on the real dancer: swings, never stretches, settles, sane in every move |
 | `tools/test_character.js` | The dancer's file, skeleton, feet on the floor in every move, arm twist |
 | `tools/smoke_test.py` | Headless check of every page |
+| `tools/bake_dance.py`, `tools/test_publish.js` | Builds published dances into `content/`; the check of packing, building in and reading back |
+| `publish/`, `.github/workflows/publish.yml` | A file put in the folder is built in and comes back as a pull request (`publish/README.md`) |
 | `tools/test_retarget.js` | Round-trip test of the retargeting (no camera needed) |
 | `tools/test_video_process.js` | After-filming processing against live, on made-up noisy readings with losses |
 | `tools/test_face.js` | Face maths test: head turns, expressions, mirroring, target matching |
@@ -459,6 +463,13 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   belong to the music. `cueLights` in `game/main.js` puts them on the stage each frame, only when `key` changes, never on `App.lighting`. The timeline shows the track being
   changed at full height, the others thin, or only that one if there's no room (`rows`). A deleted light leaves a copy in its blocks.
 - **Waveform:** `DM.Songs.peaks(song)` decodes once per song (kept while the page is open), 40 peaks a second.
+
+## Publishing
+- **Dev → Publish a dance** makes a file (`game/publish.js`); put in `publish/` on GitHub, the workflow runs `tools/bake_dance.py` and opens a pull request. The app never
+  holds a GitHub token. The uploaded file is data from outside: `bake_dance.py` checks all of it and copies only the fields it knows (`FIELDS`).
+- **Anything new that belongs to a dance** (a backdrop, say) needs a line in `pack`, in `FIELDS`, in `Dances.mine` and in `KEEP` (`game/dances.js`). What only this phone knows (ids of saved lights, looks, takes) must never be in the file: put the thing itself in.
+- **Published clips** are `content/clips/pub-<hash>.json`, named by what's in them, so they never change; `DM.Takes.get('pub-…')` reads them. They aren't in the IndexedDB lists.
+- A published dance has the id `dance.<routine id>`; `Dances.list` then marks the player's own routine as `from` it.
 
 ## Interface
 - **Modes:** the dance list (`dance`: see below), a dance or *the studio* (`state.mode === 'make'`, body class `studio`), her own place (`dancer`: classes

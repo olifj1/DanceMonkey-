@@ -1,0 +1,69 @@
+# Publishing a dance: a file from the app's dev menu (Publish a dance), uploaded to publish/ on GitHub, is built into
+# the app by tools/bake_dance.py and comes back as a pull request. Merge it and GitHub Pages has it a minute later.
+# The same way as SideScroll's.
+#
+# Once, in the repository's settings: Settings → Actions → General → Workflow permissions → "Read and write
+# permissions" and "Allow GitHub Actions to create and approve pull requests".
+name: Publish a dance
+
+on:
+  push:
+    paths:
+      - 'publish/**.json'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  bake:
+    # The pull requests made here only take files out of publish/.
+    if: ${{ !startsWith(github.ref_name, 'auto-publish/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Build it in and open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSHED_REF: ${{ github.ref_name }}
+          PUSHED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          files="$RUNNER_TEMP/files"
+          mkdir -p "$files"
+          git ls-tree -z --name-only "$PUSHED_SHA" publish/ | while IFS= read -r -d '' path; do
+            case "$path" in *.json) git show "$PUSHED_SHA:$path" > "$files/$(basename "$path")" ;; esac
+          done
+          if [ -z "$(ls -A "$files")" ]; then echo "Nothing in publish/."; exit 0; fi
+          python3 -I tools/bake_dance.py "$files"/*.json | tee "$RUNNER_TEMP/said.txt"
+          git rm -q --ignore-unmatch 'publish/*.json'
+          git add -A content music/library.json
+          if git diff --cached --quiet; then echo "It's all in the app already."; exit 0; fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="auto-publish/$(date -u +%Y%m%d-%H%M%S)"
+          git checkout -q -b "$branch"
+          title="Publish: $(sed -nE 's/^(New dance|Changed): (.*) \(.*$/\2/p' "$RUNNER_TEMP/said.txt" | paste -sd ',' | sed 's/,/, /g')"
+          git commit -q -m "$title"
+          git push -q origin "$branch"
+          {
+            echo "Built in from the file put in \`publish/\`. Merge it and everyone has it about a minute later."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/said.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          # A branch with nothing but the uploaded file on it has done its job.
+          if [ "$PUSHED_REF" != "main" ] && [ -z "$(git diff --name-only origin/main..."$PUSHED_SHA" | grep -v '^publish/' || true)" ]; then
+            git push -q origin --delete "$PUSHED_REF" || true
+          fi

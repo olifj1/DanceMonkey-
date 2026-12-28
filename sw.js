@@ -90,6 +90,8 @@ const CORE_SHELL = [
   './game/face.js',
   './game/games.js',
   './game/puppet-game.js',
+  './game/publish.js',
+  './editors/publish-ui.js',
   './game/main.js',
   './editors/icons.js',
   './editors/ui-kit.js',

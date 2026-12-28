@@ -1037,6 +1037,9 @@ body.home {
 }
 .dance-cards, .dance-mine { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 14px; }
 .dance-mine { gap: 10px; }
+.dance-backup { display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 12px 18px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px; background: none; color: #bdb8d2; text-align: left; }
+.ask-progress { height: 10px; border-radius: 5px; background: var(--surface-3); overflow: hidden; margin-top: 14px; }
+.ask-progress i { display: block; height: 100%; width: 0; border-radius: 5px; background: var(--accent); transition: width 0.2s; }
 .dance-none { color: var(--text-2); }
 .dance-card {
   position: relative;

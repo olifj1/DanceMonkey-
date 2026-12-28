@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.39.0** (see `CHANGELOG.md`).
+Current version: **0.40.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -96,6 +96,9 @@ Current version: **0.39.0** (see `CHANGELOG.md`).
 | `game/songs.js` | `DM.Songs`: built-in songs (`music/library.json`) plus imported ones; `list`, `get`, `url`, `importFile`, `update`, `resetBuiltIn`, `remove` |
 | `game/music.js` | `DM.Music`: one `<audio>` player (`load`, `play`, `pause`, `seek`, `time`, `setRate`, `setLoop`); event `blocked` |
 | `game/moves.js` | `DM.Moves`: the test moves (made in code), `pose(move, b)` (feet on the floor + `air`), `raw`, `grounded`, posing `helpers` |
+| `game/zip.js` | `DM.Zip`: zip files made and read (`make`, `open`) |
+| `game/backup.js` | `DM.Backup`: everything saved in one file (`make`, `read`, `restore`, `merge`); **a new storage key or store that holds work goes in `KEYS` / `STORES`** |
+| `game/backup-ui.js` | `DM.BackupUI`: the Backup line at the end of the dance list and its cards |
 | `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
@@ -143,6 +146,7 @@ Current version: **0.39.0** (see `CHANGELOG.md`).
 | `tools/test_video_process.js` | After-filming processing against live, on made-up noisy readings with losses |
 | `tools/test_face.js` | Face maths test: head turns, expressions, mirroring, target matching |
 | `tools/test_travel.js` | Travel test with a pretend pinhole camera at several heights |
+| `tools/test_backup.js` | Zip files, records to files and back, a backup put together with what's on the phone, and that every key marked *yes* is in it |
 | `tools/test_beat.js` | Beat finding on made-up drum tracks (and optionally a real file), tap tempo, beat positions |
 | `tools/test_moves.js` | Test moves and routines: valid poses, feet on the floor, clean loops, no jumps, smooth joins, editing |
 | `tools/test_qr.js` | QR codes: grid round trips (all levels, sizes, masks), Reed–Solomon, made-up camera pictures |

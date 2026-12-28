@@ -1,7 +1,7 @@
 # Saved data and backups
 
-Every storage key, and whether a backup will carry it. There is no Project Backup yet (see `TASKS.md`);
-when it is built it must cover every key marked **yes**.
+Every storage key, and whether a backup (`game/backup.js`, from the end of the dance list) carries it. A new key marked **yes** goes into
+`KEYS` or `STORES` there; `tools/test_backup.js` compares the two lists.
 
 | Key | Store | Scope | In a backup? | Notes |
 |---|---|---|---|---|
@@ -22,3 +22,4 @@ when it is built it must cover every key marked **yes**.
 | IndexedDB `dancemonkey` → `pieces` | IndexedDB | content | yes (models can be a few MB each) | Clothes, hair, shoes and extras added from the phone. |
 | `dancemonkey.play.v1` | localStorage | local | no | Song chosen in Play. |
 | `dancemonkey.lights.v1` | localStorage | content | yes | Saved lights, which one new dances start with, and the one used while customising the dancer. |
+| `dancemonkey.backup.v1` | localStorage | local | no | When the last backup was saved. |

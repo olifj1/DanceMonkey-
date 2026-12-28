@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.40.0 — 27 December 2026 (backup)
+- **Backup**, at the end of the dance list: everything you have made in one file (dances, looks, saved lights, clips, songs, 3D pieces; filmed videos if you like), saved with the
+  phone's own *Save to Files*.
+- **Put a backup back**, on this phone or another. *Add to what's here* never changes or loses anything: something that is on both but different comes back beside it as
+  *(backup)*. *Replace it all* makes the phone the same as the backup.
+
 ## 0.39.0 — 27 December 2026 (choose who dances)
 - **Dance screen:** a button at the top left names the look that is dancing. Tap it for pictures of your saved looks, and tap one to change dancer, without stopping the
   dance. A look that isn't saved keeps its place in the row. (It shows once you have saved a look in *Customise dancer*.)

@@ -54,6 +54,7 @@
   const mineTitle = el('h2', null, 'My dances');
   const mineEl = el('div', 'dance-mine');
   list.append(head, cards, mineTitle, mineEl);
+  if (DM.BackupUI) list.append(DM.BackupUI.row());
   const scroller = el('div', 'dance-scroll');
   scroller.append(list);
   let scrolled = 0; // where the list was, for coming back to it

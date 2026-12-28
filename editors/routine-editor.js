@@ -3,6 +3,7 @@
 // bar holds play / pause, previous / next move, the time and the bar, loop and snapping; its body is
 // the timeline (editors/timeline.js) with, under it, the routine's name and
 // "Add move" — or, when a block is chosen, "Edit" and "Done".
+// Under the moves are thinner tracks for what else changes along the song (lights): tap one to change it.
 // Tap a block to choose it (then drag it or its handle), tap it again to open
 // its sheet. "Add move" opens the moves sheet (tap a move to see it danced,
 // then add it at the playhead); the routine's name opens the routine sheet
@@ -21,6 +22,7 @@
   let active = false; // the screen is open in Make
   let playing = false;
   let preview = null; // { beat, moveId } while a move from the sheet dances on its own
+  let track = 'moves'; // the track being changed: the moves, or one beside them (game/cues.js)
   let raf = 0;
   let message = '';
 
@@ -48,6 +50,17 @@
     playing: () => playing,
     snap: () => snap,
     selected: () => selected,
+    tracks: () => DM.CueSheets.tracks(track),
+    track: () => track,
+    info: DM.CueSheets.info,
+    onTrack(id, block) {
+      stopPreview();
+      DM.Sheet.close();
+      track = id;
+      selected = block;
+      renderFoot();
+      tl.redraw();
+    },
     loop: () => loop,
     onLoop(range) {
       loop.from = range.from;
@@ -63,7 +76,7 @@
     },
     onOpen(block) {
       stopPreview();
-      openBlock(block);
+      open(block);
     },
     onScrub(beat) {
       stopPreview();
@@ -71,9 +84,36 @@
     },
     onChange(block) {
       changed();
-      if (selected === block && DM.Sheet.isOpen('block')) openBlock(block);
+      if (selected === block && (DM.Sheet.isOpen('block') || DM.Sheet.isOpen('cue'))) open(block);
     },
   });
+
+  // The sheets of the other tracks (editors/cue-sheets.js) work through this.
+  const cueOn = {
+    routine: () => routine,
+    at: () => Math.max(0, Math.floor(playBeat() / snap) * snap),
+    snap: () => snap,
+    changed: () => changed(),
+    select(block) {
+      selected = block;
+      renderFoot();
+      tl.redraw();
+    },
+    close() {
+      renderFoot();
+      tl.redraw();
+    },
+  };
+  const blocks = () => (track === 'moves' ? routine.blocks : routine[track] || []);
+  const infoOf = (block) => (track === 'moves' ? DM.Routines.info(block) : DM.CueSheets.info(track, block));
+  function open(block) {
+    if (track === 'moves') openBlock(block);
+    else {
+      selected = block;
+      DM.CueSheets.edit(track, block, cueOn);
+      tl.redraw();
+    }
+  }
 
   function changed() {
     DM.Routines.save();
@@ -170,7 +210,7 @@
   function jump(dir) {
     stopPreview();
     const beat = App.state.beat;
-    const starts = routine.blocks.map((b) => b.beat);
+    const starts = blocks().map((b) => b.beat);
     let target;
     if (dir < 0) {
       const before = starts.filter((b) => b < beat - 0.25);
@@ -235,9 +275,9 @@
   function renderFoot() {
     foot.replaceChildren();
     if (!routine) return;
-    if (selected && routine.blocks.includes(selected)) {
-      const move = DM.Routines.info(selected);
-      const edit = button(`Edit ${move ? move.name : 'block'}`, 'btn routine-name', () => openBlock(selected), 'more');
+    if (selected && blocks().includes(selected)) {
+      const move = infoOf(selected);
+      const edit = button(`Edit ${move ? move.name : 'block'}`, 'btn routine-name', () => open(selected), 'more');
       edit.id = 'edit-block';
       const done = button('Done', 'btn primary', () => {
         selected = null;
@@ -253,8 +293,8 @@
     name.id = 'routine-name';
     name.append(DM.Icons.el('down', 16));
     DM.UI.hold(name, renameIt);
-    const add = button('Add move', 'btn primary', openMoves, 'plus');
-    add.id = 'add-move';
+    const add = button(DM.CueSheets.tracks(track).find((t) => t.id === track).add, 'btn primary', track === 'moves' ? openMoves : () => DM.CueSheets.add(track, cueOn), 'plus');
+    add.id = track === 'moves' ? 'add-move' : 'add-cue';
     foot.append(name, add);
   }
   function render(body) {
@@ -270,6 +310,7 @@
     stopPreview();
     routine = r;
     selected = null;
+    track = 'moves';
     // Opening a routine makes it the active project (every screen follows).
     if (DM.Project.id() !== r.id) {
       DM.Routines.setCurrent(r.id);
@@ -569,5 +610,5 @@
     DM.Editors.renderBar();
     if (!playing) play();
   }
-  DM.RoutineEditor = { setLoop, showRange, openBlock, timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
+  DM.RoutineEditor = { track: () => track, setLoop, showRange, openBlock, timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
 })();

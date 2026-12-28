@@ -94,7 +94,10 @@
     } else if (theirs[LIGHTS]) added.lights = (theirs[LIGHTS].lights || []).length;
     if (theirs[ROUTINES]) {
       const list = copy(theirs[ROUTINES].routines);
-      for (const r of list) if (moved.has(r.look)) r.look = moved.get(r.look);
+      for (const r of list) {
+        if (moved.has(r.look)) r.look = moved.get(r.look);
+        for (const b of r.lights || []) if (moved.has(b.id)) b.id = moved.get(b.id);
+      }
       if (mine[ROUTINES]) {
         const before = mine[ROUTINES].routines;
         const m = mergeList(before, list, new Map());

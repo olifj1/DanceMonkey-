@@ -52,21 +52,27 @@
   // Work out where each lamp sits; call when the lighting changes.
   Stage.prototype.setLighting = function (lighting) {
     this.backdrop = DM.Renderer.hex(lighting.backdrop);
-    for (const l of this.lamps) this.renderer.release(l.pole);
-    this.lamps = lighting.lights.map((l) => {
+    // Lights that fade along the song come here every frame: a pole is only made again if its length changed.
+    const before = this.lamps;
+    this.lamps = lighting.lights.map((l, i) => {
       const dir = v3.norm(v3.sub(l.aim, l.pos));
       const poleLen = Math.max(0.05, CYC.height - l.pos[1]);
+      const was = before[i];
+      const keep = was && was.poleLen === poleLen;
+      if (was && !keep) this.renderer.release(was.pole);
       return {
         id: l.id,
         on: l.on,
         pos: l.pos.slice(),
         bodyModel: m4.fromRT(q.fromTo([0, 1, 0], v3.scale(dir, -1)), l.pos),
         lensModel: m4.fromRT(q.fromTo([0, 1, 0], dir), v3.add(l.pos, v3.scale(dir, 0.01))),
-        pole: this.renderer.upload(S.capsule(0.014, 0.014, poleLen, 8, 2)),
+        poleLen,
+        pole: keep ? was.pole : this.renderer.upload(S.capsule(0.014, 0.014, poleLen, 8, 2)),
         poleModel: m4.fromRT([0, 0, 0, 1], v3.add(l.pos, [0, 0.12, 0])),
         colour: DM.Renderer.hex(l.colour),
       };
     });
+    for (const l of before.slice(this.lamps.length)) this.renderer.release(l.pole);
   };
 
   Stage.prototype.draw = function (selectedId, pulse = 0) {

@@ -3,6 +3,11 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.41.0 lights along the song:**
+  1. *Dance* screen: tap the thin strip under the moves, *Add lights*, pick one. Move the playhead, add another. Play it: do the lights change on the beat?
+  2. Tap a block twice: *Cut*, *Quick blend*, *Slow blend*. Is the difference clear?
+  3. Are the thin tracks easy to hit with a finger, upright and sideways?
+  4. Does it still run smoothly while lights are blending?
 - **0.40.0 backup (please do this one soon):**
   1. End of the dance list → *Backup* → *Make a backup* → *Save it* → *Save to Files*. Does the share sheet open, and is the file in Files?
   2. *Put a backup back*, choose that file, *Add to what's here*: it should say nothing needed adding.

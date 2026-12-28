@@ -1,0 +1,65 @@
+// The tracks beside the moves: placing blocks, and how lights blend. node tools/test_cues.js
+const fs = require('fs');
+const path = require('path');
+global.window = global;
+window.DM = {};
+DM.Storage = { read: () => null, write: () => true, debounced: () => ({ save() {}, flush() {} }) };
+global.addEventListener = () => {};
+global.document = { addEventListener() {} };
+for (const f of ['game/looks.js', 'game/lighting-data.js', 'game/lights.js', 'game/stage-setup.js', 'game/cues.js']) eval(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+let bad = 0;
+const check = (name, ok, more = '') => {
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok ' : 'BAD'} ${name}${more !== '' ? ` (${more})` : ''}`);
+};
+const C = DM.Cues;
+const b = (id, beat, beats, fade = 1) => ({ id, beat, beats, fade });
+const show = (list) => list.map((x) => `${x.id}@${x.beat}+${x.beats}`).join(' ');
+
+check('put in a gap', show(C.place([b('a', 0, 8)], b('b', 8, 8))) === 'a@0+8 b@8+8');
+check('cuts back what it covers', show(C.place([b('a', 0, 8), b('c', 8, 8)], b('b', 4, 8))) === 'a@0+4 b@4+8 c@12+4');
+check('in the middle of one: that goes on after it', show(C.place([b('a', 0, 16)], b('b', 4, 4))) === 'a@0+4 b@4+4 a@8+8');
+check('covers one whole: it goes', show(C.place([b('a', 4, 4)], b('b', 0, 16))) === 'b@0+16');
+const list = [b('a', 0, 8)];
+const longer = Object.assign(list[0], { beats: 20 });
+check('made longer in place', show(C.place([longer, b('b', 8, 4), b('c', 16, 8)], longer)) === 'a@0+20 c@20+4');
+
+const at = (beat, l) => {
+  const w = C.at(l, beat);
+  return `${w.prev ? w.prev.id : '-'}>${w.block ? w.block.id : '-'} ${w.t.toFixed(2)}`;
+};
+const l = [b('a', 4, 4, 2), b('b', 8, 4, 0), b('c', 16, 4, 1)];
+check('before the first', at(1, l) === '->- 1.00');
+check('coming in from a gap', at(5, l) === '->a 0.50', at(5, l));
+check('a straight cut', at(8, l) === 'a>b 1.00');
+check('after a cut, the gap comes straight back', at(12.01, l) === 'b>- 1.00');
+check('coming in after a gap', at(16.5, l) === '->c 0.50');
+check('and going', at(20.5, l) === 'c>- 0.50');
+
+const r = { id: 'r', look: 'ocean', lights: [b('sunset', 4, 4, 1), b('violet', 8, 4, 0)] };
+const lit = (beat) => {
+  const x = C.lightsAt(r, beat);
+  return x && x.lighting();
+};
+const [sunset, ocean, violet] = ['sunset', 'ocean', 'violet'].map(DM.Lights.lighting);
+const same = (a, z) => JSON.stringify(a) === JSON.stringify(z);
+check('the dance’s own lights where there are none', lit(0) === null && lit(14) === null);
+check('the block’s lights in it', same(lit(6), sunset) && same(lit(9), violet));
+const half = lit(4.5);
+const mid = (k) => Math.abs(parseInt(half[k].slice(1, 3), 16) - (parseInt(ocean[k].slice(1, 3), 16) + parseInt(sunset[k].slice(1, 3), 16)) / 2) <= 1;
+check('half way between, half way in', mid('backdrop') && mid('ring') && mid('ambientColour') && half.lights.length === 2, half.backdrop);
+check('the key changes only while blending', C.lightsAt(r, 6).key === C.lightsAt(r, 7).key && C.lightsAt(r, 4.2).key !== C.lightsAt(r, 4.4).key);
+const off = JSON.parse(JSON.stringify(sunset));
+off.lights[0].on = false;
+const dim = C.mixLighting(sunset, off, 0.5).lights[0];
+check('a lamp going off dims, in its own colour', dim.on && Math.abs(dim.brightness - 0.75) < 1e-9 && dim.colour === sunset.lights[0].colour);
+let worst = 0;
+let before = null;
+for (let beat = 3; beat < 8; beat += 1 / 60) {
+  const now = parseInt((lit(beat) || ocean).backdrop.slice(1, 3), 16);
+  if (before !== null) worst = Math.max(worst, Math.abs(now - before));
+  before = now;
+}
+check('a blend has no jumps', worst <= 6, worst);
+console.log(bad ? `${bad} FAILED` : 'All passed');
+process.exit(bad ? 1 : 0);

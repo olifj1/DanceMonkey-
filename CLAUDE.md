@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.40.0** (see `CHANGELOG.md`).
+Current version: **0.41.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -69,6 +69,7 @@ Current version: **0.40.0** (see `CHANGELOG.md`).
 | `game/lighting-data.js` | `DM.LightingData`: `complete` a lighting object; `saved`: the one shared lighting from before 0.25.0 (read only) |
 | `game/stage-setup.js` | `DM.StageSetup`: how a dance's stage is set (`of`, `choose`, `keep`, `choices`): its look, lighting and ring |
 | `game/looks.js` | `DM.Looks`: ready-made lighting (`neon`, `sunset`, `ocean`, `violet`); `lighting(id)`, `plain()` |
+| `game/cues.js` | `DM.Cues`: tracks beside the moves, blocks `{ id, beat, beats, fade }` (`TRACKS`, `at`, `place`, `tidy`), and the lights at a beat (`lightsAt`, `mixLighting`) |
 | `game/dances.js` | `DM.Dances`: built-in dances (`content/dances.json`); `list`, `mine(dance)` = the player's own copy |
 | `game/dance-ui.js` | `DM.DanceUI`: the Dance layer — song list, player, `scene-back` button |
 | `game/stage.js` | `DM.Stage`: the round cyclorama and the lamp fixtures; lamp picking |
@@ -120,6 +121,7 @@ Current version: **0.40.0** (see `CHANGELOG.md`).
 | `editors/capture-editor.js` | Capture: camera, live copying, recording, the clip just made; also `DM.CaptureEditor.importFile` / `processVideo` / `processPair` / `progress` for the Library |
 | `editors/lighting-editor.js` | Lighting tab |
 | `editors/timeline.js` | `DM.Timeline`: the canvas strip (bar numbers, waveform, blocks, playhead) and its touch handling |
+| `editors/cue-sheets.js` | `DM.CueSheets`: what those tracks are called, how their blocks look, and their add / change sheets (`KINDS`: a new track goes here and in `Cues.TRACKS`) |
 | `editors/routine-editor.js` | The Routine (the studio's main screen): transport, timeline, block / moves / routine sheets |
 | `editors/songs-editor.js` | `DM.SongsPanel`, the Library's Songs: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
 | `calibration-sheet.html` | The printable A4 calibration sheet (drawn from `DM.Calibrate.SHEET`) |
@@ -148,6 +150,7 @@ Current version: **0.40.0** (see `CHANGELOG.md`).
 | `tools/test_travel.js` | Travel test with a pretend pinhole camera at several heights |
 | `tools/test_backup.js` | Zip files, records to files and back, a backup put together with what's on the phone, and that every key marked *yes* is in it |
 | `tools/test_beat.js` | Beat finding on made-up drum tracks (and optionally a real file), tap tempo, beat positions |
+| `tools/test_cues.js` | Placing blocks on the lights track and how lights blend |
 | `tools/test_moves.js` | Test moves and routines: valid poses, feet on the floor, clean loops, no jumps, smooth joins, editing |
 | `tools/test_qr.js` | QR codes: grid round trips (all levels, sizes, masks), Reed–Solomon, made-up camera pictures |
 | `tools/test_link.js` | Pairing codes: a description packed, unpacked and rebuilt (mDNS, IPv6, outside addresses) |
@@ -441,6 +444,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `routine` sheet (rename, copy, delete, music, practice speed and mirror); a hold on it renames. The screen runs the music itself (no loop) and its own animation frame loop, which
   writes labels only when they change and redraws the canvas only when its signature changes. Tray moves preview by
   swapping `state.routine` for a one-block routine. `DM.RoutineEditor` exposes the timeline for the smoke test.
+- **Tracks beside the moves** (`routine.lights`): blocks of saved lights. Placing one cuts back what it covers (moves push along instead); moving moves doesn't move lights, which
+  belong to the music. `cueLights` in `game/main.js` puts them on the stage each frame, only when `key` changes, never on `App.lighting`. The timeline shows the track being
+  changed at full height, the others thin, or only that one if there's no room (`rows`). A deleted light leaves a copy in its blocks.
 - **Waveform:** `DM.Songs.peaks(song)` decodes once per song (kept while the page is open), 40 peaks a second.
 
 ## Interface

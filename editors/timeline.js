@@ -6,6 +6,9 @@
 //     selected() -> block | null, onSelect(block | null), onOpen(block),
 //     onScrub(beat, done), onChange(block), totalBeats(),
 //     loop() -> { on, from, to } (beats), onLoop(range) })
+//   tracks() -> [{ id, name, empty }], track() -> the one being changed, info(id, block) -> { name, colours },
+//   onTrack(id, block | null)   the tracks under the moves (game/cues.js): the one being changed is full height,
+//                               the others are thin; a tap on a thin one changes to it. Left out if there's no room.
 //   follow: true           only for watching (the player): the playhead stays in the middle and the dance flows
 //                          past it; drag anywhere to move through the song, tap a block for onSelect. No bar
 //                          numbers. The block being danced stands out.
@@ -25,6 +28,8 @@
   const RULER = 22;
   const GAP = 4;
   const HANDLE = 18;
+  const THIN = 19; // a track that isn't being changed
+  const MOVES = { id: 'moves', name: 'Moves', empty: 'Empty: press “Add move” to put a move here.' };
   const MIN_PPB = 3;
   const MAX_PPB = 90;
 
@@ -95,13 +100,44 @@
       this.clampView();
       this.dirty = true;
     }
-    // The blocks are 30–40 px tall; the waveform gets the rest (up to 56 px).
+    // The tracks showing. The one being changed is 30–40 px tall; the waveform gets the rest (up to 56 px).
+    tracks() {
+      const all = this.o.tracks && !this.follow ? this.o.tracks() : [MOVES];
+      const now = this.track();
+      const room = this.height - this.ruler - 14 - GAP - 34;
+      return room >= (all.length - 1) * (THIN + 3) ? all : all.filter((t) => t.id === now);
+    }
+    track() {
+      return this.o.track ? this.o.track() : 'moves';
+    }
+    list(track = this.track()) {
+      const r = this.o.routine();
+      return track === 'moves' ? r.blocks : r[track] || [];
+    }
+    free() {
+      return this.height - this.ruler - GAP - (this.tracks().length - 1) * (THIN + 3);
+    }
     trackH() {
       const most = this.follow ? 48 : 40;
-      return Math.max(30, Math.min(most, Math.round((this.height - this.ruler - GAP) * (this.follow ? 0.5 : 0.45))));
+      return Math.max(30, Math.min(most, Math.round(this.free() * (this.follow ? 0.5 : 0.45))));
     }
     waveH() {
-      return Math.max(14, Math.min(56, this.height - this.ruler - GAP - this.trackH() - 4));
+      return Math.max(14, Math.min(56, this.free() - this.trackH() - 4));
+    }
+    // [{ id, top, h, on }]
+    rows() {
+      let top = this.trackTop();
+      const now = this.track();
+      return this.tracks().map((t) => {
+        const on = t.id === now;
+        const row = Object.assign({ top, h: on ? this.trackH() : THIN, on }, t);
+        top += row.h + 3;
+        return row;
+      });
+    }
+    rowAt(y) {
+      const rows = this.rows();
+      return rows.find((r) => y < r.top + r.h + 3) || rows[rows.length - 1];
     }
     // Scroll just enough to show a beat that's out of view.
     reveal(beat) {
@@ -112,12 +148,12 @@
       return this.ruler + this.waveH() + GAP;
     }
 
-    blockAt(x) {
+    blockAt(x, track) {
       const beat = this.beatAt(x);
-      return this.o.routine().blocks.find((b) => beat >= b.beat && beat < b.beat + b.beats) || null;
+      return this.list(track).find((b) => beat >= b.beat && beat < b.beat + b.beats) || null;
     }
     neighbours(block) {
-      const bl = this.o.routine().blocks;
+      const bl = this.list();
       const i = bl.indexOf(block);
       return { prev: bl[i - 1] || null, next: bl[i + 1] || null };
     }
@@ -168,8 +204,10 @@
         g.type = 'scrub';
         this.scrub(p.x, false);
       } else {
-        const block = this.blockAt(p.x);
+        const row = this.rowAt(p.y);
+        const block = this.blockAt(p.x, row.id);
         g.block = block;
+        g.track = row.id;
         // Only the chosen block can be moved or stretched; any other touch slides the view.
         if (block && block === this.o.selected()) {
           const right = this.xOf(block.beat + block.beats);
@@ -274,7 +312,8 @@
       if (g.changed) this.o.onChange(g.block);
       if (g.moved) return;
       // A tap: choose a block; a tap on the chosen one (or its ⋯) opens it; empty track lets go.
-      if (g.block && g.block === this.o.selected()) this.o.onOpen(g.block);
+      if (g.track && g.track !== this.track()) this.o.onTrack(g.track, g.block);
+      else if (g.block && g.block === this.o.selected()) this.o.onOpen(g.block);
       else this.o.onSelect(g.block || null);
     }
     scrub(x, done) {
@@ -298,7 +337,7 @@
       const r = this.o.routine();
       const sel = this.o.selected();
       const lp = this.o.loop ? this.o.loop() : null;
-      const sig = [w, h, this.ppb, this.start, beat.toFixed(3), r.blocks.length, sel ? r.blocks.indexOf(sel) : -1, lp && lp.on ? `${lp.from}-${lp.to}` : ''].join('|');
+      const sig = [w, h, this.ppb, this.start, beat.toFixed(3), r.blocks.length, this.track(), sel ? this.list().indexOf(sel) : -1, lp && lp.on ? `${lp.from}-${lp.to}` : ''].join('|');
       if (!this.dirty && sig === this.sig) return;
       this.sig = sig;
       this.dirty = false;
@@ -385,83 +424,13 @@
       g.lineTo(w, top - GAP / 2);
       g.stroke();
 
-      // Blocks.
-      const r = this.o.routine();
-      const sel = this.o.selected();
-      const bh = Math.min(this.trackH(), h - top - 4);
-      for (const b of r.blocks) {
-        const bx0 = this.xOf(b.beat);
-        const bx1 = this.xOf(b.beat + b.beats);
-        if (bx1 < 0 || bx0 > w) continue;
-        const move = DM.Routines.info(b);
-        const x = bx0 + 1;
-        const bw = Math.max(2, bx1 - bx0 - 2);
-        g.fillStyle = move ? move.colour : '#888';
-        const on = this.follow && playBeat >= b.beat && playBeat < b.beat + b.beats;
-        g.globalAlpha = this.follow ? (on ? 1 : 0.5) : sel && sel !== b ? 0.55 : 0.92;
-        roundRect(g, x, top + 2, bw, bh, 8);
-        g.fill();
-        g.globalAlpha = 1;
-        // Where a longer block starts its move again.
-        if (move && !move.hold && b.beats > move.beats) {
-          g.strokeStyle = 'rgba(0,0,0,0.3)';
-          g.setLineDash([3, 3]);
-          g.beginPath();
-          for (let k = move.beats; k < b.beats - 1e-6; k += move.beats) {
-            const xx = Math.round(this.xOf(b.beat + k)) + 0.5;
-            g.moveTo(xx, top + 6);
-            g.lineTo(xx, top + bh - 2);
-          }
-          g.stroke();
-          g.setLineDash([]);
+      // The moves, and what else changes along the song.
+      for (const row of this.rows()) {
+        if (!row.on && !this.follow) {
+          g.fillStyle = 'rgba(255,255,255,0.045)';
+          g.fillRect(x0, row.top + 1, Math.max(0, x1 - x0), row.h + 2);
         }
-        // Name, clipped to the block.
-        g.save();
-        g.beginPath();
-        g.rect(x + 2, top, Math.max(0, bw - 4 - (sel === b ? HANDLE : 0)), bh + 4);
-        g.clip();
-        g.fillStyle = '#0a0b0f';
-        g.font = this.follow ? '700 15px ui-rounded, -apple-system, system-ui, sans-serif' : '650 12.5px -apple-system, system-ui, sans-serif';
-        // While it's danced, its name stays in view as the block slides by.
-        const nx = this.follow ? Math.min(Math.max(x + 9, 8), x + bw - g.measureText(move ? move.name : '').width - 9) : x + 6;
-        g.fillText((b.mirror ? '⇆ ' : '') + (move ? move.name : 'Missing move'), Math.max(x + 6, nx), top + 2 + bh / 2);
-        g.restore();
-        if (sel === b) {
-          g.lineWidth = 2.5;
-          g.strokeStyle = '#ffffff';
-          roundRect(g, x, top + 2, bw, bh, 8);
-          g.stroke();
-          g.lineWidth = 1;
-          // The length handle.
-          g.fillStyle = '#ffffff';
-          roundRect(g, x + bw - HANDLE, top + 2, HANDLE, bh, 8);
-          g.fill();
-          // The ⋯ button (tap the chosen block again to open its pop-up).
-          if (bw > HANDLE + 44) {
-            const px0 = x + bw - HANDLE - 34;
-            g.fillStyle = 'rgba(10,11,15,0.75)';
-            roundRect(g, px0, top + 7, 28, 18, 9);
-            g.fill();
-            g.fillStyle = '#ffffff';
-            for (const k of [-6, 0, 6]) {
-              g.beginPath();
-              g.arc(px0 + 14 + k, top + 16, 1.8, 0, Math.PI * 2);
-              g.fill();
-            }
-          }
-          g.strokeStyle = '#0a0b0f';
-          g.beginPath();
-          for (const dx of [-3, 3]) {
-            g.moveTo(x + bw - HANDLE / 2 + dx + 0.5, top + bh / 2 - 6);
-            g.lineTo(x + bw - HANDLE / 2 + dx + 0.5, top + bh / 2 + 10);
-          }
-          g.stroke();
-        }
-      }
-      if (!r.blocks.length && !this.follow) {
-        g.fillStyle = '#8a90a0';
-        g.font = '13px -apple-system, system-ui, sans-serif';
-        g.fillText('Empty: press “Add move” to put a move here.', 12, top + bh / 2 + 2);
+        this.drawRow(g, w, playBeat, row);
       }
 
       // The loop range, over the bar numbers and the waveform.
@@ -498,6 +467,100 @@
         g.lineTo(px, 8);
         g.closePath();
         g.fill();
+      }
+    }
+
+    drawRow(g, w, playBeat, { id, top, h, on: now, empty }) {
+      const sel = now ? this.o.selected() : null;
+      const bh = Math.min(h, this.height - top - 4);
+      const list = this.list(id);
+      const cues = id !== 'moves';
+      for (const b of list) {
+        const bx0 = this.xOf(b.beat);
+        const bx1 = this.xOf(b.beat + b.beats);
+        if (bx1 < 0 || bx0 > w) continue;
+        const move = cues ? this.o.info(id, b) : DM.Routines.info(b);
+        const x = bx0 + 1;
+        const bw = Math.max(2, bx1 - bx0 - 2);
+        g.fillStyle = move ? move.colour : '#888';
+        if (move && move.colours) {
+          g.fillStyle = g.createLinearGradient(x, 0, x + bw, 0);
+          move.colours.forEach((c, i) => g.fillStyle.addColorStop(i / Math.max(1, move.colours.length - 1), c));
+        }
+        const on = this.follow && playBeat >= b.beat && playBeat < b.beat + b.beats;
+        g.globalAlpha = this.follow ? (on ? 1 : 0.5) : !now ? 0.72 : sel && sel !== b ? 0.55 : 0.92;
+        roundRect(g, x, top + 2, bw, bh, now ? 8 : 5);
+        g.fill();
+        g.globalAlpha = 1;
+        // How long it takes to come in: a wedge at its start.
+        if (cues && b.fade > 0) {
+          g.fillStyle = 'rgba(10,11,15,0.45)';
+          g.beginPath();
+          g.moveTo(x, top + 2);
+          g.lineTo(x + Math.min(bw, b.fade * this.ppb), top + 2);
+          g.lineTo(x, top + 2 + bh);
+          g.fill();
+        }
+        // Where a longer block starts its move again.
+        if (move && !cues && !move.hold && b.beats > move.beats) {
+          g.strokeStyle = 'rgba(0,0,0,0.3)';
+          g.setLineDash([3, 3]);
+          g.beginPath();
+          for (let k = move.beats; k < b.beats - 1e-6; k += move.beats) {
+            const xx = Math.round(this.xOf(b.beat + k)) + 0.5;
+            g.moveTo(xx, top + 6);
+            g.lineTo(xx, top + bh - 2);
+          }
+          g.stroke();
+          g.setLineDash([]);
+        }
+        // Name, clipped to the block.
+        g.save();
+        g.beginPath();
+        g.rect(x + 2, top, Math.max(0, bw - 4 - (sel === b ? HANDLE : 0)), bh + 4);
+        g.clip();
+        g.fillStyle = '#0a0b0f';
+        g.font = this.follow ? '700 15px ui-rounded, -apple-system, system-ui, sans-serif' : `650 ${now ? 12.5 : 11}px -apple-system, system-ui, sans-serif`;
+        // While it's danced, its name stays in view as the block slides by.
+        const nx = this.follow ? Math.min(Math.max(x + 9, 8), x + bw - g.measureText(move ? move.name : '').width - 9) : x + 6;
+        g.fillText((b.mirror ? '⇆ ' : '') + (move ? move.name : 'Missing'), Math.max(x + 6, nx), top + 2 + bh / 2);
+        g.restore();
+        if (sel === b) {
+          g.lineWidth = 2.5;
+          g.strokeStyle = '#ffffff';
+          roundRect(g, x, top + 2, bw, bh, 8);
+          g.stroke();
+          g.lineWidth = 1;
+          // The length handle.
+          g.fillStyle = '#ffffff';
+          roundRect(g, x + bw - HANDLE, top + 2, HANDLE, bh, 8);
+          g.fill();
+          // The ⋯ button (tap the chosen block again to open its pop-up).
+          if (bw > HANDLE + 44) {
+            const px0 = x + bw - HANDLE - 34;
+            g.fillStyle = 'rgba(10,11,15,0.75)';
+            roundRect(g, px0, top + 7, 28, 18, 9);
+            g.fill();
+            g.fillStyle = '#ffffff';
+            for (const k of [-6, 0, 6]) {
+              g.beginPath();
+              g.arc(px0 + 14 + k, top + 16, 1.8, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
+          g.strokeStyle = '#0a0b0f';
+          g.beginPath();
+          for (const dx of [-3, 3]) {
+            g.moveTo(x + bw - HANDLE / 2 + dx + 0.5, top + bh / 2 - 6);
+            g.lineTo(x + bw - HANDLE / 2 + dx + 0.5, top + bh / 2 + 10);
+          }
+          g.stroke();
+        }
+      }
+      if (!list.length && !this.follow) {
+        g.fillStyle = '#8a90a0';
+        g.font = `${now ? 13 : 11.5}px -apple-system, system-ui, sans-serif`;
+        g.fillText(empty, 12, top + bh / 2 + 2);
       }
     }
   }

@@ -2,10 +2,14 @@
 //
 // Keep this cache name unless every cached file must be thrown away:
 // changing it deletes all cached files on every device and forces a full
-// re-download. Code (HTML/JS/CSS/JSON) is network-first, so updates arrive
-// without changing it. Images and audio are cache-first by exact URL, so a
-// changed picture or song needs a new file name or ?v= instead.
+// re-download. How each kind of file is fetched, so that a tap never waits for the internet:
+//   pages, and code without ?v=   the network first, so updates arrive; the copy here if that takes over WAIT
+//   code with ?v=                 the copy here at once (a new version has a new address), and a fresh one is fetched
+//                                 behind it for next time, in case the first came from a server not yet up to date
+//   images and audio              the copy here, by exact URL: a changed one needs a new name or ?v=
 const CACHE = 'dancemonkey-runtime-v1';
+const WAIT = 1500; // milliseconds
+const REFRESH = 6000;
 
 const CORE_SHELL = [
   './',
@@ -125,7 +129,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => Promise.allSettled(CORE_SHELL.map((url) => cache.add(url))))
+      .then((cache) =>
+        Promise.allSettled(
+          CORE_SHELL.map(async (url) => {
+            // Pictures, songs and models that are here already needn't come again with every update.
+            if (isMedia(new URL(url, self.location)) && (await cache.match(url))) return;
+            await cache.add(url);
+          })
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -213,16 +225,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for code and pages, falling back to the cache offline.
+  const page = req.mode === 'navigate';
+  // One copy of a page, whatever comes after the ?.
+  const key = page ? url.origin + url.pathname : req;
+  const get = async () => {
+    const res = await fetch(req);
+    if (res.ok) await (await caches.open(CACHE)).put(key, res.clone());
+    return res;
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let later = Promise.resolve();
+  let done;
+  event.waitUntil(new Promise((r) => (done = r)).then(() => later).catch(() => {}));
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+    (async () => {
+      try {
+        const here = await caches.match(key);
+        if (here && url.searchParams.has('v')) {
+          later = wait(REFRESH).then(get); // not in the way of the page that is opening
+          return here;
         }
-        return res;
-      })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html')))
+        const fresh = get();
+        later = fresh;
+        const offline = async () => here || (await caches.match(req, { ignoreSearch: true })) || caches.match('./index.html');
+        if (!here) return await fresh.catch(offline);
+        return await Promise.race([fresh.catch(offline), wait(WAIT).then(() => here)]);
+      } finally {
+        done();
+      }
+    })()
   );
 });

@@ -1449,21 +1449,42 @@ with sync_playwright() as p:
             print(f'{name}: the Library on its own ->', lib)
             if lib != ['library', 'test.robot', 'none', 1, 0, 'make', 'List clip', 1, True, True]:
                 problems.append(f'{name}: the Library wrong: {lib}')
-            # A card: count-in, then the dance goes to the music, with the moves' names. The deck is the usual size.
+            # A card opens the dance and waits. Play counts down (3 seconds unless changed), then it goes to the music. The
+            # countdown button goes 3, 5, 10, off, and is kept.
             page.locator('.dance-card').first.click()
-            page.wait_for_timeout(700)
-            counting = page.evaluate("[DM.RoutineEditor.going(), DM.RoutineEditor.playing(), !document.getElementById('countdown').hidden]")
-            page.wait_for_timeout(3000)
+            page.wait_for_timeout(1500)
+            counting = page.evaluate("[DM.RoutineEditor.going(), document.getElementById('countdown').hidden]")
+            page.click('#tl-play')
+            page.wait_for_timeout(500)
+            counting += page.evaluate("[DM.RoutineEditor.going(), DM.RoutineEditor.playing(), document.getElementById('countdown').textContent]")
+            page.wait_for_timeout(4000)
             now = "[document.getElementById('routine-name').textContent, getComputedStyle(document.querySelector('.deck-nav')).display]"
             st = page.evaluate("""() => { const s = DM.App.state; const pos = DM.Beat.position(s.song.bpm, s.song.offset, DM.Music.time());
                 return [DM.RoutineEditor.playing(), DM.Music.playing(), Math.abs(pos.beat - s.beat) < 0.5, s.covered, DM.RoutineEditor.editing()]; }""") + page.evaluate(now)
             print(f'{name}: count-in {counting}; playing (playing, music, on the beat, covered, changing, name, navigation) ->', st)
-            if counting != [True, False, True] or st != [True, True, True, False, False, 'Seize The Day', 'none']:
+            if counting != [False, True, True, False, '3'] or st != [True, True, True, False, False, 'Seize The Day', 'none']:
                 problems.append(f'{name}: the dance did not start: {counting} {st}')
             # Watching and changing: the playing controls are the same, in the same places in the deck; watching leaves the
             # dancer more room. One that came with the app asks first: change it, or make a new one from it.
+            says = []
+            for _ in range(3):
+                page.click('#tl-count')
+                says.append(page.inner_text('#play-hint'))
+            kept = page.evaluate("DM.Storage.read('dancemonkey.play.v1').countdown")
+            page.evaluate("DM.Music.seek(DM.App.state.song.offset + 40 * 0.5)")
+            page.wait_for_timeout(300)
+            page.click('#tl-start')
+            page.wait_for_timeout(200)
+            back = page.evaluate("[DM.App.state.beat < 2, DM.RoutineEditor.playing()]")
+            page.click('#tl-play')
+            page.click('#tl-play')
+            page.wait_for_timeout(400)
+            back.append(page.evaluate("DM.RoutineEditor.playing()"))
+            print(f'{name}: countdown button, kept; back to the start, playing on, no countdown ->', says, kept, back)
+            if says != ['Countdown: 5 seconds', 'Countdown: 10 seconds', 'No countdown'] or kept != 0 or back != [True, True, True]:
+                problems.append(f'{name}: countdown or start wrong: {says} {kept} {back}')
             shape = '''() => { const d = document.getElementById('deck').getBoundingClientRect(); const q = (e) => { const b = e.getBoundingClientRect(); return [e.id, Math.round(b.left), Math.round(b.top - d.top), Math.round(b.width)]; };
-                return JSON.stringify([...document.querySelectorAll('.play-row .btn')].map(q)); }'''
+                return JSON.stringify([...document.querySelectorAll('.play-row .btn:not(#tl-count)')].map(q)); }'''
             room = "document.getElementById('stage').clientHeight"
             watching = [page.evaluate(shape), page.evaluate(room)]
             page.click('#tl-edit')
@@ -1478,7 +1499,7 @@ with sync_playwright() as p:
             page.click('#tl-edit')
             page.wait_for_timeout(300)
             print(f'{name}: watching and changing (same controls, how many, room, state, tabs) ->', both, asked)
-            if both != [True, 6, True, [True, True], 'Dance,Film,Library,Dancer'] or 'Make a new dance from it' not in ''.join(asked[0]):
+            if both != [True, 7, True, [True, True], 'Dance,Film,Library,Dancer'] or 'Make a new dance from it' not in ''.join(asked[0]):
                 problems.append(f'{name}: watching and changing differ: {both} {asked} {watching} {changing}')
             # The strip: the playhead stays in the middle, a drag moves through the dance and it plays on from there,
             # a tap on a named block goes to it.
@@ -1548,7 +1569,9 @@ with sync_playwright() as p:
             page.wait_for_timeout(2500)
             who.append(page.evaluate(worn))
             page.locator('.dance-card').first.click()
-            page.wait_for_timeout(5000)
+            page.wait_for_timeout(2500)
+            page.click('#tl-play')
+            page.wait_for_timeout(1000)
             who.append(page.evaluate(worn))
             page.evaluate("DM.DanceDancer.asUsual()")
             page.wait_for_timeout(500)

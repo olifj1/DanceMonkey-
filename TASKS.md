@@ -3,6 +3,11 @@
 The only task list. Finished items move to `CHANGELOG.md`. The overall order is in `docs/PLAN.md` → Build order.
 
 ## Needs iPhone testing
+- **0.49.0 press Play, and quicker taps:** (open the app twice after merging: the first opening still uses the old way of loading)
+  1. Start screen: do START, *Puppet* and *Dev* light up at the first tap, every time, and open quickly? Also on mobile data, and in flight mode.
+  2. Open a dance: does it wait? Play counts 3; the countdown button goes 5, 10, off. Does the music start after a 10 second count?
+  3. The double arrow goes to the start, playing or not.
+  4. Tap repeat, speed and mirror: is what they say easy to read?
 - **0.48.0 publish changes:**
   1. Once: on GitHub, Settings → Actions → General → Workflow permissions: *Read and write permissions* and *Allow GitHub Actions to create and approve pull requests*. (SideScroll has the same.)
   2. *Dev* opens over the start screen; *Close* leaves you there.

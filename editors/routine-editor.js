@@ -1,11 +1,12 @@
 // The Dance screen: one dance (a routine: moves laid along a song on a beat timeline), to watch and to change.
 // Both have the dance's name with the camera and Edit / Done, and under them the same playing controls in the same
-// places: play, previous / next move, the clock, loop, speed and mirror. The rest is what each needs:
+// places: play, back to the start, previous / next move, loop, speed and mirror. The rest is what each needs:
 //   watching   a low deck (body.watching, no navigation): the song and the dance flowing past a playhead (drag to
-//              move through it, tap a block to go to it), and who dances. From the top it counts in.
-//   changing   the timeline (editors/timeline.js) and under it snapping and "Add move", or, when a block is chosen,
+//              move through it, tap a block to go to it), who dances, and a countdown before it plays (off, 3, 5 or 10
+//              seconds, kept in dancemonkey.play.v1). It waits for Play.
+//   changing   the clock, the timeline (editors/timeline.js) and under it snapping and "Add move", or, when a block is chosen,
 //              "Edit" and "Done". The name opens the dance's sheet.
-//   DM.RoutineEditor.begin({ edit })   what the next opening of the screen is for: changing it, or watching it (it starts)
+//   DM.RoutineEditor.begin({ edit })   what the next opening of the screen is for: changing it, or watching it
 // Under the moves are thinner tracks for what else changes along the song (lights): tap one to change it.
 // Tap a block to choose it (then drag it or its handle), tap it again to open
 // its sheet. "Add move" opens the moves sheet (tap a move to see it danced,
@@ -28,7 +29,6 @@
   let raf = 0;
   let message = '';
   let editing = true;
-  let starting = false; // play as soon as it has loaded
   let last = null; // the dance shown last: coming back to it keeps the place
   let counting = 0; // the count-in's timer
   let wake = null;
@@ -220,13 +220,18 @@
   }
 
   const going = () => playing || !!counting;
-  // Watching, from the top: a count of 4 first, to get into place.
+  // Watching: a countdown in seconds first, to get into place.
+  const KEY = 'dancemonkey.play.v1';
+  const COUNTS = [0, 3, 5, 10];
+  let countFrom = (DM.Storage.read(KEY) || {}).countdown;
+  if (!COUNTS.includes(countFrom)) countFrom = 3;
   const countEl = $('countdown');
   function countIn() {
     if (DM.Music) DM.Music.prime();
     App.setPose('dance');
     App.state.playing = false;
-    let n = 4;
+    if (song) DM.Music.load(song).catch(() => {}); // ready when the count is over
+    let n = countFrom;
     const count = () => {
       if (n === 0) {
         stopCount();
@@ -236,7 +241,7 @@
       setText(countEl, String(n));
       countEl.hidden = false;
       n -= 1;
-      counting = setTimeout(count, 60000 / bpm() / App.state.speed);
+      counting = setTimeout(count, 1000);
     };
     count();
   }
@@ -255,8 +260,7 @@
       if (App.state.beat >= totalBeats() - 0.5) seek(minBeat());
     } else if (App.state.beat >= endBeat() - 0.5) seek(0);
     if (loop.on && (App.state.beat < loop.from || App.state.beat >= loop.to)) seek(loop.from);
-    if (!editing && !counted && App.state.beat <= 0.01) {
-      seek(0);
+    if (!editing && !counted && countFrom) {
       countIn();
       return;
     }
@@ -358,6 +362,8 @@
     prev.id = 'tl-prev';
     const next = iconButton('forward', 'Next move', () => jump(1));
     next.id = 'tl-next';
+    const top0 = iconButton('rewind', 'Back to the start', toStart);
+    top0.id = 'tl-start';
     const clock = el('div', 'tl-clock');
     timeEl = el('span', 'tl-time', '0:00.0');
     timeEl.id = 'tl-time';
@@ -369,19 +375,36 @@
     loopBtn.id = 'tl-loop';
     const at = Math.max(0, SPEEDS.findIndex(([v]) => v === App.state.speed));
     const slow = iconButton('gauge', `Speed: ${SPEEDS[at][1]}`, () => {
-      App.setSpeed(SPEEDS[(at + 1) % SPEEDS.length][0]);
+      const to = SPEEDS[(at + 1) % SPEEDS.length];
+      App.setSpeed(to[0]);
+      tell(to[2] ? `Speed: ${to[1]}` : 'Full speed');
       DM.Editors.renderBar();
     }, 'btn icon-only' + (at ? ' on' : ''));
     if (at) slow.replaceChildren(el('b', null, SPEEDS[at][2]));
     slow.id = 'tl-speed';
     const mirror = iconButton('mirror', 'Mirror', () => {
       App.setMirror(!App.state.mirror);
+      tell(App.state.mirror ? 'Mirrored' : 'Not mirrored');
       DM.Editors.renderBar();
     }, 'btn icon-only' + (App.state.mirror ? ' on' : ''));
     mirror.id = 'tl-mirror';
     mirror.setAttribute('aria-pressed', App.state.mirror ? 'true' : 'false');
     const controls = el('div', 'play-row');
-    controls.append(playBtn, prev, next, clock, el('span', 'bar-spacer'), loopBtn, slow, mirror);
+    controls.append(playBtn, top0, prev, next);
+    if (editing) controls.append(clock);
+    else {
+      const count = iconButton('timer', countFrom ? `Countdown: ${countFrom} seconds` : 'Countdown: off', () => {
+        if (counting) pause();
+        countFrom = COUNTS[(COUNTS.indexOf(countFrom) + 1) % COUNTS.length];
+        DM.Storage.write(KEY, { version: 1, countdown: countFrom });
+        tell(countFrom ? `Countdown: ${countFrom} seconds` : 'No countdown');
+        DM.Editors.renderBar();
+      }, 'btn icon-only' + (countFrom ? ' on' : ''));
+      if (countFrom) count.replaceChildren(el('b', null, `${countFrom}s`));
+      count.id = 'tl-count';
+      controls.append(el('span', 'bar-spacer'), count);
+    }
+    controls.append(loopBtn, slow, mirror);
 
     // Above them: which dance it is.
     const top = el('div', 'name-row');
@@ -417,6 +440,27 @@
     if (document.body.classList.contains('watching') === low) return;
     document.body.classList.toggle('watching', low);
     App.emit('view');
+  }
+
+  // What a button that switches something just did, for a moment (there are no tooltips on a phone).
+  let telling = 0;
+  function tell(text) {
+    clearTimeout(telling);
+    App.setHint(text);
+    telling = setTimeout(() => {
+      const h = $('play-hint');
+      if (h && h.textContent === text) App.setHint('');
+    }, 1600);
+  }
+
+  // All the way back. Playing goes on from there; repeating a part further on stops.
+  function toStart() {
+    stopPreview();
+    if (counting) pause();
+    if (loop.on && loop.from > 0) toggleLoop();
+    App.setHint('');
+    seek(0);
+    tl.reveal(0);
   }
 
   // ---- Jumping from move to move ------------------------------------------------------
@@ -458,6 +502,7 @@
       tl.reveal(loop.from);
     }
     DM.Project.cursor.loop = loop.on ? { on: true, from: loop.from, to: loop.to } : null;
+    tell(loop.on ? 'Repeating this part' : 'Not repeating');
     DM.Editors.renderBar();
     tl.redraw();
   }
@@ -573,8 +618,6 @@
         .catch((err) => console.warn('Waveform', err));
     }
     DM.Editors.render();
-    if (starting) play();
-    starting = false;
   }
 
   function ensureRoutine() {
@@ -596,7 +639,6 @@
     pause();
     stopPreview();
     selected = null;
-    starting = false;
     App.setHint('');
     cancelAnimationFrame(raf);
     App.setPose('stand');
@@ -860,7 +902,6 @@
   }
   function begin({ edit }) {
     editing = edit;
-    starting = !edit;
     last = null; // from the top
   }
   DM.RoutineEditor = { begin, setEditing, editing: () => editing, going, flow, track: () => track, setLoop, showRange, openBlock, timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };

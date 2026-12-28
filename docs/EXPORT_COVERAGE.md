@@ -23,4 +23,5 @@ Every storage key, and whether a backup (`game/backup.js`, from the end of the d
 | `dancemonkey.play.v1` | localStorage | local | no | Song chosen in Play. |
 | `dancemonkey.lights.v1` | localStorage | content | yes | Saved lights, which one new dances start with, and the one used while customising the dancer. |
 | `dancemonkey.backup.v1` | localStorage | local | no | When the last backup was saved. |
+| `dancemonkey.play.v1` | localStorage | local | no | The countdown before a dance plays. |
 | `dancemonkey.cameras.v1` | localStorage | content | yes | Saved cameras. |

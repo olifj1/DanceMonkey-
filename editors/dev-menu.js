@@ -13,6 +13,7 @@
     add: (icon, text, fn, first = false) => (first ? items.unshift([icon, text, fn]) : items.push([icon, text, fn])),
     // After each tool the menu is there again; closing the menu leaves.
     async open() {
+      document.documentElement.classList.add('ready'); // no more 'Opening…'
       for (;;) {
         let run = null;
         await DM.Ask.menu({ title: 'Dev menu', sub: DM.BackupUI ? DM.BackupUI.last() : '', items: [...items.map(([icon, text, fn]) => [icon, text, () => (run = fn)]), ['close', 'Close', () => {}]] });

@@ -1,4 +1,6 @@
-# Dance Monkey — plan
+# DanceBreak — plan
+
+> **What happens next is in `TASKS.md`** (the stages agreed 29 Dec 2026). They come before the orders and steps below, which are kept for the thinking behind them.
 
 ## The idea
 A cheap dance game for a phone or tablet, no console. A child learns real routines from a 3D avatar, can loop
@@ -126,7 +128,7 @@ The neon look came forward from step P. Two built-in dances, easy and medium, to
   one). Dances are rotations, so any proportions can dance them.
 - **Dances stay stored for the standard skeleton.** The height of the hips is adjusted for the character's leg length when
   drawn, then the feet are checked against the floor. One take works on every character, and no saved take changes.
-- **SideScroll characters come across.** Their bodies are already 3D, and began as Dance Monkey's; only SideScroll's
+- **SideScroll characters come across.** Their bodies are already 3D, and began as DanceBreak's; only SideScroll's
   animation is side-on. The importer turns their hanging arms to our T-pose and maps their one-piece torso onto our
   `spine` and `chest`. Left and right follow the names in the file (each character's own left and right); SideScroll's
   engine swap isn't used. The moving ponytail becomes still hair on the head for now.

@@ -172,14 +172,14 @@
     const blob = await DM.Zip.make([['backup.json', JSON.stringify(data)], ...files.map((f, i) => [`files/${i}`, f])], (p) => onProgress(0.5 + p / 2));
     const day = new Date();
     const date = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-    return { blob, name: `Dance backup ${date}.zip`, counts: data.counts };
+    return { blob, name: `DanceBreak backup ${date}.zip`, counts: data.counts };
   }
 
   async function read(file) {
     const zip = await DM.Zip.open(file);
     // Unzipped and zipped again, everything is inside a folder.
     const main = [...zip.keys()].find((n) => /(^|\/)backup\.json$/.test(n) && !n.startsWith('__MACOSX'));
-    const wrong = () => new Error('This isn’t a dance backup.');
+    const wrong = () => new Error('This isn’t a DanceBreak backup.');
     if (!main) throw wrong();
     const data = JSON.parse(await (await zip.get(main)()).text());
     if (data.app !== 'dancemonkey' || !data.local || !data.stores) throw wrong();

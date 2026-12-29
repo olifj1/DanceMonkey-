@@ -3,6 +3,15 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.50.0 — 29 December 2026 (routines, presets, lights you can edit)
+- **DanceBreak** is the name everywhere now. (The saved data and the web address keep their old names, so nothing is lost.)
+- **Routine** is the word everywhere: the *Routines* page, *New Routine*, *My routines*, *Edit this routine*, *Copy this routine*. In edit, the screens are *Routine*, *Capture*, *Library* and *Dancer*.
+- **Presets** is what used to be *Came with the app*, for routines, lights, cameras and looks.
+- **Routine cards** have a thin outline on a darker background.
+- **Looks** are one row of pictures that slides sideways, the same on the *Dancer* screen and while watching.
+- **Lights have an *Edit* button** in the Library, presets too: change the preset itself, with a way back to the original, or make new lights from it. Inside a routine, changes can be saved into a preset as well.
+- ***Shapes*** is gone as a dancer. A phone that had it chosen gets the usual dancer.
+
 ## 0.49.0 — 28 December 2026 (press Play, and quicker taps)
 - **A dance waits for Play.** Opening one no longer starts it.
 - **Countdown button** (while watching): 3, 5 or 10 seconds, or off. It counts before every Play and is remembered.

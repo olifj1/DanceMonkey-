@@ -22,7 +22,7 @@
 
   // Look at the part being changed.
   const look = (keep) => App.frame(slot === 'outfits' || slot === 'extras' ? 'whole' : slot, keep === true);
-  const looking = () => !DM.Dancers.isShapes() && (DM.Editors.isOpen('avatar') || DM.Deck.isOpen('dancer'));
+  const looking = () => DM.Editors.isOpen('avatar') || DM.Deck.isOpen('dancer');
   // Other hair or shoes may not fit the view any more: closer or further, from the same side.
   let tall = 0;
   App.on((what) => {
@@ -201,7 +201,7 @@
 
   function outfitMenu(o) {
     if (o.builtIn) {
-      DM.Ask.card({ title: o.name, text: 'This look comes with the app. Put it on, change something, and save it as a new one.', yes: 'OK', no: 'Close' });
+      DM.Ask.card({ title: o.name, text: 'This look is a preset. Put it on, change something, and save it as a new one.', yes: 'OK', no: 'Close' });
       return;
     }
     DM.Ask.menu({
@@ -223,17 +223,14 @@
     await W.list();
     if (mine !== drawn) return;
     const { list, now, draft, from } = W.outfits();
-    // What she had on before, if it wasn't kept, is one of the things to go through.
-    const all = !now && list.length ? [null, ...list] : now && draft ? [draft, ...list] : list;
-    if (list.length) {
-      carousel(box, {
-        names: all.map((o) => (o && o.name) || 'Not saved yet'),
-        at: now ? all.indexOf(now) : 0,
-        go: (at) => all[at] && W.putOn(all[at]),
-        open: (at) => (all[at] && all[at].id ? outfitMenu(all[at]) : now ? null : keep()),
-        hint: 'Rename or delete it',
-      });
-    } else more.append(el('p', 'hint', 'Choose hair, skin and clothes, then save it all here to put on again with one tap.'));
+    // One row that slides sideways, the same as under Who dances (editors/routine-editor.js).
+    if (list.length) box.append(looksRow({ list, now, draft, hold: outfitMenu }));
+    else more.append(el('p', 'hint', 'Choose hair, skin and clothes, then save it all here to put on again with one tap.'));
+    if (now) {
+      const r = el('div', 'btn-row');
+      r.append(button(now.name, 'btn', () => outfitMenu(now), 'more'));
+      more.append(r);
+    }
     if (!now) {
       const r = el('div', 'btn-row outfit-keep');
       r.append(button(list.length ? 'Save as new' : 'Save this look', 'btn primary lg', keep, 'plus'));
@@ -241,19 +238,48 @@
       more.append(r);
     }
     if (problem) more.append(el('p', 'hint warn', problem));
-    const cards = el('div', 'outfits');
-    for (const o of list) {
-      const c = button('', 'outfit' + (o === now ? ' on' : ''), () => o !== now && W.putOn(o));
-      c.setAttribute('aria-pressed', o === now ? 'true' : 'false');
-      const im = el('img');
-      im.src = o.picture;
-      im.alt = '';
-      im.draggable = false;
-      c.append(im, el('span', null, o.name));
-      DM.UI.hold(c, () => outfitMenu(o));
-      cards.append(c);
+  }
+
+  // The saved looks as pictures in one row. What was on before, if it wasn't saved, comes first.
+  // hold(o): a press and hold on a saved one; after(): one was put on.
+  let slid = 0; // how far along the row was, for when it is drawn again
+  function looksRow({ list, now, draft, hold, after }) {
+    const strip = el('div', 'who-row');
+    for (const o of [...(!now ? [null] : draft ? [draft] : []), ...list]) {
+      const on = o === now;
+      const c = button('', 'outfit' + (on ? ' on' : ''), () => {
+        if (!o || on) return;
+        const before = now ? null : photo();
+        W.putOn(o);
+        const kept = W.outfits().draft;
+        if (before && kept) kept.picture = before; // so it can be found again
+        if (after) after();
+      });
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const pic = o ? o.picture : photo();
+      if (pic) {
+        const im = el('img');
+        im.src = pic;
+        im.alt = '';
+        im.draggable = false;
+        c.append(im);
+      } else c.append(DM.Icons.el('user', 30));
+      c.append(el('span', null, (o && o.name) || 'Not saved'));
+      if (hold && o && o.id) DM.UI.hold(c, () => hold(o));
+      strip.append(c);
     }
-    if (list.length) more.append(cards);
+    strip.addEventListener('scroll', () => strip.isConnected && (slid = strip.scrollLeft), { passive: true });
+    // Where it was, with the one that is on in view.
+    requestAnimationFrame(() => {
+      strip.scrollLeft = slid;
+      const c = strip.querySelector('.on');
+      if (!c) return;
+      const a = c.getBoundingClientRect();
+      const b = strip.getBoundingClientRect();
+      if (a.left < b.left) strip.scrollLeft += a.left - b.left - 40;
+      else if (a.right > b.right) strip.scrollLeft += a.right - b.right + 40;
+    });
+    return strip;
   }
 
   // The colours of what's showing: the piece she wears there, and her own colours where they aren't covered.
@@ -320,7 +346,7 @@
       render(b) {
         const start = W.start(id);
         if (start && start.guessed) b.append(el('p', 'hint', 'It wasn’t made in the dancer’s place or size, so this is a guess. Move it until it fits.'));
-        if (item.triangles > 40000) b.append(el('p', 'hint warn', 'It’s very detailed, so dances may stutter. Under 15,000 triangles is best.'));
+        if (item.triangles > 40000) b.append(el('p', 'hint warn', 'It’s very detailed, so routines may stutter. Under 15,000 triangles is best.'));
         b.append(section('Fit'));
         const f = item.fit;
         const move = (label, key, min, max, step, show, none = 0) => b.append(slider(label, f[key] ?? none, min, max, step, show, (v) => W.refit(id, { [key]: v })));
@@ -377,5 +403,5 @@
     else pieces(box, more, s);
   }
 
-  DM.Dressing = { render, photo, look, looking, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
+  DM.Dressing = { render, photo, looksRow, look, looking, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
 })();

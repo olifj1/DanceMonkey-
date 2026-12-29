@@ -99,7 +99,7 @@
   // ---- Watching: the dance flows past a playhead in the middle -------------------------
   const strip = el('canvas', 'tl-canvas');
   strip.id = 'watch-strip';
-  strip.setAttribute('aria-label', 'The song and the dance: drag to move through it');
+  strip.setAttribute('aria-label', 'The song and the routine: drag to move through it');
   let held = false; // it was playing when a finger took hold of the strip
   const flow = new DM.Timeline(strip, {
     follow: true,
@@ -140,42 +140,15 @@
 
   // Who dances: the saved looks as pictures, tapped without stopping the dance. It is this dance's dancer that changes.
   function openWho() {
-    DM.Sheet.open({ id: 'who', title: 'Who dances', sub: 'In this dance', icon: 'user', render: renderWho });
+    DM.Sheet.open({ id: 'who', title: 'Who dances', sub: 'In this routine', icon: 'user', render: renderWho });
   }
   function renderWho(b) {
-    const { list, now, draft } = DM.Dancers.isShapes() ? { list: [] } : DM.Wardrobe.outfits();
+    const { list, now, draft } = DM.Wardrobe.outfits();
     if (!list.length) {
-      b.append(el('p', 'hint', 'Save some looks in Customise dancer, then choose one here.'));
+      b.append(el('p', 'hint', 'Save some looks in Dancer, then choose one here.'));
       return;
     }
-    const strip = el('div', 'who-row');
-    // What was on before, if it wasn't saved, comes first.
-    for (const o of [...(!now ? [null] : draft ? [draft] : []), ...list]) {
-      const on = o === now;
-      const c = button('', 'outfit' + (on ? ' on' : ''), () => {
-        if (!o || on) return;
-        const before = now ? null : DM.Dressing.photo();
-        DM.Wardrobe.putOn(o);
-        const kept = DM.Wardrobe.outfits().draft;
-        if (before && kept) kept.picture = before; // so it can be found again
-        const at = strip.scrollLeft;
-        DM.Sheet.render();
-        const again = document.querySelector('.who-row');
-        if (again) again.scrollLeft = at;
-      });
-      c.setAttribute('aria-pressed', on ? 'true' : 'false');
-      const pic = o ? o.picture : DM.Dressing.photo();
-      if (pic) {
-        const im = el('img');
-        im.src = pic;
-        im.alt = '';
-        im.draggable = false;
-        c.append(im);
-      } else c.append(DM.Icons.el('user', 30));
-      c.append(el('span', null, (o && o.name) || 'Not saved'));
-      strip.append(c);
-    }
-    b.append(strip);
+    b.append(DM.Dressing.looksRow({ list, now, draft, after: () => DM.Sheet.render() }));
   }
 
   // The sheets of the other tracks (editors/cue-sheets.js) work through this.
@@ -621,7 +594,7 @@
   }
 
   function ensureRoutine() {
-    routine = DM.Routines.current() || DM.Routines.create('My dance', 'builtin.seize-the-day');
+    routine = DM.Routines.current() || DM.Routines.create('My routine', 'builtin.seize-the-day');
     return routine;
   }
 
@@ -816,7 +789,7 @@
     DM.Sheet.open({
       id: 'routine',
       title: routine.name,
-      sub: 'This dance',
+      sub: 'This routine',
       icon: 'blocks',
       render(b) {
         const r = el('div', 'btn-row');
@@ -860,7 +833,7 @@
 
   DM.Editors.register({
     id: 'routines',
-    label: 'Dance',
+    label: 'Routine',
     order: 10,
     icon: 'blocks',
     accent: '#60a5fa',

@@ -1,6 +1,6 @@
 // The deck: the panel that shares the screen with the scene, the same size on
 // every screen (along the bottom in portrait, down the right in landscape).
-// Under it, the navigation: a button for each of the mode's screens. While changing a dance: Dance, Film, Library,
+// Under it, the navigation: a button for each of the mode's screens. While changing a routine: Routine, Capture, Library,
 // Dancer. Watching one, the deck is lower and has none (body.watching; editors/routine-editor.js).
 //
 //   DM.Deck.register({ id, mode: 'make' | 'dancer' | 'library' | 'game', label, icon, accent, order?,
@@ -211,7 +211,7 @@
     startOn(peek);
     sheetBody.addEventListener('touchstart', (e) => {
       if (!spec || e.touches.length !== 1) return;
-      if (e.target.closest('input, canvas, .tap-pad, .chips, .seg')) return; // these slide sideways themselves
+      if (e.target.closest('input, canvas, .tap-pad, .chips, .seg, .who-row')) return; // these slide sideways themselves
       x0 = e.touches[0].clientX;
       y0 = e.touches[0].clientY;
       dx = 0;

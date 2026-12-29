@@ -43,20 +43,20 @@
       const name = await DM.Ask.name({ title: 'Name this camera', value: `${s.name} 2` });
       if (name) done(S.add(name, s.how, s.view).id);
     }];
-    DM.Ask.menu({ title: s.name, sub: s.builtIn ? 'Comes with the app' : '', items: s.builtIn ? [copy] : [
+    DM.Ask.menu({ title: s.name, sub: s.builtIn ? 'Preset' : '', items: s.builtIn ? [copy] : [
       ['pencil', 'Rename', async () => {
         const name = await DM.Ask.name({ title: 'Name this camera', value: s.name });
         if (name) S.rename(id, name);
         done(id);
       }],
       copy,
-      s.app ? ['reset', 'Back to the one in the app', async () => {
-        if (!(await DM.Ask.sure('Go back to the one in the app?', { text: 'Your changes since you published it will go.', yes: 'Go back', danger: true }))) return;
+      s.app ? ['reset', 'Back to the original', async () => {
+        if (!(await DM.Ask.sure('Go back to the original?', { text: 'Your changes since you published it will go.', yes: 'Go back', danger: true }))) return;
         S.remove(id);
         done(id);
       }, true] : ['trash', 'Delete', async () => {
         const used = S.uses(id).length;
-        const text = used ? `Used in ${DM.LightCards.many(used)}, which will keep it.` : 'No dance uses it.';
+        const text = used ? `Used in ${DM.LightCards.many(used)}, which will keep it.` : 'No routine uses it.';
         if (!(await DM.Ask.sure(`Delete “${s.name}”?`, { text, yes: 'Delete' }))) return;
         S.remove(id);
         done(null);

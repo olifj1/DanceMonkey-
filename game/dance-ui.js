@@ -1,4 +1,4 @@
-// The dance list (mode 'dance'): what START opens, in lists (LISTS): the ones that came with the app (or the
+// The dance list (mode 'dance'): what START opens, in lists (LISTS): the presets (or the
 // player's version, in the same place), then the player's own. Every dance is the same kind of card. Tapping one opens it on the Dance screen
 // (editors/routine-editor.js) and plays it; ⋯ or press and hold looks after it (game/dance-care.js).
 //   DM.DanceUI.showList()
@@ -24,7 +24,7 @@
   homeLink.href = 'index.html';
   homeLink.setAttribute('aria-label', 'Home');
   homeLink.append(DM.Icons.el('home', 20));
-  head.append(homeLink, el('h1', null, 'Pick a dance'));
+  head.append(homeLink, el('h1', null, 'Routines'));
   const cards = el('div', 'dance-cards');
   const scroller = el('div', 'dance-scroll');
   scroller.append(cards);
@@ -40,16 +40,16 @@
     return b;
   };
   foot.append(
-    footBtn('user', 'Customise dancer', () => App.setMode('dancer')),
-    footBtn('plus', 'New dance', newDance, ' main'),
+    footBtn('user', 'Dancer', () => App.setMode('dancer')),
+    footBtn('plus', 'New Routine', newDance, ' main'),
     footBtn('folder', 'Library', () => App.setMode('library'))
   );
   root.append(head, scroller, foot);
 
   // The lists, in order. A dance goes in the first that takes it. (Downloaded ones will be another.)
   const LISTS = [
-    { title: 'Came with the app', takes: (s) => s.from.builtIn },
-    { title: 'My dances', takes: () => true, none: 'Dances you make are kept here.' },
+    { title: 'Presets', takes: (s) => s.from.builtIn },
+    { title: 'My routines', takes: () => true, none: 'Routines you make are kept here.' },
   ];
 
   async function showList() {
@@ -75,7 +75,7 @@
       cards.append(el('h2', null, title), ...here.map((s) => card(s, songs.find((x) => x.id === s.dance.songId))));
       if (!here.length) cards.append(el('p', 'dance-none', none));
     }
-    if (!built.length) cards.prepend(el('p', 'dance-none', 'The dances couldn’t be loaded. Check the internet and come back.'));
+    if (!built.length) cards.prepend(el('p', 'dance-none', 'The routines couldn’t be loaded. Check the internet and come back.'));
     scroller.scrollTop = back;
     // Pictures last, one at a time, so the list shows at once.
     await DM.Dancers.ready();
@@ -90,9 +90,8 @@
       out.width = Math.max(2, Math.round(out.clientWidth * ratio));
       out.height = Math.max(2, Math.round(out.clientHeight * ratio));
       // Each in its own dancer's clothes. One that would look the same as last time isn't drawn again.
-      const shapes = DM.Dancers.isShapes();
-      const key = JSON.stringify([out.width, out.height, s.from.picture || s.dance.blocks, DM.StageSetup.of(s.dance), shapes || DM.DanceDancer.sign(s.dance)]);
-      let kept = !shapes && drawn.get(s.dance.id);
+      const key = JSON.stringify([out.width, out.height, s.from.picture || s.dance.blocks, DM.StageSetup.of(s.dance), DM.DanceDancer.sign(s.dance)]);
+      let kept = drawn.get(s.dance.id);
       if (!kept || kept.key !== key) {
         await DM.DanceDancer.show(s.dance);
         if (mine !== ticket) return;
@@ -187,7 +186,7 @@
   App.on((what) => {
     if (what !== 'mode') return;
     sceneBack.replaceChildren(DM.Icons.el(toDances() ? 'prev' : 'home', 20));
-    sceneBack.setAttribute('aria-label', toDances() ? 'Back to the dances' : 'Home');
+    sceneBack.setAttribute('aria-label', toDances() ? 'Back to the routines' : 'Home');
   });
 
   DM.DanceUI = { openDance, showList, newDance };

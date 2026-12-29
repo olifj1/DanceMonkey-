@@ -116,12 +116,6 @@ def put_on(page, name):
         page.wait_for_timeout(700)
     raise AssertionError(f'{name} is not among the things to wear')
 
-def choose_dancer(page, name):
-    page.get_by_label('More', exact=True).click()
-    page.wait_for_timeout(400)
-    page.locator('.dancer-choices').get_by_role('button', name=name).click()
-    page.wait_for_timeout(400)
-
 def expected(msg):
     return any(h in msg for h in TRACKER_HOSTS)
 problems = []
@@ -167,7 +161,7 @@ with sync_playwright() as p:
             page.evaluate("DM.App.selectLight('spot.L')")
             page.wait_for_timeout(1200)
         if action == 'previous':
-            # An avatar saved before the redesign is kept aside, the new look starts, and it can be swapped back.
+            # A shape avatar saved before the redesign is kept aside, and the new one starts.
             page.evaluate('''() => {
                 localStorage.setItem('dancemonkey.avatar.v1', JSON.stringify({ version: 1, parts: [
                     { id: 'head', name: 'Head', group: 'Body', bone: 'head', kind: 'blob', colour: '#ff0000', rx: 0.15, ry: 0.16, rz: 0.15, at: [0, 0.13, 0], show: true },
@@ -176,23 +170,10 @@ with sync_playwright() as p:
             }''')
             page.reload()
             page.wait_for_timeout(1000)
-            page.evaluate("DM.Editors.open('avatar')")
-            first = page.evaluate("[DM.App.partById('skirt') === null, DM.App.partById('head').colour, !!localStorage.getItem('dancemonkey.avatar.previous.v1')]")
+            first = page.evaluate("[!DM.App.parts.some((p) => p.id === 'skirt'), DM.App.parts.find((p) => p.id === 'head').colour, !!localStorage.getItem('dancemonkey.avatar.previous.v1')]")
             print(f'{name}: after redesign (no skirt, new head colour, previous kept) ->', first)
             if first[0] is not True or first[1] == '#ff0000' or first[2] is not True:
                 problems.append(f'{name}: redesign switch-over wrong: {first}')
-            choose_dancer(page, 'Shapes')
-            page.get_by_label('More', exact=True).click()
-            page.wait_for_timeout(300)
-            page.get_by_text('Swap with the previous avatar').click()
-            page.locator('.ask').get_by_role('button', name='Swap').click()
-            page.wait_for_timeout(600)
-            page.reload()
-            page.wait_for_timeout(1000)
-            back = page.evaluate("[DM.App.parts.length, DM.App.partById('head').colour, !!DM.App.partById('skirt')]")
-            print(f'{name}: after swapping back ->', back)
-            if back != [2, '#ff0000', True]:
-                problems.append(f'{name}: swap to previous avatar wrong: {back}')
             page.evaluate("localStorage.clear()")
         if action == 'import':
             # Import the CMU sample as a take, then dance it in Play.
@@ -831,7 +812,7 @@ with sync_playwright() as p:
             end = page.evaluate("DM.Routines.length(DM.Project.active())")
             page.locator('.take-row', has_text='No music').click()
             page.wait_for_timeout(500)
-            page.get_by_role('button', name='Add to my dance').click()
+            page.get_by_role('button', name='Add to my routine').click()
             page.wait_for_timeout(600)
             added = page.evaluate('''() => { const b = DM.Project.active().blocks; const x = b[b.length - 1]; return [DM.Deck.isOpen('routines'), x.beat, String(x.moveId).startsWith('take:')]; }''')
             # Deleting a clip takes it out of the dance.
@@ -1107,25 +1088,24 @@ with sync_playwright() as p:
                 problems.append(f'{name}: native dancer wrong: {st}')
             page.wait_for_timeout(300)
             page.screenshot(path=os.path.join(OUT, f'{name}-native.png'))
-            choose_dancer(page, 'Shapes')
-            page.wait_for_timeout(300)
+            # Shapes was a choice once: a phone that had it chosen gets the dancer, and its avatar stays saved.
+            page.evaluate("localStorage.setItem('dancemonkey.dancer.v1', '{\"id\":\"shapes\"}'); DM.App.parts[0].colour = '#123456'; DM.AvatarData.save(DM.App.parts)")
             page.reload()
-            page.wait_for_timeout(1000)
+            page.wait_for_timeout(1500)
             page.evaluate("DM.Editors.open('avatar')")
-            st = page.evaluate("[DM.Dancers.id(), DM.App.body() instanceof DM.Avatar, document.querySelectorAll('.part-chip').length > 10]")
-            choose_dancer(page, 'Dancer')
-            page.wait_for_timeout(1200)
-            back = page.evaluate("[DM.Dancers.id(), DM.App.body() instanceof DM.Character]")
-            print(f'{name}: Shapes kept after reload {st}; and back {back}')
-            if st != ['shapes', True, True] or back != ['native', True]:
-                problems.append(f'{name}: choosing who dances wrong: {st} {back}')
+            page.get_by_label('More', exact=True).click()
+            page.wait_for_timeout(400)
+            st = page.evaluate("[DM.Dancers.id(), DM.App.body() instanceof DM.Character, /shapes|who dances/i.test(document.getElementById('sheet-body').innerText), localStorage.getItem('dancemonkey.avatar.v1').includes('#123456')]")
+            print(f'{name}: a phone that had Shapes chosen ->', st)
+            if st != ['native', True, False, True]:
+                problems.append(f'{name}: Shapes was not left behind properly: {st}')
         if action == 'dressing':
             # Her own place, from the dance list: colours and a piece change her everywhere, cards too.
             page.evaluate("DM.Dancers.ready()")
             page.wait_for_timeout(1800)
             pictures = "[...document.querySelectorAll('.dance-cards canvas')].map((c) => c.toDataURL())"
             before = page.evaluate(pictures)
-            page.get_by_role('button', name='Customise dancer', exact=True).click()
+            page.get_by_role('button', name='Dancer', exact=True).click()
             page.wait_for_timeout(500)
             st = page.evaluate("[DM.App.state.mode, getComputedStyle(document.querySelector('.deck-nav')).display, document.getElementById('scene-back').getAttribute('aria-label'), document.querySelectorAll('.slots button').length]")
             # Choosing a part looks at it; two fingers slide the view, and it stays slid; another part starts afresh.
@@ -1196,7 +1176,7 @@ with sync_playwright() as p:
             page.locator('#sheet-close').click()
             page.wait_for_timeout(400)
             print(f'{name}: opened (mode, tabs, back, parts) ->', st, '; a wrong file says:', wrong)
-            if st != ['dancer', 'none', 'Back to the dances', 7] or 'glb' not in wrong:
+            if st != ['dancer', 'none', 'Back to the routines', 7] or 'glb' not in wrong:
                 problems.append(f'{name}: her own place is wrong: {st} {wrong}')
             page.screenshot(path=os.path.join(OUT, f'{name}-worn.png'))
             page.locator('#scene-back').click()
@@ -1303,23 +1283,23 @@ with sync_playwright() as p:
             page.wait_for_timeout(700)
             page.evaluate("DM.Wardrobe.setColour('skin', '#764630'); DM.Wardrobe.recolourPiece('builtin.high-tops', 'light', null); DM.Wardrobe.wear('builtin.varsity-jacket', true)")
             page.wait_for_timeout(1500)
-            worn_now = "(() => { const o = DM.Wardrobe.outfits(); return [o.list.length, o.now && o.now.name, DM.Wardrobe.wears('builtin.varsity-jacket'), DM.Wardrobe.get('builtin.high-tops').light || null, document.querySelector('.wear-name strong').textContent, DM.App.body().pieces.length, DM.Wardrobe.look().colours.skin || null]; })()"
+            worn_now = "(() => { const o = DM.Wardrobe.outfits(); return [o.list.length, o.now && o.now.name, DM.Wardrobe.wears('builtin.varsity-jacket'), DM.Wardrobe.get('builtin.high-tops').light || null, (document.querySelector('.who-row .on') || { textContent: '' }).textContent, DM.App.body().pieces.length, DM.Wardrobe.look().colours.skin || null]; })()"
             outfit = [page.evaluate(worn_now)]
-            page.get_by_role('button', name='The next one').click()
+            page.locator('.who-row .outfit', has_text='Party').click()
             page.wait_for_timeout(1200)
             outfit.append(page.evaluate(worn_now))
             page.screenshot(path=os.path.join(OUT, f'{name}-outfits.png'))
-            page.get_by_role('button', name='The next one').click()
+            page.locator('.who-row .outfit', has_text='Not saved').click()
             page.wait_for_timeout(1200)
             outfit.append(page.evaluate(worn_now))
-            page.locator('.outfit').click()
+            page.locator('.who-row .outfit', has_text='Party').click()
             page.wait_for_timeout(1000)
             page.reload()
             page.evaluate("DM.Dancers.ready()")
             page.wait_for_timeout(1500)
             outfit.append(page.evaluate("[DM.Wardrobe.outfits().now.name, DM.Wardrobe.outfits().list[0].picture.length > 1500]"))
             print(f'{name}: outfits ->', outfit)
-            loose, party = [1, None, True, None, 'Not saved yet', 4, '#764630'], [1, 'Party', False, '#ffc53d', 'Party', 3, None]
+            loose, party = [1, None, True, None, 'Not saved', 4, '#764630'], [1, 'Party', False, '#ffc53d', 'Party', 3, None]
             # One from before skins were kept takes on the first skin it is given, and is still itself.
             old = page.evaluate('''() => { const W = DM.Wardrobe; delete W.outfits().list[0].colours.skin; W.setColour('skin', '#9a6040');
                 return [W.outfits().now.name, W.outfits().list[0].colours.skin, (W.setColour('skin', null), W.outfits().now)]; }''')
@@ -1333,7 +1313,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(300)
             page.locator('.slots').get_by_role('button', name='Looks').click()
             page.wait_for_timeout(300)
-            page.locator('.wear-name').click()
+            page.locator('.wear-colours').get_by_role('button', name='Party').click()
             page.locator('.ask').get_by_role('button', name='Delete').click()
             page.locator('.ask').get_by_role('button', name='Delete').click()
             page.wait_for_timeout(300)
@@ -1372,7 +1352,7 @@ with sync_playwright() as p:
                         getComputedStyle(document.getElementById('deck')).display, DM.App.state.covered, document.querySelector('.dance-card b').textContent, /backup/i.test(document.body.innerText)];
             }''')
             print(f'{name}: list (cards, ⋯, pictures, sizes, deck, covered, level, backup) ->', st)
-            if st != [3, 3, True, 1, 'Came with the app:2,My dances:2', 'none', True, 'Easy, 1:40', False]:
+            if st != [3, 3, True, 1, 'Presets:2,My routines:2', 'none', True, 'Easy, 1:40', False]:
                 problems.append(f'{name}: song list wrong: {st}')
             page.screenshot(path=os.path.join(OUT, f'{name}-list.png'))
             # Naming: ⋯ or a hold on a card; a hold on its name while changing it. Copy and delete.
@@ -1392,7 +1372,7 @@ with sync_playwright() as p:
             page.mouse.up()
             page.wait_for_timeout(200)
             care.append(page.evaluate("[DM.Ask.isOpen(), DM.App.state.mode]"))  # held: the menu, not the dance
-            page.locator('.ask').get_by_role('button', name='Make a copy').click()
+            page.locator('.ask').get_by_role('button', name='Copy this routine').click()
             page.wait_for_timeout(1200)
             care.append(page.evaluate(names))
             page.get_by_role('button', name='More for Party time 2').click()
@@ -1414,7 +1394,7 @@ with sync_playwright() as p:
             page.click('#sheet-close')
             page.click('#scene-back')
             page.wait_for_timeout(1200)
-            page.get_by_role('button', name='New dance', exact=True).click()
+            page.get_by_role('button', name='New Routine', exact=True).click()
             page.keyboard.type('Moon walk')
             page.keyboard.press('Enter')
             page.wait_for_timeout(1500)
@@ -1437,8 +1417,8 @@ with sync_playwright() as p:
             page.wait_for_timeout(500)
             page.locator('.take-row', has_text='List clip').click()
             page.wait_for_timeout(600)
-            lib += [page.get_by_role('button', name='Make a dance with it').count(), page.evaluate("document.querySelectorAll('.takes .section-title').length")]
-            page.get_by_role('button', name='Make a dance with it').click()
+            lib += [page.get_by_role('button', name='Make a routine with it').count(), page.evaluate("document.querySelectorAll('.takes .section-title').length")]
+            page.get_by_role('button', name='Make a routine with it').click()
             page.wait_for_timeout(1200)
             lib += page.evaluate("[DM.App.state.mode, DM.Project.active().name, DM.Project.active().blocks.length, DM.Deck.isOpen('routines')]")
             page.evaluate("async () => { const r = DM.Project.active(); DM.App.setMode('library'); DM.Library.open('songs'); }")
@@ -1490,7 +1470,7 @@ with sync_playwright() as p:
             page.click('#tl-edit')
             page.wait_for_timeout(200)
             asked = [page.locator('.ask .btn').all_text_contents()]
-            page.locator('.ask').get_by_role('button', name='Change this dance').click()
+            page.locator('.ask').get_by_role('button', name='Edit this routine').click()
             page.wait_for_timeout(500)
             changing = [page.evaluate(shape), page.evaluate(room)]
             tabs = page.locator('.deck-tab').all_text_contents()
@@ -1499,7 +1479,7 @@ with sync_playwright() as p:
             page.click('#tl-edit')
             page.wait_for_timeout(300)
             print(f'{name}: watching and changing (same controls, how many, room, state, tabs) ->', both, asked)
-            if both != [True, 7, True, [True, True], 'Dance,Film,Library,Dancer'] or 'Make a new dance from it' not in ''.join(asked[0]):
+            if both != [True, 7, True, [True, True], 'Routine,Capture,Library,Dancer'] or 'Make a new routine from it' not in ''.join(asked[0]):
                 problems.append(f'{name}: watching and changing differ: {both} {asked} {watching} {changing}')
             # The strip: the playhead stays in the middle, a drag moves through the dance and it plays on from there,
             # a tap on a named block goes to it.
@@ -1552,7 +1532,7 @@ with sync_playwright() as p:
             who += [page.evaluate(said), page.evaluate("!!DM.Project.active().dancer")]
             page.evaluate("DM.Wardrobe.keepOutfit('Street', DM.Dressing.photo())")
             who.append(page.evaluate("DM.Project.active().dancer.id === DM.Wardrobe.outfits().list[0].id"))
-            page.locator('.deck-tab', has_text='Dance').first.click()
+            page.locator('.deck-tab', has_text='Routine').first.click()
             page.wait_for_timeout(800)
             page.click('#scene-back')
             page.wait_for_timeout(3000)
@@ -1579,7 +1559,7 @@ with sync_playwright() as p:
             print(f'{name}: a dancer for each dance ->', who)
             plain, street = [False, False, None], [True, True, '#764630']
             light = [False, False, '#f3c19c']
-            if who != ['Your usual one', 'Just this dance', True, True, plain, plain, light, street, light, False]:
+            if who != ['Your usual one', 'Just this routine', True, True, plain, plain, light, street, light, False]:
                 problems.append(f'{name}: a dancer for each dance wrong: {who}')
             # Repeat keeps to a move. Slower and Mirror.
             page.evaluate("DM.Music.seek(DM.App.state.song.offset + 18 * 0.5)")
@@ -1617,7 +1597,7 @@ with sync_playwright() as p:
             page.evaluate("DM.DanceDancer.asUsual()")
             page.click('#sheet-close')
             page.click('#tl-edit')
-            page.locator('.ask').get_by_role('button', name='Make a new dance from it').click()
+            page.locator('.ask').get_by_role('button', name='Make a new routine from it').click()
             page.wait_for_timeout(1200)
             chose += page.evaluate("[DM.RoutineEditor.editing(), DM.Project.active().name, !!DM.Project.active().from]")
             page.evaluate("DM.Project.remove(DM.Project.id())")
@@ -1677,7 +1657,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(400)
             page.evaluate("DM.App.lighting.ambient = 0.31; DM.App.lightingChanged()")
             lit = [two[3:], page.evaluate(amb, two[1]), page.evaluate(amb, two[2])]
-            page.get_by_label('New dances start with this').check(force=True)
+            page.get_by_label('New routines start with this').check(force=True)
             lit.append(page.evaluate("(() => { const r = DM.Routines.create('Third', null); const is = r.look; DM.Routines.remove(r.id); return DM.Lights.get(is).name; })()"))
             page.screenshot(path=os.path.join(OUT, f'{name}-lights.png'))
             page.locator('.btn-row').get_by_role('button', name='Bright').click()
@@ -1688,6 +1668,36 @@ with sync_playwright() as p:
             print(f'{name}: saved lights ->', lit)
             if lit != [[True, 2], 0.31, 0.31, 'Bright', 0.31, [False, 'neon']]:
                 problems.append(f'{name}: saved lights wrong: {lit}')
+            # A preset can be changed: the player's own version stands in for it, in its place, and it can go back.
+            page.locator('.outfit', has_text='Ocean').click()
+            page.locator('.btn-row').get_by_role('button', name='Edit').click()
+            page.locator('.ask').get_by_role('button', name='Edit these lights').click()
+            page.wait_for_timeout(1200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-edit-lights.png'))
+            ocean = "(() => { const at = DM.Lights.list().findIndex((l) => l.name === 'Ocean'), l = DM.Lights.list()[at]; return [at, l.builtIn, l.app, DM.Lights.lighting('ocean').ambient]; })()"
+            edit = [page.locator('#deck-body .outfit').count(), page.evaluate(ocean)]
+            page.get_by_role('button', name='Done').click()
+            edit.append(page.evaluate(ocean))  # nothing changed: as it was
+            page.locator('.btn-row').get_by_role('button', name='Edit').click()
+            page.locator('.ask').get_by_role('button', name='Edit these lights').click()
+            page.evaluate("DM.App.lighting.ambient = 0.66; DM.App.lightingChanged()")
+            page.get_by_role('button', name='Done').click()
+            page.wait_for_timeout(500)
+            page.reload()
+            page.wait_for_timeout(1200)
+            edit.append(page.evaluate(ocean))
+            edit.append(page.evaluate("async () => (await DM.Publish.changes()).filter((c) => c.kind === 'light').map((c) => c.id)"))
+            page.evaluate("DM.App.setMode('library'); DM.Library.open('lights')")
+            page.wait_for_timeout(400)
+            page.locator('.outfit', has_text='Ocean').click()
+            page.locator('.btn-row').get_by_role('button', name='Ocean').click()
+            page.locator('.ask').get_by_role('button', name='Back to the original').click()
+            page.locator('.ask').get_by_role('button', name='Go back').click()
+            page.wait_for_timeout(300)
+            edit.append(page.evaluate(ocean))
+            print(f'{name}: editing a preset light ->', edit)
+            if edit != [0, [2, False, True, 0.42], [2, True, False, 0.42], [2, False, True, 0.66], ['ocean', 'saved'], [2, True, False, 0.42]]:
+                problems.append(f'{name}: editing a preset light wrong: {edit}')
             page.evaluate("(id) => { DM.Routines.remove(id); DM.App.setMode('dance'); }", two[2])
             page.wait_for_timeout(1200)
             # Back to the original: the player's version goes, the card is the built-in one again.
@@ -1788,7 +1798,7 @@ with sync_playwright() as p:
             zipped = os.path.join(OUT, 'backup.zip')
             got.value.save_as(zipped)
             page.wait_for_timeout(300)
-            made = [got.value.suggested_filename.startswith('Dance backup 20'), page.evaluate("DM.BackupUI.last()")[:12]]
+            made = [got.value.suggested_filename.startswith('DanceBreak backup 20'), page.evaluate("DM.BackupUI.last()")[:12]]
             here = '''async () => { const t = (await DM.Takes.list())[0]; const take = t && await DM.Takes.get(t.id); const c = await DM.Backup.now(); const d = DM.Routines.list().find((r) => r.name === 'Clip dance');
                 return [c.dances, c.looks, c.lights, c.clips, c.videos, c.videoBytes, !!take && take.poses.length + '/' + DM.Takes.sample(take, 0.5).root.map((v) => v.toFixed(3)).join(), !!d && DM.StageSetup.of(d).lighting.ambient, DM.Wardrobe.look().colours.skin || null]; }'''
             before = page.evaluate(here)
@@ -1806,7 +1816,7 @@ with sync_playwright() as p:
                 two.locator('.ask').get_by_role('button', name='Put it back').click()
                 if replace:
                     two.locator('.ask').get_by_role('button', name='Replace it all').click()
-                two.locator('.ask').get_by_role('button', name='Show my dances').click()
+                two.locator('.ask').get_by_role('button', name='Show my routines').click()
                 two.wait_for_timeout(1500)
                 two.evaluate("DM.Dancers.ready()")
                 return two.evaluate(here)
@@ -1884,30 +1894,6 @@ with sync_playwright() as p:
             print(f'{name}: fix the head ->', fixed)
             if fixed != [2, True, True]:
                 problems.append(f'{name}: fixing the head went wrong: {fixed}')
-        if action == 'tap':
-            # The shape avatar: tap its head in the scene, which should open that part.
-            choose_dancer(page, 'Shapes')
-            page.wait_for_timeout(300)
-            box = page.locator('#stage').bounding_box()
-            page.mouse.click(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.24)
-            page.wait_for_timeout(400)
-            title = page.locator('#sheet-title').all_text_contents()
-            print(f'{name}: tapped part ->', title)
-            if title not in (['Head'], ['Hair']):
-                problems.append(f'{name}: tapping the head opened {title}')
-            # Editing a left part changes the right one too, and survives a reload.
-            page.evaluate("DM.App.select('hand.L')")
-            page.wait_for_timeout(100)
-            page.locator('#sheet-body input[type=range]').first.evaluate(
-                "el => { el.value = 0.1; el.dispatchEvent(new Event('input')); }")
-            page.wait_for_timeout(600)
-            page.reload()
-            page.wait_for_timeout(800)
-            sizes = page.evaluate("[DM.App.partById('hand.L').rx, DM.App.partById('hand.R').rx]")
-            print(f'{name}: hand widths after reload ->', sizes)
-            if not all(abs(s - 0.1) < 0.003 for s in sizes):
-                problems.append(f'{name}: paired edit not saved: {sizes}')
-            page.evaluate("localStorage.clear()")
         page.screenshot(path=os.path.join(OUT, f'{name}.png'))
         ctx.close()
     browser.close()

@@ -8,7 +8,7 @@
   const B = DM.Backup;
   const day = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
   const size = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`);
-  const NAMES = { dances: ['dance', 'dances'], looks: ['look', 'looks'], lights: ['saved light', 'saved lights'], cameras: ['camera', 'cameras'], clips: ['clip', 'clips'], songs: ['song', 'songs'], clothes: ['3D piece', '3D pieces'], videos: ['video', 'videos'] };
+  const NAMES = { dances: ['routine', 'routines'], looks: ['look', 'looks'], lights: ['saved light', 'saved lights'], cameras: ['camera', 'cameras'], clips: ['clip', 'clips'], songs: ['song', 'songs'], clothes: ['3D piece', '3D pieces'], videos: ['video', 'videos'] };
   const words = (c) => {
     const w = Object.keys(NAMES).filter((k) => c[k]).map((k) => `${c[k]} ${NAMES[k][c[k] === 1 ? 0 : 1]}`);
     return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0] || 'nothing';
@@ -96,7 +96,7 @@
     body.append(DM.UI.seg([['add', 'Add to what’s here'], ['replace', 'Replace it all']], how, (v) => ((how = v), explain()), 'How'), say);
     explain();
     if (!(await DM.Ask.card({ title: `Backup from ${day(b.made)}`, text: `${words(b.counts)}.`.replace(/^./, (x) => x.toUpperCase()), body, yes: 'Put it back' }))) return null;
-    if (how === 'replace' && !(await DM.Ask.sure('Replace everything?', { text: 'Dances, looks, lights and clips on this phone now will go. This can’t be undone.', yes: 'Replace it all', danger: true }))) return null;
+    if (how === 'replace' && !(await DM.Ask.sure('Replace everything?', { text: 'Routines, looks, lights and clips on this phone now will go. This can’t be undone.', yes: 'Replace it all', danger: true }))) return null;
     const w = working('Putting it back…');
     let done;
     try {
@@ -106,7 +106,7 @@
       return sorry(/quota/i.test(err.name + err.message) ? new Error('There isn’t enough room on this phone.') : err);
     }
     w.done();
-    await DM.Ask.card({ title: 'All back', text: how === 'replace' ? 'This phone now has what was in the backup.' : `Added: ${words(done.added)}.`, yes: 'Show my dances', no: 'Close' });
+    await DM.Ask.card({ title: 'All back', text: how === 'replace' ? 'This phone now has what was in the backup.' : `Added: ${words(done.added)}.`, yes: 'Show my routines', no: 'Close' });
     location.href = 'play.html?mode=dance'; // everything is read afresh
     return null;
   }

@@ -2,14 +2,16 @@
 // player's own are kept here. A dance names one (`look`) and follows it: change a saved light and every dance
 // using it changes, except those with changes of their own (`dance.lighting`; game/stage-setup.js).
 //
-// Published ones (DM.Shared, content/shared.js) are ready-made too. On the phone they were made on, the player's own,
-// with the same id, stands in for the published one (`app`: there is one), so it can still be changed.
+// Presets are the ready-made ones and the published ones (DM.Shared, content/shared.js). Changing one keeps the player's
+// own version under the same id, which stands in for it, in its place in the list (`app`: there is one to go back to).
 //
 //   DM.Lights.list()             [{ id, name, builtIn, app? }], the ready-made ones first
 //   DM.Lights.get(id)            one of them, or null
 //   DM.Lights.lighting(id)       a copy of its lighting (game/lighting-data.js, plus `ring`: the floor ring's colour)
 //   DM.Lights.add(name, lighting), rename(id, name), remove(id)
 //   DM.Lights.change(id, lighting)   its new lighting (saved a moment later: a slider changes fast)
+//   DM.Lights.edit(id)          about to be changed: a preset gets the player's own version now
+//   DM.Lights.settle(id)        done: that version goes again if nothing was changed
 //   DM.Lights.uses(id)           the player's dances that follow it or have it on their timeline
 //   DM.Lights.base(), setBase(id)          what a new dance starts with
 //   DM.Lights.dressing(), setDressing(id)  what the dancer stands in while being customised (null: the base)
@@ -23,6 +25,7 @@
   const FIRST = 'neon';
   const copy = (x) => JSON.parse(JSON.stringify(x));
   let data = null;
+  const fresh = new Set(); // versions of presets just made by edit()
   const later = DM.Storage.debounced(KEY, 300);
 
   function load() {
@@ -47,19 +50,32 @@
   const own = (id) => load().lights.find((l) => l.id === id) || null;
   const shared = (id) => ((DM.Shared && DM.Shared.lights) || []).find((l) => l.id === id) || null;
 
+  // As it comes: published (which may be a newer version of a ready-made one), or ready-made.
+  const preset = (id) => shared(id) || DM.Looks.get(id);
+  const asItComes = (id) => {
+    const l = shared(id);
+    const look = DM.Looks.get(id) || DM.Looks.get(FIRST);
+    if (!l) return Object.assign(DM.Looks.lighting(look.id), { ring: look.ring });
+    return Object.assign(DM.LightingData.complete(copy(l.lighting)), { ring: l.lighting.ring || look.ring });
+  };
+
   const Lights = {
     KEY,
     FIRST,
-    list: () => [
-      ...[...DM.Looks.list(), ...((DM.Shared && DM.Shared.lights) || []).filter((l) => !own(l.id))].map((l) => ({ id: l.id, name: l.name, builtIn: true })),
-      ...load().lights.map((l) => ({ id: l.id, name: l.name, builtIn: false, app: !!shared(l.id) })),
-    ],
+    list() {
+      const all = [...DM.Looks.list(), ...((DM.Shared && DM.Shared.lights) || []).filter((l) => !DM.Looks.get(l.id))];
+      const mine = load().lights;
+      return [
+        ...all.map(({ id }) => ({ id, name: (own(id) || preset(id)).name, builtIn: !own(id), app: !!own(id) })),
+        ...mine.filter((l) => !preset(l.id)).map((l) => ({ id: l.id, name: l.name, builtIn: false, app: false })),
+      ];
+    },
     get(id) {
       return Lights.list().find((l) => l.id === id) || null;
     },
     lighting(id) {
-      const mine = own(id) || shared(id);
-      if (!mine) return Object.assign(DM.Looks.lighting(id) || DM.Looks.lighting(FIRST), { ring: (DM.Looks.get(id) || DM.Looks.get(FIRST)).ring });
+      const mine = own(id);
+      if (!mine) return asItComes(id);
       return Object.assign(DM.LightingData.complete(copy(mine.lighting)), { ring: mine.lighting.ring || DM.Looks.get(FIRST).ring });
     },
     add(name, lighting) {
@@ -76,7 +92,20 @@
       save();
       emit();
     },
+    edit(id) {
+      if (own(id) || !preset(id)) return;
+      load().lights.push({ id, name: preset(id).name, lighting: asItComes(id) });
+      fresh.add(id);
+      save();
+      emit();
+    },
+    settle(id) {
+      const l = own(id);
+      if (!fresh.delete(id) || !l || l.name !== preset(id).name || JSON.stringify(l.lighting) !== JSON.stringify(asItComes(id))) return;
+      Lights.remove(id);
+    },
     change(id, lighting) {
+      Lights.edit(id);
       const l = own(id);
       if (!l) return;
       l.lighting = copy(lighting);
@@ -85,7 +114,7 @@
     // Dances that follow it keep how they look now.
     remove(id) {
       if (!own(id)) return;
-      if (shared(id)) { // the published one is there again
+      if (preset(id)) { // as it comes again
         data.lights = data.lights.filter((l) => l.id !== id);
         save();
         emit();

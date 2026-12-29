@@ -135,7 +135,7 @@
     const top = el('div', 'list');
     const others = el('div', 'list');
     body.append(section(project ? `${project.name}: its song` : 'Songs'), top);
-    if (project && !songs.some((x) => x.id === mine)) top.append(el('p', 'hint', 'This dance has no song yet: choose one below.'));
+    if (project && !songs.some((x) => x.id === mine)) top.append(el('p', 'hint', 'This routine has no song yet: choose one below.'));
     if (songs.some((x) => x.id !== mine)) body.append(section(project ? 'Other songs' : ''), others);
     for (const s of songs) {
       const list = s.id === mine ? top : others;
@@ -161,7 +161,7 @@
       const r = row({
         icon: 'note',
         title: s.name,
-        meta: `${fmtBpm(s.bpm)} · ${time(s.duration || 0)}${s.builtIn ? ' · built in' : ''}${s.id === mine ? ' · this dance' : ''}`,
+        meta: `${fmtBpm(s.bpm)} · ${time(s.duration || 0)}${s.builtIn ? ' · preset' : ''}${s.id === mine ? ' · this routine' : ''}`,
         on: s.id === mine,
         onClick: () => openSong(s.id),
         trail,
@@ -297,7 +297,7 @@
           if (name) await change(song, { name });
         }, 'pencil'),
         button('Delete this song', 'btn danger wide', async () => {
-          if (!(await DM.Ask.sure(`Delete “${song.name}”?`, { text: 'Clips filmed to it keep their dance but lose the music.', yes: 'Delete' }))) return;
+          if (!(await DM.Ask.sure(`Delete “${song.name}”?`, { text: 'Clips filmed to it keep their moves but lose the music.', yes: 'Delete' }))) return;
           stopPreview();
           await DM.Songs.remove(song.id);
           if (App.state.songId === song.id) await App.chooseSong(null);

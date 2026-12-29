@@ -461,6 +461,25 @@
 
   // ---- Frame loop -------------------------------------------------------
   let last = performance.now();
+  // Going round a loop, the dancer moves from the end of it into its start instead of jumping there.
+  const ROUND = 0.22; // seconds
+  let round = null; // { pose, left }: where the dancer was, and how long is left
+  let shownBefore = null; // { pose, beat }
+  function intoLoop(pose, dt) {
+    const cursor = DM.Project && DM.Project.cursor;
+    const looping = state.playing && state.pose === 'dance' && state.routine && cursor.loop && cursor.loop.on;
+    if (!looping) round = null;
+    else if (shownBefore && state.beat < shownBefore.beat - 0.25) round = { pose: shownBefore.pose, left: ROUND };
+    if (round) {
+      round.left -= dt;
+      const k = Math.max(0, round.left / ROUND);
+      if (k > 0) pose = DM.Rig.blendPoses(pose, round.pose, k * k * (3 - 2 * k));
+      else round = null;
+    }
+    shownBefore = looping ? { pose, beat: state.beat } : null;
+    return pose;
+  }
+
   function poseNow() {
     let pose;
     if (state.pose === 'face') {
@@ -522,7 +541,7 @@
     }
 
     cueLights();
-    const pose = poseNow();
+    const pose = intoLoop(poseNow(), dt);
     const body = dancer();
     const mats = DM.Rig.worldMatrices(body.skel, body.fit(pose, dt));
     lastMats = mats;

@@ -633,6 +633,53 @@ with sync_playwright() as p:
                 return [l.on, l.to > l.from, s.beat >= l.from && s.beat < l.to, DM.Music.playing()];
             }''')
             print(f'{name}: next lands on a move, previous lands on a move, loop (on, range, looped back, playing) ->', nx, pv, lp)
+            # The loop is exact: played from memory, every pass the same length by the sound's own clock, slower too.
+            ex = page.evaluate('''async () => {
+                const M = DM.Music, l = DM.RoutineEditor.loop(), spb = 60 / DM.App.state.song.bpm;
+                const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+                const until = async (fn, ms = 15000) => { const t0 = performance.now(); while (!fn() && performance.now() - t0 < ms) await wait(5); return !!fn(); };
+                // Average length of a few passes, in seconds.
+                const passes = async (n) => {
+                    let last = M.time(), first = 0, count = -1;
+                    const from = DM.App.state.song.offset + l.from * spb;
+                    while (count < n) {
+                        await wait(3);
+                        const t = M.time();
+                        if (t < last - 0.5) { count += 1; const w = performance.now() - ((t - from) * 1000) / DM.App.state.speed; if (!count) first = w; last = t; if (count === n) return (w - first) / 1000 / n; }
+                        last = t;
+                    }
+                };
+                l.from = 8; l.to = 12;
+                await wait(400);
+                DM.Music.seek(DM.App.state.song.offset + 8 * spb);
+                const out = [await until(() => M.looping())];
+                out.push(Math.abs(await passes(3) - 2) < 0.02);
+                DM.App.setSpeed(0.5);
+                await wait(300);
+                out.push(await until(() => M.looping()), Math.abs(await passes(2) - 4) < 0.03);
+                DM.App.setSpeed(1);
+                await wait(300);
+                out.push(await until(() => M.looping()));
+                return out;
+            }''')
+            page.click('#tl-play')
+            page.wait_for_timeout(200)
+            stopped = page.evaluate("[DM.Music.playing(), DM.Music.looping(), DM.Music.time()]")
+            page.click('#tl-play')
+            page.wait_for_timeout(500)
+            again = page.evaluate("[DM.Music.playing(), DM.Music.looping(), DM.App.state.beat >= 8 && DM.App.state.beat < 12]")
+            page.click('#tl-loop')
+            page.wait_for_timeout(2500)
+            off = page.evaluate("[DM.Music.playing(), DM.Music.looping(), DM.RoutineEditor.playing(), DM.App.state.beat > 12]")
+            page.click('#tl-play')
+            page.wait_for_timeout(100)
+            page.evaluate("DM.App.state.beat = 0; DM.Music.seek(0)")
+            page.click('#tl-loop')
+            page.click('#tl-play')
+            page.wait_for_timeout(400)
+            print(f'{name}: an exact loop (on, length, slower, its length, back), paused, on again, off ->', ex, stopped[:2], again, off)
+            if ex != [True] * 5 or stopped[:2] != [False, False] or not all(again) or off != [True, False, True, True]:
+                problems.append(f'{name}: exact loop wrong: {ex} {stopped} {again} {off}')
             if not (nx and pv) or lp != [True, True, True, True]:
                 problems.append(f'{name}: next / previous / loop wrong: {nx} {pv} {lp}')
             # Drag the loop's end one bar further along the bar numbers.

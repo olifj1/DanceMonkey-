@@ -50,6 +50,13 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.52.0 clean looping:** (open the app twice after merging)
+  1. Loop one move, then four bars. Does the music go round cleanly, every time? Is the dancer still on the beat after a minute?
+  2. The same at a slower speed. **How does the slowed music sound?** (It's our own slowing down while looping, the phone's when not.)
+  3. With the phone's silent switch on: does looped music still play, as it does when not looping?
+  4. Drag the loop's ends while it plays; pause and play; turn the loop off while playing: does it carry on?
+  5. With Bluetooth headphones: is the dancer in time?
+  6. Lock the phone or take a call while looping, then come back and press play.
 - **0.51.0 Capture from the Routines page:** (open the app twice after merging)
   1. *Capture* → *Start camera* → *Record*, with no music. Count, dance, *Stop and save*. *Watch* it, then *Make a routine*.
   2. *Music* → a song. *Record*: **does the music start by itself after the count?** Try the 10 second count too (the settings button). Does the clip play back in time with the song?

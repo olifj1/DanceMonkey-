@@ -3,7 +3,7 @@
 // Under it, the navigation: a button for each of the mode's screens. While changing a routine: Routine, Capture, Library,
 // Dancer. Watching one, the deck is lower and has none (body.watching; editors/routine-editor.js).
 //
-//   DM.Deck.register({ id, mode: 'make' | 'dancer' | 'library' | 'game', label, icon, accent, order?,
+//   DM.Deck.register({ id, mode: 'make' | 'dancer' | 'library' | 'capture' | 'game', label, icon, accent, order?,
 //                      bar?(barEl), render(bodyEl), flush?, enter?(), leave?() })
 //     bar      fills the deck's top bar (the screen's main controls); without it
 //              the bar shows the label
@@ -51,7 +51,7 @@
 
   const ofMode = (mode) => screens.filter((s) => s.mode === mode).sort((a, b) => (a.order || 50) - (b.order || 50));
 
-  // A place of its own (the dancer, the library) has none: its back button goes to the dances.
+  // A place of its own (the dancer, the Library, Capture) has none: its back button goes to the dances.
   function buildTabs() {
     tabsEl.replaceChildren(
       ...(App.alone() ? [] : ofMode(App.state.mode)).map((s) => {

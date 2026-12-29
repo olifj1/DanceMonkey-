@@ -7,10 +7,10 @@ The owner's rule (29 Dec 2026): changes are focused and purposeful now. Work dow
 Stage 1, names and tidying, is done in 0.50.0.
 
 ### Stage 2: Capture and moves (next)
-1. **Capture from the Routines page:** its bottom bar becomes *Dancer, Capture, New Routine, Library*. Capture opens with no routine open, as the Library does; the clip can become a move or
-   start a routine. Keep it simple: one big button, the rest behind the settings button.
+1. *Capture from the Routines page: done in 0.51.0.*
 2. **Clip to move:** from any clip, filmed or mocap, in Capture and in the Library. Set its tempo (known if it was filmed to a song; mocap files hold none, so tap along), slide it to sync with the
-   beat, crop it, *Save as a move*. Joins its own end to its start cleanly so it can repeat. (Clip blocks already play at a tempo of their own, `bpm` in `game/routines.js`: there is only no control for it.)
+   beat, crop it, *Save as a move*. Joins its own end to its start cleanly so it can repeat. **A saved move is a new thing of its own, not linked to the clip** (the owner, 29 Dec 2026): it holds its own copy of the movement, so changing or
+   deleting the clip never touches it. *Save as a move* also goes on the clip just filmed. (Clip blocks already play at a tempo of their own, `bpm` in `game/routines.js`: there is only no control for it.)
 3. **Saved moves** are in the Library's *Moves* and in *Add move*, and go into backups and *Publish changes*.
 4. **Pictures on moves,** instead of only names.
 5. **Undo** for the timeline.
@@ -50,8 +50,14 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.51.0 Capture from the Routines page:** (open the app twice after merging)
+  1. *Capture* → *Start camera* → *Record*, with no music. Count, dance, *Stop and save*. *Watch* it, then *Make a routine*.
+  2. *Music* → a song. *Record*: **does the music start by itself after the count?** Try the 10 second count too (the settings button). Does the clip play back in time with the song?
+  3. The same with *Video*: leave Capture while it's being processed, then come back.
+  4. *Routine* → *New*, and *Routine* → *Copy of…*: is the list clear with several routines? Does the keyboard come up for the name?
+  5. Four buttons along the bottom: easy to hit, upright and sideways?
 - **0.50.0 names, Presets, looks, lights:** (open the app twice after merging)
-  1. Everything says *routine*: the Routines page, *New Routine*, *My routines*, *Edit this routine*, *Copy this routine*. Anything still called a dance that shouldn't be? In edit: *Routine, Capture, Library, Dancer*.
+  1. Everything says *routine*: the Routines page, *My routines*, *Edit this routine*, *Copy this routine*. Anything still called a dance that shouldn't be? In edit: *Routine, Capture, Library, Dancer*.
   2. The cards: do the outline and the darker background pick them out enough, or too much?
   3. *Dancer* → *Looks*: slide the row. Smooth, and does it stay where it was when you tap one? The ⋯ button under it renames and deletes. The same row in the person button while watching.
   4. *Library* → *Lights* → *Neon* → *Edit* → *Edit these lights*: change a lamp, *Done*. Do your routines in Neon change? Then the *Neon* button → *Back to the original*.
@@ -120,7 +126,7 @@ Steps for versions before 0.32 that describe screens since changed were cleared 
 - **0.35.0 names and new routines:**
   1. Routines page: `⋯` on one of your routines, then the same with a press and hold. Rename: does the keyboard come up at once with the old name selected?
   2. Open a routine and tap its name at the top. In the studio, hold its name.
-  3. *New Routine*: type a name, *Make it*. With *Start with some moves* on and off.
+  3. *Routine* → *New*: type a name, *Make it*. With *Start with some moves* on and off.
   4. Give it to a seven-year-old: what do they get stuck on?
 - **0.34.0 dance screen and cameras:**
   1. Open a routine: waveform and named blocks flow past the middle. In time with the music? Smooth?

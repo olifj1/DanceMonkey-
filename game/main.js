@@ -112,7 +112,7 @@
   }
 
   const state = {
-    mode: 'make', // 'dance' (the dance list), 'make' (a dance: watching it and changing it), 'dancer' (dressing her), 'library' or 'game'
+    mode: 'make', // 'dance' (the dance list), 'make' (a dance: watching it and changing it), 'dancer' (dressing her), 'library', 'capture' or 'game'
     from: null, // the mode this one was opened from (null: the start screen)
     covered: false, // the song list covers the scene: don't draw it
     playing: true,
@@ -139,7 +139,7 @@
   // The scene with the deck under it, not a game.
   const inScene = () => state.mode === 'make' || alone();
   // A place of its own opened from the dance list: one screen, no dance open.
-  const alone = () => state.mode === 'dancer' || state.mode === 'library';
+  const alone = () => ['dancer', 'library', 'capture'].includes(state.mode);
 
   const listeners = new Set();
   const layers = new Set();
@@ -349,7 +349,7 @@
     },
     setMode(mode) {
       const before = state.mode;
-      state.mode = ['game', 'dance', 'dancer', 'library'].includes(mode) ? mode : 'make';
+      state.mode = ['game', 'dance', 'dancer', 'library', 'capture'].includes(mode) ? mode : 'make';
       state.from = started && before !== state.mode ? before : null;
       started = true;
       if (alone()) {

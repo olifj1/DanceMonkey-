@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.51.0 — 29 December 2026 (Capture from the Routines page)
+- **Capture** is on the Routines page: *Dancer, Capture, Routine, Library*. Film without opening a routine, with or without a song; it stops when the song ends, or when you do. Then watch the clip, *Make a routine* with it, retake it or keep it.
+- **The *Routine* button** (it was *New Routine*) asks: *New*, or *Copy of…* with a list of every routine and its picture.
+- **Count in** can be 10 seconds in Capture, to give you time to step back.
+- New clips are called *Clip 1*, not *Take 1*.
+
 ## 0.50.0 — 29 December 2026 (routines, presets, lights you can edit)
 - **DanceBreak** is the name everywhere now. (The saved data and the web address keep their old names, so nothing is lost.)
 - **Routine** is the word everywhere: the *Routines* page, *New Routine*, *My routines*, *Edit this routine*, *Copy this routine*. In edit, the screens are *Routine*, *Capture*, *Library* and *Dancer*.

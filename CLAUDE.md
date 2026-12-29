@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.50.0** (see `CHANGELOG.md`).
+Current version: **0.51.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -45,7 +45,7 @@ Current version: **0.50.0** (see `CHANGELOG.md`).
 | Path | What |
 |---|---|
 | `index.html` | Start screen: the artwork (`art/start-dance-break-tall.jpg`), a neon START (the song list) and two small buttons, *Puppet* and *Dev* |
-| `play.html` | The scene. `?mode=dance` (the dance list), `?mode=make` (a dance: watching and changing it), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her), `?mode=library` (the Library on its own) or `?mode=game` (the puppet game) |
+| `play.html` | The scene. `?mode=dance` (the dance list), `?mode=make` (a dance: watching and changing it), `?mode=play` (the studio, opened on the Routine) `?mode=dancer` (dressing her), `?mode=library` (the Library on its own), `?mode=capture` (Capture on its own) or `?mode=game` (the puppet game) |
 | `engine/math.js` | `DM.Math`: v3, quaternions [x,y,z,w], column-major mat4 |
 | `engine/shapes.js` | `DM.Shapes`: lathe, capsule (two radii), ellipsoid, flare (open cone), rounded box, disc |
 | `engine/glb.js` | `DM.GLB`: reads a `.glb` (`parse`: meshes, skin, nodes, images), `picture` |
@@ -115,7 +115,7 @@ Current version: **0.50.0** (see `CHANGELOG.md`).
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
 | `editors/ask.js` | `DM.Ask`: small cards that ask: `name`, `sure`, `menu`, `card` |
-| `game/dance-care.js` | `DM.DanceCare`: new, rename, copy, delete the player's dances, the same everywhere |
+| `game/dance-care.js` | `DM.DanceCare`: new (`start`: what the Routine button asks), rename, copy, delete the player's dances, the same everywhere |
 | `editors/deck.js` | `DM.Deck` (screens per mode, their buttons, accent, full screen) and `DM.Sheet` (details sliding in from the right) |
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`) |
@@ -358,7 +358,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   screens listen. Takes and videos carry `projectId` (optional; older ones have none and list under *Other clips*).
 - **Capture and Library:** Capture holds only the clip just made (`latest`); it is saved at once, and `replacing` is the take a retake
   removes after the new one is saved. Everything else is in the Library. In the app's words a take is a *clip*.
-- Capture's *Music while recording* is `settings.music` = `'project'` (the project's song) or `'none'`.
+- **Capture on its own** (mode `capture`): no bars, so no Free / Clip. Music is `settings.ownSong` (or none), from its start after a count in seconds; `watchEnd` stops at the song's end. The clip has no
+  `projectId`; *Make a routine* is `DM.Clips.newDance`.
+- In a routine, Capture's *Music while recording* is `settings.music` = `'project'` (the project's song) or `'none'`.
 - `DM.Project.cursor = { beat, loop }` is written by the Routine screen (playhead, loop range) for recording from there.
   `DM.Project.range({ mode, bars })` turns it into beats to record (`free`: from the playhead's bar, `to: null`; `clip`:
   the loop, or n bars) and `times(range, song)` into song seconds (`start`, `stop`, `countFrom` = a bar earlier).
@@ -495,7 +497,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
      No oversized buttons, no second style for one screen.
   5. **Tools for us are in the dev menu** (`editors/dev-menu.js`, `DM.Dev.add`; opened by *Dev* on the start screen), never on people's screens: backup, space, updates.
   6. **The Routines page:** the same card for every routine, in lists with a heading (`LISTS` in `game/dance-ui.js`): Presets, My routines; later downloaded ones, and filters. Its own
-     bottom bar: Dancer, New Routine, Library (Capture joins it in stage 2, `TASKS.md`).
+     bottom bar: Dancer, Capture, Routine, Library. *Routine* asks: new, or a copy of one from a list (`DM.DanceCare.start`).
   7. **Everything about a show belongs to the dance:** moves, music, dancer, lights, cameras; backdrops and clothes packs when they come.
   8. **The Library is the container** for what dances are made of (moves, clips, songs, lights, cameras …): new kinds are tabs in it, never buttons of their own.
   9. **Changing a preset asks first** (`DM.DanceCare.toChange` for routines, `editLight` in the Library for lights): change it, or make a new one from it. Not asked again once it has been changed.
@@ -511,8 +513,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   studio (`useSetup` in `game/main.js`, on `project` and entering the studio) all use it; never light a screen another way. The
   `dancer` framing is from the front; `fit` changes only the distance. Exception: games set their own
   lighting with `App.useLighting`, never saved.
-- **Places of their own** (`App.alone()`: modes `dancer` and `library`): opened from the buttons outside a dance, no dance open, the
-  default stage. Each is the studio's screen registered a second time (`dancer`, `own-library`). New clips there belong to no dance.
+- **Places of their own** (`App.alone()`: modes `dancer`, `library` and `capture`): opened from the buttons outside a dance, no dance open, the
+  default stage. Each is the studio's screen registered a second time (`dancer`, `own-library`, `own-capture`). New clips there belong to no dance.
 - **Dance cam / Free cam** (`game/cam.js`, the owner's rule): Dance cam faces her (`FRONT`, yaw 0) and keeps with her. A drag or
   pinch (`camera.onMove`) is Free cam; its button, or any `App.frame` but `fit` (event `frame`), is Dance cam again. The button is in the Dance screen's
   bar; on other screens their own button in the row, tapped again, goes back to the usual view (`again`).

@@ -2,7 +2,7 @@
 //   await DM.Ask.name({ title, value, yes })     the name typed (trimmed), or null
 //   await DM.Ask.sure(title, { text, yes, danger })   true or false
 //   DM.Ask.menu({ title, sub, items: [[icon, text, fn, danger?]] })   a few things to do with something
-//   await DM.Ask.card({ title, body: node, yes, top })   true (yes) or false; your own fields
+//   await DM.Ask.card({ title, body: node, yes, top })   true (yes) or false; your own fields (yes null: only Cancel)
 // Call it straight from a tap, so iPhone brings up the keyboard.
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -41,7 +41,7 @@
       const r = el('div', 'ask-buttons');
       const ok = button(yes, 'btn lg ' + (danger ? 'danger' : 'primary'));
       ok.type = 'submit';
-      r.append(button(no, 'btn lg', () => done(false)), ok);
+      r.append(button(no, 'btn lg', () => done(false)), ...(yes ? [ok] : []));
       f.append(r);
       f.addEventListener('submit', (e) => {
         e.preventDefault();

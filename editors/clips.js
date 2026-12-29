@@ -4,6 +4,7 @@
 //   DM.Clips.node                 the list (kept between renders); refresh() redraws it
 //   DM.Clips.open(take, autoplay) a clip's sheet
 //   DM.Clips.addToRoutine(take)   into the open dance: at its own place in the song, or at the end
+//   DM.Clips.newDance(take)       a new routine with it in, opened
 //   DM.Clips.remove(id)           delete it, and take it out of any dance it's in
 (function () {
   const DM = window.DM;
@@ -56,8 +57,8 @@
     };
     // This project's takes first, then the rest.
     const pid = DM.Project.id();
-    // In the Library on its own no dance is open: one list.
-    const project = App.state.mode === 'library' ? null : DM.Project.active();
+    // In the Library on its own no routine is open: one list.
+    const project = App.alone() ? null : DM.Project.active();
     const mine = project ? rows.filter((t) => t.projectId && t.projectId === pid) : [];
     const rest = project ? rows.filter((t) => !(t.projectId && t.projectId === pid)) : rows;
     const parts = waiting.map((v) => {
@@ -178,7 +179,7 @@
           }, 'Speed'),
           toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
         );
-        if (App.state.mode === 'library') b.append(button('Make a routine with it', 'btn primary wide', () => newDance(t), 'plus'));
+        if (App.alone()) b.append(button('Make a routine with it', 'btn primary wide', () => newDance(t), 'plus'));
         else b.append(button('Add to my routine', 'btn primary wide', () => addToRoutine(t), 'plus'));
           b.append(section('This clip'));
         const r = el('div', 'btn-row');
@@ -277,7 +278,7 @@
   }
 
   // ---- Into the open dance ----------------------------------------------------------
-  // From the Library on its own: a new dance, with this clip in it, opened in the studio.
+  // From the Library or Capture on their own: a new routine, with this clip in it, opened in the studio.
   async function newDance(t) {
     DM.Sheet.close();
     const r = DM.Project.create(t.name, t.songId || 'builtin.seize-the-day');
@@ -327,6 +328,6 @@
   }
 
 
-  DM.Clips = { node: takesList, refresh: refreshTakes, open: takeSheet, addToRoutine, remove };
+  DM.Clips = { node: takesList, refresh: refreshTakes, open: takeSheet, addToRoutine, newDance, remove };
   App.on((what) => (what === 'takes' || what === 'project') && takesList.isConnected && refreshTakes());
 })();

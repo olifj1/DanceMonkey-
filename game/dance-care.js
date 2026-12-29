@@ -1,4 +1,6 @@
 // Looking after the player's own dances, the same wherever a dance is named: new, rename, copy, delete.
+//   DM.DanceCare.start(list)     what the Routine button asks: a new one, or a copy of one from a list; the routine, or null
+//                                list: [{ dance, meta, picture? }], picture: a canvas
 //   DM.DanceCare.make()          asks for a name and music; the new dance, or null
 //   DM.DanceCare.rename(dance)   true if it was renamed
 //   DM.DanceCare.copy(dance), DM.DanceCare.remove(dance)   remove: true if it was deleted
@@ -49,6 +51,43 @@
     return r;
   }
 
+  async function start(list) {
+    let answer = null;
+    await DM.Ask.menu({
+      title: 'Make a routine',
+      items: [
+        ['plus', 'New', () => (answer = make())],
+        ['copy', 'Copy of…', () => (answer = copyOne(list))],
+      ],
+    });
+    return answer;
+  }
+  // Every routine as a row with its picture; the one tapped is copied, under a name of its own.
+  async function copyOne(list) {
+    const rows = el('div', 'ask-list');
+    let answer = null;
+    for (const { dance, meta, picture } of list) {
+      const b = el('button', 'ask-row');
+      b.type = 'button';
+      const words = el('span');
+      words.append(el('strong', null, dance.name), el('span', null, meta));
+      const pic = el('canvas');
+      if (picture) {
+        // The dancer is on the right of the card's picture.
+        const side = Math.min(picture.height, picture.width / 2);
+        pic.width = pic.height = 112;
+        pic.getContext('2d').drawImage(picture, picture.width * 0.74 - side / 2, (picture.height - side) / 2, side, side, 0, 0, 112, 112);
+      }
+      b.append(pic, words);
+      b.addEventListener('click', () => {
+        answer = DM.Ask.name({ title: 'Name your copy', value: free(dance.name), yes: 'Make it' }).then((name) => name && copy(dance, name));
+      });
+      rows.append(b);
+    }
+    await DM.Ask.card({ title: 'Copy of…', body: rows, yes: null });
+    return answer;
+  }
+
   async function rename(dance) {
     const name = await DM.Ask.name({ title: 'Name your routine', value: dance.name });
     if (!name || name === dance.name) return false;
@@ -57,11 +96,11 @@
     return true;
   }
 
-  function copy(dance) {
+  function copy(dance, name = free(dance.name)) {
     // (Of a built-in one, its version is copied: the same thing.)
     const c = DM.Routines.duplicate(dance.builtIn ? DM.Dances.mine(dance).id : dance.id);
     if (!c) return null;
-    c.name = free(dance.name);
+    c.name = name;
     saved();
     return c;
   }
@@ -106,5 +145,5 @@
     });
   }
 
-  DM.DanceCare = { make, rename, copy, toChange, remove, original, menu };
+  DM.DanceCare = { start, make, rename, copy, toChange, remove, original, menu };
 })();

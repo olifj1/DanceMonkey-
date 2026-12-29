@@ -458,6 +458,12 @@
   // ---- Looping a part ----------------------------------------------------------------
   // The range shows over the bar numbers and waveform; drag its ends to change it.
   const loop = { on: false, from: 0, to: 8 };
+  // Tell the music which part to repeat.
+  function loopMusic() {
+    if (!DM.Music) return;
+    if (loop.on && song && active) DM.Music.setRange(Math.max(0, timeOf(loop.from)), Math.max(0, timeOf(loop.to)));
+    else DM.Music.setRange();
+  }
   function toggleLoop() {
     loop.on = !loop.on;
     if (loop.on) {
@@ -475,6 +481,7 @@
       tl.reveal(loop.from);
     }
     DM.Project.cursor.loop = loop.on ? { on: true, from: loop.from, to: loop.to } : null;
+    loopMusic(); // inside the tap, so the phone lets it sound
     tell(loop.on ? 'Repeating this part' : 'Not repeating');
     DM.Editors.renderBar();
     tl.redraw();
@@ -486,7 +493,9 @@
     raf = requestAnimationFrame(tick);
     if (!routine || !timeEl) return;
     // Looping: back to the start of the range at its end.
-    if (loop.on && playing && App.state.beat >= loop.to) seek(loop.from);
+    // The music goes round by itself, exactly (DM.Music.setRange); without music, or until that is ready, go back here.
+    loopMusic();
+    if (loop.on && playing && App.state.beat >= loop.to && !(song && DM.Music.looping())) seek(loop.from);
     if (playing && !song && App.state.beat > totalBeats()) pause();
     const beat = playBeat();
     const t = Math.max(0, timeOf(beat));
@@ -610,6 +619,7 @@
     active = false;
     size();
     pause();
+    if (DM.Music) DM.Music.setRange();
     stopPreview();
     selected = null;
     App.setHint('');

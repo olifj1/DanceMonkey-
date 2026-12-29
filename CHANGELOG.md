@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.52.0 — 29 December 2026 (clean looping)
+- **Looping a part of a routine is exact:** the music goes round with no gap and no stray bit of the next beat. It's played from memory while it loops, instead of asking the player to jump back.
+- **Slower too:** at practice speeds the part is prepared so it loops just as cleanly, with the pitch kept. After changing speed the exact loop takes over within a moment.
+- **The dancer** moves smoothly from the end of the loop into its start, instead of jumping there.
+
 ## 0.51.0 — 29 December 2026 (Capture from the Routines page)
 - **Capture** is on the Routines page: *Dancer, Capture, Routine, Library*. Film without opening a routine, with or without a song; it stops when the song ends, or when you do. Then watch the clip, *Make a routine* with it, retake it or keep it.
 - **The *Routine* button** (it was *New Routine*) asks: *New*, or *Copy of…* with a list of every routine and its picture.

@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.51.0** (see `CHANGELOG.md`).
+Current version: **0.52.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -101,7 +101,8 @@ Current version: **0.51.0** (see `CHANGELOG.md`).
 | `game/db.js` | `DM.DB`: the shared IndexedDB `dancemonkey` (version 4: `takes`, `takeInfo`, `videos`, `songs`, `pieces`); `open`, `tx`, `req` |
 | `game/beat.js` | `DM.Beat`: `analyse(samples, rate)` → `{ bpm, offset, confidence }`, `TapTempo`, `position(bpm, offset, time)` |
 | `game/songs.js` | `DM.Songs`: built-in songs (`music/library.json`) plus imported ones; `list`, `get`, `url`, `importFile`, `update`, `resetBuiltIn`, `remove` |
-| `game/music.js` | `DM.Music`: one `<audio>` player (`load`, `play`, `pause`, `seek`, `time`, `setRate`, `setLoop`); event `blocked` |
+| `game/music.js` | `DM.Music`: one `<audio>` player (`load`, `play`, `pause`, `seek`, `time`, `setRate`, `setLoop`), and a part repeated exactly (`setRange`, `looping`); event `blocked` |
+| `game/loop-sound.js` | `DM.LoopSound`: a part of a song made ready to repeat: `cut` (to the sample, no click), `stretch` (slower, pitch kept) |
 | `game/moves.js` | `DM.Moves`: the test moves (made in code), `pose(move, b)` (feet on the floor + `air`), `raw`, `grounded`, posing `helpers` |
 | `game/zip.js` | `DM.Zip`: zip files made and read (`make`, `open`) |
 | `game/backup.js` | `DM.Backup`: everything saved in one file (`make`, `read`, `restore`, `merge`); **a new storage key or store that holds work goes in `KEYS` / `STORES`** |
@@ -159,6 +160,7 @@ Current version: **0.51.0** (see `CHANGELOG.md`).
 | `tools/test_face.js` | Face maths test: head turns, expressions, mirroring, target matching |
 | `tools/test_travel.js` | Travel test with a pretend pinhole camera at several heights |
 | `tools/test_backup.js` | Zip files, records to files and back, a backup put together with what's on the phone, and that every key marked *yes* is in it |
+| `tools/test_loop_sound.js` | A repeated part on made-up sound: length, no clicks going round, pitch and beats when slowed |
 | `tools/test_beat.js` | Beat finding on made-up drum tracks (and optionally a real file), tap tempo, beat positions |
 | `tools/test_cues.js` | Placing blocks on the lights and camera tracks, how lights blend, what each camera sees |
 | `tools/test_moves.js` | Test moves and routines: valid poses, feet on the floor, clean loops, no jumps, smooth joins, editing |
@@ -348,6 +350,10 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Beat finding:** bass-weighted onset flux, autocorrelation 60–200 BPM with a preference around 120, then a comb fit
   over the whole song (snapped to a whole BPM when as good) and the phase. Analysis runs on an `AudioContext` decode,
   mixed down to ~22 kHz mono. Halving / doubling is left to the ½× / 2× buttons.
+- **Repeating a part** (`Music.setRange`, the owner: looping has to be clean): an `<audio>` element can't jump back on time, so while the Routine loops, the part is played by Web Audio from memory (`src`), and
+  `Music.time()` comes from that clock. The routine's `loopMusic` tells it the range every frame; turning it on must be in a tap (`wake`). Until the part is ready, after a speed change, or where Web Audio
+  isn't allowed, the element plays on and the Routine's `tick` seeks back as before. Never set `state.beat` back at the loop's end while `Music.looping()`. The song is kept decoded only while there is a range.
+  `intoLoop` (`game/main.js`) moves the dancer from the loop's end into its start.
 - **Range requests:** iPhone asks for media in byte ranges; `sw.js` (`rangeResponse`) answers them from the cached
   file with a 206. The smoke test server supports ranges too.
 - iPhone may block autoplay: `DM.Music.play` rejects and emits `blocked`; Play shows *Tap ▶ to start the music*.
@@ -450,7 +456,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Routine screen:** the deck's body (`flush`) is the timeline canvas (made once in JS,
   `#tl-canvas`) with, under it, the routine's name and *Add move* — or *Edit …* and *Done* while a block is chosen.
   Bar: play, previous / next move (`jump`), clock, loop (`loop = { on, from, to }` in beats, kept while the page is
-  open; the tick seeks back to `from` at `to`), snapping. Timeline touch: with the loop on, a drag on the bar numbers
+  open; the music goes round by itself, see *Repeating a part*), snapping. Timeline touch: with the loop on, a drag on the bar numbers
   near / inside the range moves its ends / the whole range (snapped); drag on the ruler / waveform = playhead; drag on the track (blocks too) = slide the view; a tap
   chooses a block; on the chosen block a drag moves it, a drag on its right handle stretches it, a tap opens the `block`
   sheet. *Add move* opens the `moves` sheet (tap tiles to preview, then add at the playhead); the name opens the
@@ -547,7 +553,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
   block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and that a phone with *Shapes* chosen gets the dancer. The `dressing` page checks colours and a piece from the dance list, the cards redrawn, and both kept. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js`, `node tools/test_loop_sound.js` (after `loop-sound.js`) and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

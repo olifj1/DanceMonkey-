@@ -6,7 +6,7 @@
   if (!DM || !DM.Publish || !DM.Dev) return;
   const { el, chips, toggle, button } = DM.UI;
   const UPLOAD = 'https://github.com/olifj1/DanceMonkey-/upload/main/publish';
-  const KINDS = [['dance', 'Routines'], ['light', 'Lights'], ['camera', 'Cameras'], ['look', 'Looks'], ['fit', 'How clothes fit'], ['beat', 'Songs’ beats']];
+  const KINDS = [['dance', 'Routines'], ['move', 'Moves'], ['light', 'Lights'], ['camera', 'Cameras'], ['look', 'Looks'], ['fit', 'How clothes fit'], ['beat', 'Songs’ beats']];
   const LEVELS = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
   const sorry = (err) => DM.Ask.card({ title: 'That didn’t work', text: err.message, yes: 'OK', no: 'Close' });
 

@@ -1,19 +1,21 @@
 // Publishing: what was made or changed on this phone, put in one file that can be built into the app for everyone.
 //
 //   await DM.Publish.changes()       what is new, or not as it is in the app: [{ kind, key, name, isNew, why?, … }]
-//        kind: 'dance', 'light', 'camera', 'look', 'fit' (a built-in piece of clothing sits differently) or 'beat'
+//        kind: 'dance', 'move', 'light', 'camera', 'look', 'fit' (a built-in piece of clothing sits differently) or 'beat'
 //        (a built-in song's beat was put right). why: it can't be published, and the reason.
 //        a dance has level, and for a version of one that came with the app, instead: take its place (true) or be
 //        a new one (false). Both can be changed before `make`.
 //   await DM.Publish.make(items)     { file (the object), notes: [what was left out] }
 //   DM.Publish.clip(json)            a take again, from content/clips/<id>.json (game/takes.js)
 //
-// The file: { format 'dancemonkey.publish', version 2, made, dances, clips, lights, cameras, looks, fits, beats }
+// The file: { format 'dancemonkey.publish', version 2, made, dances, clips, moves, lights, cameras, looks, fits, beats }
 //   dances  like the ones in content/dances.json. One names a saved light, camera or look if everyone has it or it is
 //           in the same file; otherwise the thing itself goes inside the dance. Nothing only this phone knows is named.
 //   clips   only the movement, and only the part the dances use: never the video, nor the tracker's own points.
 //           { id 'pub-…' (made from what's in it), name, bones, head, duration, times, root, rot }: base64, times in
 //           seconds (Float32), root in metres × ROOT and turns × TURN (Int16)
+//   moves   made from clips (DM.MyMoves.json), as in content/moves.json, under the ids they have here. One a dance uses
+//           always goes with it.
 //   lights, cameras, looks   as in content/shared.js, under the same ids they have here
 //   fits    [{ id, name, fit }] for wardrobe/library.json;  beats [{ songId, name, bpm, offset }] for music/library.json
 // tools/bake_dance.py builds it in (run by .github/workflows/publish.yml when a file is put in publish/).
@@ -157,7 +159,9 @@
       const look = dance.dancer.id;
       out.dancer = { ...(look && named('look', look) ? { id: look } : {}), ...clothes(DM.DanceDancer.of(dance), notes) };
     }
-    return { dance: out, clips: [...clips.values()].map((c) => c.clip) };
+    const moves = [...new Set(dance.blocks.map((b) => b.moveId))].filter((x) => DM.Moves.isMade(x));
+    if (moves.some((x) => !DM.MyMoves.json(x))) throw new Error('A move in it isn’t on this phone any more.');
+    return { dance: out, clips: [...clips.values()].map((c) => c.clip), moves };
   }
 
   // ---- What's new or changed ------------------------------------------------------------------
@@ -172,6 +176,7 @@
 
   async function changes() {
     await DM.Dancers.ready();
+    await DM.MyMoves.ready;
     await DM.Wardrobe.list();
     const built = await DM.Dances.list();
     const out = [];
@@ -190,6 +195,7 @@
       out.push(item);
     }
     const add = (kind, id, name, data, was, alike = same) => (!was || !alike(data, was)) && out.push({ kind, key: `${kind}:${id}`, id, name, data, isNew: !was });
+    for (const m of DM.MyMoves.list()) if (m.mine) add('move', m.id, m.name, DM.MyMoves.json(m.id), DM.MyMoves.inApp(m.id));
     for (const l of DM.Lights.list()) if (!l.builtIn) add('light', l.id, l.name, lightOf(l.id), inApp('lights', l.id));
     for (const s of DM.Shots.list()) if (!s.builtIn) add('camera', s.id, s.name, cameraOf(s), inApp('cameras', s.id));
     for (const o of DM.Wardrobe.outfits().list) if (!o.builtIn) add('look', o.id, o.name, lookOf(o), inApp('looks', o.id), sameLook);
@@ -206,14 +212,21 @@
     const of = (kind) => items.filter((i) => i.kind === kind).map((i) => i.data);
     const file = { format: 'dancemonkey.publish', version: 2, made: new Date().toISOString(), dances: [], clips: [] };
     const clips = new Map();
+    const moves = new Map(of('move').map((m) => [m.id, m]));
     for (const i of items.filter((x) => x.kind === 'dance')) {
       const said = [];
       const p = await pack(i.dance, { id: i.instead ? i.from : i.own, difficulty: i.level }, (kind, id) => going.has(`${kind}:${id}`) || published(kind, id, true), said);
       file.dances.push(p.dance);
       p.clips.forEach((c) => clips.set(c.id, c));
+      for (const id of p.moves) {
+        const m = DM.MyMoves.json(id);
+        if (!moves.has(id) && !same(m, DM.MyMoves.inApp(id))) moves.set(id, m);
+      }
       said.forEach((s) => notes.add(s));
     }
     file.clips = [...clips.values()];
+    file.moves = [...moves.values()];
+    for (const m of file.moves) if (m.source === 'bvh') notes.add(`“${m.name}” was made from a mocap file: check that you’re allowed to share it`);
     for (const i of items.filter((x) => x.kind === 'look')) {
       const said = [];
       clothes(lookIn(i.id), said);

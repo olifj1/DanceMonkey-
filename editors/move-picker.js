@@ -1,6 +1,7 @@
-// Moves to watch her do: tiles of every move, and the player's own clips under them. Used by the
+// Moves to watch the dancer do: tiles of the player's own moves (game/my-moves.js) and the presets, and clips under them. Used by the
 // Library (Moves), by the Avatar screen (try moves while dressing her) and by the Routine's Add a move.
-//   DM.MovePicker.tiles(onId, pick)     the moves as tiles; pick(move)
+//   DM.MovePicker.tiles(onId, pick)     the moves as tiles; pick(move). A press and hold on one of the player's own: menu(id)
+//   DM.MovePicker.menu(id)              rename or delete it
 //   DM.MovePicker.play(id)              she does it over and over: a move's id, or 'take:<clip id>'
 //   DM.MovePicker.stop()                back to standing
 //   DM.MovePicker.playing()             what she's doing, or null
@@ -23,9 +24,44 @@
     return t;
   }
   function tiles(onId, pick) {
-    const grid = el('div', 'tile-grid');
-    for (const m of DM.Moves.list()) grid.append(tile(m.id, m.name, m.hold ? 'An ending' : `${m.beats} beats`, m.colour, m.id === onId, () => pick(m)));
-    return grid;
+    const grid = (moves) => {
+      const g = el('div', 'tile-grid');
+      for (const m of moves) {
+        const t = tile(m.id, m.name, m.hold ? 'An ending' : `${m.beats} beats`, m.colour, m.id === onId, () => pick(m));
+        if (m.mine) DM.UI.hold(t, () => menu(m.id));
+        g.append(t);
+      }
+      return g;
+    };
+    const all = DM.MyMoves.list();
+    const mine = all.filter((m) => m.mine);
+    const came = [...all.filter((m) => !m.mine), ...DM.Moves.list()];
+    if (!mine.length) return grid(came);
+    const box = el('div');
+    box.append(section('My moves'), grid(mine), section('Presets'), grid(came));
+    return box;
+  }
+  function menu(id) {
+    const m = DM.MyMoves.list().find((x) => x.id === id);
+    if (!m || !m.mine) return;
+    DM.Ask.menu({
+      title: m.name,
+      items: [
+        ['pencil', 'Rename', async () => {
+          const name = await DM.Ask.name({ title: 'Name your move', value: m.name });
+          if (name) await DM.MyMoves.rename(id, name);
+        }],
+        [m.app ? 'reset' : 'trash', m.app ? 'Back to the original' : 'Delete', async () => {
+          const used = DM.MyMoves.uses(id);
+          const ok = m.app
+            ? await DM.Ask.sure('Go back to the original?', { text: 'Your changes to it will go.', yes: 'Go back' })
+            : await DM.Ask.sure(`Delete “${m.name}”?`, { text: `${used ? `It’s in ${used}, and will be taken out. ` : ''}This can’t be undone.`, yes: 'Delete' });
+          if (!ok) return;
+          if (now === id) stop();
+          await DM.MyMoves.remove(id);
+        }, !m.app],
+      ],
+    });
   }
 
   async function play(id) {
@@ -80,7 +116,7 @@
     }).catch(() => {});
   }
 
-  DM.MovePicker = { tiles, play, stop, open, playing: () => now };
+  DM.MovePicker = { tiles, menu, play, stop, open, playing: () => now };
   // Another place: whatever was being tried is over (the place itself sets what she does).
   App.on((what) => {
     if (what !== 'mode') return;

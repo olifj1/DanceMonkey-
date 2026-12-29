@@ -31,6 +31,12 @@
       "what": "Name, date, length and frame count of each take, for quick listing.",
       "writtenBy": "game/takes.js"
     },
+    "indexeddb:dancemonkey/moves": {
+      "store": "IndexedDB (database dancemonkey, store moves)",
+      "scope": "content",
+      "what": "The player's own moves, made from clips: { id 'move-…', name, created, colour, beats, hold, source, bones, frames, root, rot }. Not linked to the clip.",
+      "writtenBy": "game/my-moves.js"
+    },
     "dancemonkey.avatar.previous.v1": {
       "store": "localStorage",
       "scope": "content",

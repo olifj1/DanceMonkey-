@@ -20,6 +20,7 @@ Every storage key, and whether a backup (`game/backup.js`, from the end of the d
 | `dancemonkey.dancer.v1` | localStorage | content | yes | Who dances: a built-in character or the shape avatar. |
 | `dancemonkey.look.v1` | localStorage | content | yes | The dancer's colours, which pieces she wears, and her saved outfits (each with a small picture, about 10 KB). |
 | IndexedDB `dancemonkey` → `pieces` | IndexedDB | content | yes (models can be a few MB each) | Clothes, hair, shoes and extras added from the phone. |
+| IndexedDB `dancemonkey` → `moves` | IndexedDB | content | yes (about 5 KB a second) | The player's own moves, made from clips. Each holds its own copy of the movement. |
 | `dancemonkey.play.v1` | localStorage | local | no | Song chosen in Play. |
 | `dancemonkey.lights.v1` | localStorage | content | yes | Saved lights, which one new dances start with, and the one used while customising the dancer. |
 | `dancemonkey.backup.v1` | localStorage | local | no | When the last backup was saved. |

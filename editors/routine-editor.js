@@ -746,6 +746,24 @@
 
   const moveTiles = DM.MovePicker.tiles;
 
+  function putIn(move, beat) {
+    // An ending of one's own is as long as it was made; the others are at least two bars.
+    const beats = !move.hold ? Math.max(8, move.beats) : DM.Moves.isMade(move.id) ? move.beats : 4;
+    const block = DM.Routines.insert(routine, { moveId: move.id, beat, beats, mirror: false });
+    changed();
+    message = `Added ${move.name}.`;
+    // Ready for the next one, straight after it.
+    seek(block.beat + block.beats);
+    tl.show(block.beat);
+  }
+  // From where a move was just made (editors/move-maker.js): at the playhead, on a bar.
+  function addMove(id) {
+    const move = DM.Moves.get(id);
+    if (!move || !routine) return;
+    setEditing(true);
+    putIn(move, Math.max(0, Math.floor(DM.Project.cursor.beat / 4) * 4));
+  }
+
   // ---- The moves sheet: see a move, then add it at the playhead -------------------
   function openMoves() {
     let chosen = null;
@@ -764,19 +782,13 @@
           if (!chosen) return;
           const beat = at();
           stopPreview();
-          const block = DM.Routines.insert(routine, { moveId: chosen.id, beat, beats: chosen.hold ? 4 : Math.max(8, chosen.beats), mirror: false });
-          changed();
-          message = `Added ${chosen.name}.`;
           DM.Sheet.close();
-          // Ready for the next one, straight after it.
-          seek(block.beat + block.beats);
-          tl.show(block.beat);
+          putIn(chosen, beat);
         }, 'plus');
         addBtn.id = 'add-at-playhead';
         addBtn.disabled = !chosen;
         addBtn.style.marginTop = '0';
         b.append(addBtn);
-        b.append(el('p', 'hint', 'These are test moves for now.'));
         b.append(
           moveTiles(chosen && chosen.id, (m) => {
             chosen = m;
@@ -831,6 +843,10 @@
 
   // New takes (clips put in by Capture): load them so their blocks dance.
   App.on((what) => {
+    if (what === 'moves' && routine) {
+      tl.redraw();
+      flow.redraw();
+    }
     if (what === 'takes' && routine) DM.Routines.loadTakes(routine).then(() => tl.redraw());
   });
 
@@ -887,5 +903,5 @@
     editing = edit;
     last = null; // from the top
   }
-  DM.RoutineEditor = { begin, setEditing, editing: () => editing, going, flow, track: () => track, setLoop, showRange, openBlock, timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
+  DM.RoutineEditor = { begin, setEditing, editing: () => editing, going, flow, track: () => track, setLoop, showRange, addMove, openBlock, timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
 })();

@@ -6,6 +6,7 @@
 Each file comes from the app's dev menu, Publish changes (game/publish.js). What it has goes in the place of what has
 the same id, or at the end:
   dances                  content/dances.json, their clips content/clips/ (clips no dance uses any more are deleted)
+  moves                   content/moves.json
   lights, cameras, looks  content/shared.js
   fits                    wardrobe/library.json
   beats                   music/library.json
@@ -120,7 +121,26 @@ SHARED = {'lights': light, 'cameras': camera, 'looks': look}
 KIND = {'lights': 'light', 'cameras': 'camera', 'looks': 'look'}
 
 
-def check_dance(d, clips, songs, pieces, here):
+MOVE = re.compile(r'move-[\w-]{1,60}')
+
+
+def check_move(m):
+    need(isinstance(m, dict) and MOVE.fullmatch(str(m.get('id'))), 'a move without a proper id')
+    check_name(m.get('name'), 'a move')
+    what = f"The move {m['name']}"
+    check_colour(m.get('colour'), what)
+    bones, frames = m.get('bones'), m.get('frames')
+    need(isinstance(bones, list) and 0 < len(bones) < 100 and all(isinstance(b, str) for b in bones), f'{what} has no bones')
+    need(isinstance(frames, int) and 1 < frames < 20000 and number(m.get('beats'), 1, 256) and isinstance(m.get('hold'), bool), f"{what} can't be read")
+    try:
+        size = {k: len(base64.b64decode(m[k], validate=True)) for k in ('root', 'rot')}
+    except (KeyError, TypeError, ValueError):
+        raise Wrong(f"{what}: its movement can't be read") from None
+    need(size == {'root': frames * 6, 'rot': frames * len(bones) * 8}, f'{what}: part of its movement is missing')
+    return only(m, 'id', 'name', 'beats', 'hold', 'colour', 'source', 'bones', 'frames', 'root', 'rot')
+
+
+def check_dance(d, clips, songs, pieces, here, moves):
     need(isinstance(d, dict), "a dance can't be read")
     check_name(d.get('name'), 'a dance')
     what = d['name']
@@ -133,6 +153,8 @@ def check_dance(d, clips, songs, pieces, here):
         need(isinstance(b, dict) and isinstance(b.get('moveId'), str) and number(b.get('beat'), 0, 1e5) and number(b.get('beats'), 0, 1e5), f'{what}: a move in it is wrong')
         if b['moveId'].startswith('take:'):
             need(b['moveId'][5:] in clips or b['moveId'][5:] in here, f'{what}: one of its clips is missing')
+        if b['moveId'].startswith('move-'):
+            need(b['moveId'] in moves, f'{what}: one of its moves is missing')
     if d.get('lighting') is not None:
         check_lighting(d['lighting'], what)
     if d.get('dancer') is not None:
@@ -148,7 +170,7 @@ def check_dance(d, clips, songs, pieces, here):
     return {k: d[k] for k in FIELDS if d.get(k) is not None}
 
 
-def read(path, songs, pieces, here):
+def read(path, songs, pieces, here, moves):
     need(path.stat().st_size <= MOST, 'the file is too big')
     try:
         f = json.loads(path.read_text(encoding='utf-8'))
@@ -158,10 +180,12 @@ def read(path, songs, pieces, here):
     need(f.get('version') in (1, 2), 'made by a newer version of the app: update this tool')
     if f['version'] == 1:  # 0.47.0: one dance
         f = {**f, 'dances': [f.get('dance')], 'beats': [f['beat']] if f.get('beat') else []}
-    lists = {k: f.get(k) or [] for k in ('dances', 'clips', 'fits', 'beats', *SHARED)}
+    lists = {k: f.get(k) or [] for k in ('dances', 'clips', 'moves', 'fits', 'beats', *SHARED)}
     need(all(isinstance(v, list) and all(isinstance(x, dict) for x in v) for v in lists.values()), "it can't be read")
     clips = {c['id']: c for c in map(check_clip, lists['clips'])}
-    out = {'clips': clips, 'dances': [check_dance(d, clips, songs, pieces, here) for d in lists['dances']]}
+    new = [check_move(m) for m in lists['moves']]
+    known = {*moves, *(m['id'] for m in new)}
+    out = {'clips': clips, 'moves': new, 'dances': [check_dance(d, clips, songs, pieces, here, known) for d in lists['dances']]}
     for k, check in SHARED.items():
         out[k] = [check(v, pieces) for v in lists[k]]
     for v in lists['fits']:
@@ -191,6 +215,10 @@ OPENS = 'DM.Shared = '
 def shared_text(before, shared):
     lists = [f'  "{k}": [' + ''.join(f'\n    {line(v)},' for v in shared[k])[:-1] + ('\n  ]' if shared[k] else ']') for k in SHARED]
     return before[:before.index(OPENS) + len(OPENS)] + '{\n' + ',\n'.join(lists) + '\n};\n'
+
+
+def moves_text(library):
+    return '{\n  "about": ' + line(library['about']) + ',\n  "moves": [' + ','.join(f'\n    {line(m)}' for m in library['moves']) + ('\n  ]' if library['moves'] else ']') + '\n}\n'
 
 
 def used(library):
@@ -228,10 +256,11 @@ def main():
     ap.add_argument('files', nargs='+', type=Path)
     ap.add_argument('--root', type=Path, default=Path(__file__).resolve().parent.parent)
     a = ap.parse_args()
-    at = {k: a.root / p for k, p in {'dances': 'content/dances.json', 'shared': 'content/shared.js', 'music': 'music/library.json', 'clothes': 'wardrobe/library.json'}.items()}
+    at = {k: a.root / p for k, p in {'dances': 'content/dances.json', 'moves': 'content/moves.json', 'shared': 'content/shared.js', 'music': 'music/library.json', 'clothes': 'wardrobe/library.json'}.items()}
     was = {k: p.read_text(encoding='utf-8') for k, p in at.items()}
     folder = a.root / 'content/clips'
     library, songs, clothes = json.loads(was['dances']), json.loads(was['music']), json.loads(was['clothes'])
+    moves = json.loads(was['moves'])
     shared = json.loads(was['shared'][was['shared'].index(OPENS) + len(OPENS):].strip().rstrip(';'))
     by_id = {s['id']: s for s in songs['songs']}
     pieces = {p['id']: p for p in clothes['pieces']}
@@ -245,9 +274,11 @@ def main():
 
     for path in a.files:
         try:
-            f = read(path, by_id, pieces, here)
+            f = read(path, by_id, pieces, here, {m['id'] for m in moves['moves']})
         except Wrong as err:
             sys.exit(f'{path.name}: {err}. Nothing was changed.')
+        for m in f['moves']:
+            said('move', m['name'], put(moves['moves'], m))
         for d in f['dances']:
             old = next((x for x in library['dances'] if x['id'] == d['id']), {})
             # The card's picture stays while the move in it is still danced.
@@ -269,6 +300,7 @@ def main():
 
     want = used(library)
     at['dances'].write_text(text(library), encoding='utf-8')
+    at['moves'].write_text(moves_text(moves), encoding='utf-8')
     at['shared'].write_text(shared_text(was['shared'], shared), encoding='utf-8')
     at['clothes'].write_text(clothes_text, encoding='utf-8')
     if beats:

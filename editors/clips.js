@@ -179,9 +179,10 @@
           }, 'Speed'),
           toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
         );
-        if (App.alone()) b.append(button('Make a routine with it', 'btn primary wide', () => newDance(t), 'plus'));
-        else b.append(button('Add to my routine', 'btn primary wide', () => addToRoutine(t), 'plus'));
-          b.append(section('This clip'));
+        b.append(button('Make a move', 'btn primary wide', () => DM.MoveMaker.open(t), 'scissors'));
+        if (App.alone()) b.append(button('Make a routine with it', 'btn wide', () => newDance(t), 'plus'));
+        else b.append(button('Add to my routine', 'btn wide', () => addToRoutine(t), 'plus'));
+        b.append(section('This clip'));
         const r = el('div', 'btn-row');
         r.style.marginTop = '0';
         r.append(

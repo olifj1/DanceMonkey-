@@ -155,6 +155,7 @@
       // Details need the whole deck: leave the mini view first.
       if (view === 'mini') setView('deck');
       clearTimeout(clearTimer);
+      if (!spec || spec.id !== s.id) sheetBody.replaceChildren(); // from its top, not where the last one was scrolled to
       spec = s;
       Sheet.setTitle(s.title, s.sub);
       sheetIcon.replaceChildren();

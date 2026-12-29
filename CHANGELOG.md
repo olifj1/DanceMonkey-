@@ -3,6 +3,14 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.53.0 — 29 December 2026 (make your own moves)
+- **Make a move** from any clip, filmed or mocap: in the clip's page, and on the clip just filmed. The strip shows how much the body moves, under the beats: drag to slide the clip, pinch to stretch it, and
+  choose how long it is. The dancer does it round and round to the song while you change it.
+- **Its tempo:** known if it was filmed to a song, guessed from the movement if not. Tap along to set it, or change it by hand.
+- **It repeats smoothly:** the end leads into the start. Or turn *Repeats* off for an ending. Mocap clips are turned to face the front.
+- **Each move is its own copy.** Changing or deleting the clip doesn't touch it.
+- **My moves** are in the Library and in *Add move*, first. Hold one to rename or delete it. They are in backups and in *Publish changes*.
+
 ## 0.52.0 — 29 December 2026 (clean looping)
 - **Looping a part of a routine is exact:** the music goes round with no gap and no stray bit of the next beat. It's played from memory while it loops, instead of asking the player to jump back.
 - **Slower too:** at practice speeds the part is prepared so it loops just as cleanly, with the pitch kept. After changing speed the exact loop takes over within a moment.

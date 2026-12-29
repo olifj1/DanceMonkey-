@@ -1,6 +1,6 @@
 // DM.QR: making QR codes (byte mode, any version 1–40), plus the pieces reading
 // them needs (tables, function patterns, format words, Reed–Solomon over GF(256)).
-// Written for Dance Monkey from the QR specification (ISO/IEC 18004), after the
+// Written for this app from the QR specification (ISO/IEC 18004), after the
 // structure of Project Nayuki's QR Code generator (MIT); no outside files.
 //
 //   DM.QR.encode(textOrBytes, { ecl: 'M' }) → { version, size, ecl, mask, modules: [[bool]] } (modules[y][x], true = dark)

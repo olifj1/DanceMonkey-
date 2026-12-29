@@ -1,5 +1,5 @@
 // DM.QRRead: reading a QR code from a picture (a camera frame), with error correction.
-// Written for Dance Monkey (no outside files), after the usual method (as in ZXing):
+// Written for this app (no outside files), after the usual method (as in ZXing):
 //   1. black and white by the local average brightness;
 //   2. find the three finder squares (runs of 1:1:3:1:1, checked across and down);
 //   3. the code's size from their spacing; the bottom-right alignment square for the fourth corner;

@@ -162,7 +162,7 @@
       if (code && !busy) {
         const link = DM.Link.url(code);
         body.append(qrCanvas(link));
-        body.append(el('p', 'pair-step', '1. On the camera phone, open Dance Monkey → Film → settings → Two phones → Be the camera, and scan this. (The iPhone Camera app can scan it too.)'));
+        body.append(el('p', 'pair-step', '1. On the camera phone, open DanceBreak → Capture → settings → Two phones → Be the camera, and scan this. (The iPhone Camera app can scan it too.)'));
         body.append(el('p', 'pair-step', '2. It then shows its own code: scan that here.'));
         const scan = button('Scan its answer', 'btn primary', () => go('scan-answer'), 'scan');
         scan.id = 'pair-scan-answer';
@@ -231,7 +231,7 @@
           on: true,
         })
       );
-    out.push(el('p', 'hint', 'For the best two-camera dances: print the sheet at actual size, hold it up at chest height where the dancer will be, facing between the two phones (each within about 3 m), and tap Find the sheet. Without it, the dancer’s body is used instead (less exact).'));
+    out.push(el('p', 'hint', 'For the best two-camera clips: print the sheet at actual size, hold it up at chest height where the dancer will be, facing between the two phones (each within about 3 m), and tap Find the sheet. Without it, the dancer’s body is used instead (less exact).'));
     if (finding) {
       const box = el('div', 'duo-box');
       box.append(finding.video);

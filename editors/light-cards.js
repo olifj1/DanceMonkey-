@@ -1,7 +1,7 @@
 // Lights as pictures: a card for each saved light, with the dancer standing in it.
 //   DM.LightCards.grid({ on, pick(id), hold?(id) })   a grid; on: the id chosen
 //   DM.LightCards.tiles(items, { on, pick, hold })    the same cards for other things (editors/shot-cards.js)
-//   DM.LightCards.menu(id, { done(id | null) })       rename, copy or delete one (done: what to show next)
+//   DM.LightCards.menu(id, { done(id | null), edit?() })   edit, rename, copy or delete one (done: what to show next)
 //   DM.LightCards.save(lighting, name?)               asks for a name and keeps it: a promise of the light, or null
 // The pictures are drawn one at a time once the card is showing, and kept until the dancer or the light changes.
 (function () {
@@ -73,34 +73,36 @@
     return given ? DM.Lights.add(given, lighting) : null;
   }
 
-  const many = (n) => (n === 1 ? 'one dance' : `${n} dances`);
-  function menu(id, { done }) {
+  const many = (n) => (n === 1 ? 'one routine' : `${n} routines`);
+  function menu(id, { done, edit }) {
     const l = DM.Lights.get(id);
     if (!l) return;
     const copy = ['copy', 'Make a copy', async () => {
       const made = await save(DM.Lights.lighting(id), `${l.name} 2`);
       if (made) done(made.id);
     }];
-    const items = l.builtIn ? [copy] : [
+    const change = edit ? [['sliders', 'Edit', edit]] : [];
+    const items = l.builtIn ? [...change, copy] : [
+      ...change,
       ['pencil', 'Rename', async () => {
         const name = await DM.Ask.name({ title: 'Name these lights', value: l.name });
         if (name) DM.Lights.rename(id, name);
         done(id);
       }],
       copy,
-      l.app ? ['reset', 'Back to the one in the app', async () => {
-        if (!(await DM.Ask.sure('Go back to the one in the app?', { text: 'Your changes since you published it will go.', yes: 'Go back', danger: true }))) return;
+      l.app ? ['reset', 'Back to the original', async () => {
+        if (!(await DM.Ask.sure('Go back to the original?', { text: 'Your changes to these lights will go, in every routine that uses them.', yes: 'Go back', danger: true }))) return;
         DM.Lights.remove(id);
         done(id);
       }, true] : ['trash', 'Delete', async () => {
         const used = DM.Lights.uses(id).length;
-        const text = used ? `Used in ${many(used)}, which will keep looking the same.` : 'No dance uses it.';
+        const text = used ? `Used in ${many(used)}, which will keep looking the same.` : 'No routine uses it.';
         if (!(await DM.Ask.sure(`Delete “${l.name}”?`, { text, yes: 'Delete' }))) return;
         DM.Lights.remove(id);
         done(null);
       }, true],
     ];
-    DM.Ask.menu({ title: l.name, sub: l.builtIn ? 'Comes with the app' : '', items });
+    DM.Ask.menu({ title: l.name, sub: l.builtIn ? 'Preset' : l.app ? 'Preset, changed by you' : '', items });
   }
 
   DM.LightCards = { grid, tiles, menu, save, many };

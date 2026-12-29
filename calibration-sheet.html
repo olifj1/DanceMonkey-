@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dance Monkey: calibration sheet</title>
+<title>DanceBreak: calibration sheet</title>
 <style>
   /* One A4 page. Print at 100% / actual size: the cameras measure from it. */
   @page { size: A4 portrait; margin: 0; }
@@ -65,7 +65,7 @@
       for (let x = 0; x < qr.size; x++) if (qr.modules[y][x]) d += `M${(x0 + x * m).toFixed(3)},${(y0 + y * m).toFixed(3)}h${m.toFixed(3)}v${m.toFixed(3)}h${(-m).toFixed(3)}z`;
     add('path', { d, fill: '#000', 'shape-rendering': 'crispEdges' });
     const text = { 'font-family': '-apple-system, system-ui, sans-serif', 'text-anchor': 'middle', fill: '#111' };
-    add('text', Object.assign({ x: cx, y: cy - ih / 2 + 22, 'font-size': 7, 'font-weight': 700 }, text), 'Dance Monkey · calibration sheet');
+    add('text', Object.assign({ x: cx, y: cy - ih / 2 + 22, 'font-size': 7, 'font-weight': 700 }, text), 'DanceBreak · calibration sheet');
     add('text', Object.assign({ x: cx, y: cy - ih / 2 + 32, 'font-size': 4.2 }, text), 'Hold it up flat at chest height, facing between the two phones.');
     // A 10 cm line to check the print size.
     const ly = cy + S.qr / 2 + 16;

@@ -37,7 +37,6 @@
     await DM.Dancers.ready();
     if (mine !== turn) return;
     open = dance || null;
-    if (DM.Dancers.isShapes()) return;
     const l = W.look();
     const next = copy(of(open));
     const own = !!(open && open.dancer);
@@ -70,7 +69,7 @@
     timer = setTimeout(flush, 300);
   }
   W.onChange = () => {
-    if (busy || !open || DM.Dancers.isShapes()) return;
+    if (busy || !open) return;
     const now = W.dressed();
     const saved = W.outfits().now;
     const had = !!open.dancer;

@@ -1,4 +1,4 @@
-# Dance Monkey
+# DanceBreak
 
 A dance game for children that runs on a phone or tablet: learn routines from a 3D avatar, loop the tricky
 bits, slow them down, mirror them, and make your own dances. An offline web app with its own WebGL engine and

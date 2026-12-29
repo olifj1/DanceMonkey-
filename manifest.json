@@ -1,6 +1,6 @@
 {
-  "name": "Dance Monkey",
-  "short_name": "Dance Monkey",
+  "name": "DanceBreak",
+  "short_name": "DanceBreak",
   "description": "Learn dance routines and make your own.",
   "id": "./",
   "start_url": "./index.html",

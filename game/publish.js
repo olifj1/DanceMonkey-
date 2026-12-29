@@ -192,9 +192,7 @@
     const add = (kind, id, name, data, was, alike = same) => (!was || !alike(data, was)) && out.push({ kind, key: `${kind}:${id}`, id, name, data, isNew: !was });
     for (const l of DM.Lights.list()) if (!l.builtIn) add('light', l.id, l.name, lightOf(l.id), inApp('lights', l.id));
     for (const s of DM.Shots.list()) if (!s.builtIn) add('camera', s.id, s.name, cameraOf(s), inApp('cameras', s.id));
-    if (!DM.Dancers.isShapes()) {
-      for (const o of DM.Wardrobe.outfits().list) if (!o.builtIn) add('look', o.id, o.name, lookOf(o), inApp('looks', o.id), sameLook);
-    }
+    for (const o of DM.Wardrobe.outfits().list) if (!o.builtIn) add('look', o.id, o.name, lookOf(o), inApp('looks', o.id), sameLook);
     for (const p of DM.Wardrobe.refitted()) add('fit', p.id, p.name, { id: p.id, name: p.name, fit: copy(p.fit) }, p.came);
     for (const s of await DM.Songs.list()) {
       if (s.edited && (s.bpm !== s.came.bpm || s.offset !== s.came.offset)) add('beat', s.id, s.name, { songId: s.id, name: s.name, bpm: s.bpm, offset: s.offset }, s.came);

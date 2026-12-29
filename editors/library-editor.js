@@ -46,24 +46,57 @@
     },
   };
 
-  // ---- Lights: tap one to see it on the stage. The player's own are changed right here, for every dance that uses them.
+  // ---- Lights: tap one to see it on the stage. *Edit* swaps the pictures for its lamps (`editing`) until *Done*; what is
+  // changed there changes in every routine that uses it. A preset asks first: change it, or make new lights from it.
   // Inside a dance they are the dance's (editors/lighting-editor.js).
   const inDance = () => App.state.mode === 'make';
   // The camera moves back so the lamps are in view (they hang above and in front).
   const lampsView = () => inDance() && App.frame('rig');
   function noLights() {
+    stopEditing();
     App.showLight(null);
     App.selectLight(null);
     if (inDance()) App.frame('dancer');
   }
   let light = null;
+  let editing = false;
+  function stopEditing() {
+    if (!editing) return;
+    editing = false;
+    App.selectLight(null);
+    DM.Lights.settle(light);
+  }
+  function startEditing(id) {
+    light = id;
+    DM.Lights.edit(id);
+    editing = true;
+    App.showLight(id);
+    DM.Editors.render();
+  }
+  async function editLight(id) {
+    const l = DM.Lights.get(id);
+    if (!l.builtIn) return startEditing(id);
+    let answer = null;
+    await DM.Ask.menu({
+      title: `Edit “${l.name}”?`,
+      sub: 'It’s a preset. You can always go back to the original.',
+      items: [
+        ['sliders', 'Edit these lights', () => (answer = 'edit')],
+        ['copy', 'Make new lights from them', () => (answer = 'copy')],
+      ],
+    });
+    if (answer === 'copy') {
+      const made = await DM.LightCards.save(DM.Lights.lighting(id), `${l.name} 2`);
+      if (made) startEditing(made.id);
+    } else if (answer) startEditing(id);
+  }
   const again = (id) => {
     if (id !== undefined) light = id;
     DM.Editors.render();
   };
   async function newLight() {
     const made = await DM.LightCards.save(DM.Lights.lighting(light));
-    if (made) again(made.id);
+    if (made) startEditing(made.id);
   }
   function lights(body) {
     if (inDance()) {
@@ -73,18 +106,27 @@
     if (!light || !DM.Lights.get(light)) light = DM.Lights.base();
     App.showLight(light);
     const l = DM.Lights.get(light);
-    const menu = (id) => DM.LightCards.menu(id, { done: again });
-    body.append(DM.LightCards.grid({ on: light, pick: again, hold: menu }));
     const used = DM.Lights.uses(light).length;
-    const more = el('div', 'btn-row');
-    more.append(button(l.name, 'btn', () => menu(light), 'more'));
-    if (l.builtIn) more.append(button('Make it mine', 'btn', newLight, 'copy'));
+    if (editing) {
+      const top = el('div', 'btn-row lights-top');
+      top.append(el('strong', null, l.name), button('Done', 'btn primary', () => {
+        stopEditing();
+        DM.Editors.render();
+      }, 'check'));
+      body.append(top, el('p', 'hint', used > 1 ? `Used in ${DM.LightCards.many(used)}: they all change.` : 'Every routine that uses these lights changes too.'));
+      DM.LightingEditor.lamps(body);
+      return;
+    }
+    const menu = (id) => DM.LightCards.menu(id, { done: again, edit: () => editLight(id) });
+    // Above the pictures, so it is in view however many there are.
+    const more = el('div', 'btn-row lights-top');
+    more.append(button('Edit', 'btn primary', () => editLight(light), 'sliders'), button(l.name, 'btn', () => menu(light), 'more'));
     body.append(
       more,
-      el('p', 'hint', l.builtIn ? 'Comes with the app. Make it yours to change it.' : used ? `Used in ${DM.LightCards.many(used)}. What you change here changes there too.` : 'No dance uses it yet.'),
-      DM.UI.toggle('New dances start with this', DM.Lights.base() === light, (on) => DM.Lights.setBase(on ? light : DM.Lights.FIRST))
+      DM.LightCards.grid({ on: light, pick: again, hold: menu }),
+      el('p', 'hint', `${l.builtIn ? 'Preset. ' : l.app ? 'Preset, changed by you. ' : ''}${used ? `Used in ${DM.LightCards.many(used)}.` : 'None of your routines use it yet.'}`),
+      DM.UI.toggle('New routines start with this', DM.Lights.base() === light, (on) => DM.Lights.setBase(on ? light : DM.Lights.FIRST))
     );
-    if (!l.builtIn) DM.LightingEditor.lamps(body);
   }
 
   // ---- Cameras: tap one to look through it; move the view by hand and save that.

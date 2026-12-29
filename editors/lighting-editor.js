@@ -16,7 +16,7 @@
 
   // Follow another light: asks first if this dance's own changes would go.
   async function follow(id) {
-    if (setup().changed && !(await DM.Ask.sure('Change the lights?', { text: 'Your light changes to this dance will go, unless you save them first.', yes: 'Change them' }))) return;
+    if (setup().changed && !(await DM.Ask.sure('Change the lights?', { text: 'Your light changes to this routine will go, unless you save them first.', yes: 'Change them' }))) return;
     App.chooseLook(id);
     DM.Editors.render();
   }
@@ -38,21 +38,20 @@
       if (made) App.chooseLook(made.id);
       DM.Editors.render();
     }, 'plus'));
-    if (!light.builtIn) {
-      const others = DM.Lights.uses(light.id).length;
-      keep.append(button(`Change “${light.name}”`, 'btn', async () => {
-        if (others && !(await DM.Ask.sure(`Change “${light.name}”?`, { text: `It changes in ${DM.LightCards.many(others)} more.`, yes: 'Change it' }))) return;
-        DM.Lights.change(light.id, App.lighting);
-        App.chooseLook(light.id);
-        DM.Editors.render();
-      }, 'check'));
-    }
+    // Or into the light it follows, a preset too (game/lights.js keeps the original).
+    const others = DM.Lights.uses(light.id).length;
+    keep.append(button(`Change “${light.name}”`, 'btn', async () => {
+      if ((others || light.builtIn || light.app) && !(await DM.Ask.sure(`Change “${light.name}”?`, { text: `It changes in every routine that uses it.${light.builtIn || light.app ? ' You can go back to the original: hold its picture.' : ''}`, yes: 'Change it' }))) return;
+      DM.Lights.change(light.id, App.lighting);
+      App.chooseLook(light.id);
+      DM.Editors.render();
+    }, 'check'));
     keep.append(button('Undo', 'btn', async () => {
       if (!(await DM.Ask.sure('Undo your light changes?', { yes: 'Undo them' }))) return;
       App.resetLighting();
       DM.Editors.render();
     }, 'reset'));
-    body.append(keep);
+    body.append(keep, el('p', 'hint', 'Changes below are just for this routine, unless you save them into the lights.'));
     lamps(body);
   }
   App.on((what) => {

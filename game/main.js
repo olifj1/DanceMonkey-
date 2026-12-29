@@ -121,8 +121,6 @@
     bpm: 110,
     beat: 0,
     pose: 'dance', // 'dance' | 'stand' | 'tpose' | 'live' (the camera drives the avatar)
-    selected: null, // part id
-    bothSides: true,
     dance: 'test', // what Play dances: 'test', 'routine:<id>' or a take id
     clip: null, // the loaded take while dance is a take id
     routine: null, // the routine while dance is 'routine:<id>' (the saved object itself, so edits show at once)
@@ -147,9 +145,6 @@
   const layers = new Set();
   const emit = (what) => listeners.forEach((fn) => fn(what));
 
-  function partById(id) {
-    return parts.find((p) => p.id === id) || null;
-  }
 
   const PLAY_KEY = 'dancemonkey.play.v1'; // { songId } chosen in Play
 
@@ -281,33 +276,9 @@
       state.selectedLight = null;
       emit('light-select');
     },
-    hasPreviousAvatar: () => DM.AvatarData.hasPrevious(),
-    swapPreviousAvatar() {
-      const other = DM.AvatarData.swapPrevious(parts.map((p) => Object.assign({}, p)));
-      if (!other) return;
-      parts.splice(0, parts.length, ...other);
-      parts.forEach((p) => avatar.rebuild(p));
-      state.selected = null;
-      emit('select');
-    },
     on(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
-    },
-    partById,
-    // The part and, when editing both sides, its pair.
-    editTargets(part) {
-      const out = [part];
-      if (state.bothSides && part.pair) {
-        const other = partById(part.pair);
-        if (other) out.push(other);
-      }
-      return out;
-    },
-    select(id) {
-      if (state.selected === id) return;
-      state.selected = id;
-      emit('select');
     },
     setLivePose(pose) {
       if (pose) state.livePose = pose;
@@ -400,32 +371,6 @@
       emit('mode');
       syncMusic();
     },
-    // Call after changing a part's shape fields (rebuild) or only its colour.
-    partChanged(part, { shape = true } = {}) {
-      if (shape) avatar.rebuild(part);
-      else avatar.recolour(part);
-      DM.AvatarData.save(parts);
-    },
-    resetAvatar() {
-      const fresh = DM.AvatarData.reset();
-      parts.splice(0, parts.length, ...fresh);
-      parts.forEach((p) => avatar.rebuild(p));
-      state.selected = null;
-      emit('select');
-    },
-    resetPart(part) {
-      const def = DM.AvatarData.defaults().find((d) => d.id === part.id);
-      if (!def) return;
-      for (const target of App.editTargets(part)) {
-        const d = DM.AvatarData.defaults().find((x) => x.id === target.id);
-        if (!d) continue;
-        Object.keys(target).forEach((k) => delete target[k]);
-        Object.assign(target, d);
-        avatar.rebuild(target);
-      }
-      DM.AvatarData.save(parts);
-      emit('select');
-    },
   };
   // A picture of the dancer: draws one frame with its own pose, lighting and camera
   // into a 2D canvas (the song list's cards). The scene must be covered meanwhile.
@@ -511,12 +456,7 @@
   camera.onTap = (x, y, w, h) => {
     if (!inScene() || !lastMats) return;
     const ray = camera.ray(x, y, w, h);
-    if (App.lampsOpen()) {
-      App.selectLight(stage.pick(ray));
-      return;
-    }
-    const hit = dancer().pick(ray, lastMats);
-    App.select(hit ? hit.id : null);
+    if (App.lampsOpen()) App.selectLight(stage.pick(ray));
   };
 
   // ---- Frame loop -------------------------------------------------------
@@ -609,16 +549,11 @@
     stage.draw(state.selectedLight, pulse);
     for (const l of layers) l.draw && l.draw(renderer, pulse);
 
-    let highlight = null;
-    if (inScene() && state.selected && DM.Deck && (DM.Deck.isOpen('avatar') || DM.Deck.isOpen('dancer'))) {
-      const sel = partById(state.selected);
-      if (sel) highlight = new Set(App.editTargets(sel).map((p) => p.id));
-    }
     let expression = null;
     if (state.face && state.face.expression && (state.pose === 'face' || state.pose === 'live')) {
       expression = state.liveMirror ? DM.Face.mirrorExpression(state.face.expression) : state.face.expression;
     }
-    body.draw(mats, highlight, pulse, expression);
+    body.draw(mats, null, pulse, expression);
     requestAnimationFrame(frame);
   }
 

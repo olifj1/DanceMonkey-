@@ -1,15 +1,15 @@
-# Dance Monkey — working notes for Claude sessions
+# DanceBreak — working notes for Claude sessions
 
 Read this first, then `TASKS.md` and `docs/PLAN.md`. Keep all three current in the same change as the code.
 
 ## What this is
 A dance game for children, built as an offline web app (PWA) installed on an iPhone's Home Screen, with
 its own editors for making the game ("Make" mode). Plain HTML/JS/CSS, **no build step**, our own WebGL
-engine, hosted on GitHub Pages from `main`. It will later be wrapped for the app stores. It follows the
+engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo, the web address and the saved keys (`dancemonkey.…`) keep that name, because changing them would cut installed apps off from their data. Never show it. It will later be wrapped for the app stores. It follows the
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.49.0** (see `CHANGELOG.md`).
+Current version: **0.50.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -66,8 +66,8 @@ Current version: **0.49.0** (see `CHANGELOG.md`).
 | `game/swing.js` | `DM.Swing`: hair that swings: finds a piece's tail (`tail`), a chain of 5 links with its own bones (`step`, `bones`) |
 | `game/wardrobe.js` | `DM.Wardrobe`: her look (colours, what she wears) and the pieces (`SLOTS`, `dress`, `setColour`, `importFile`, `wear`, `refit`, `update`, `remove`) and outfits (`outfits`, `putOn`, `keepOutfit`, `updateOutfit`, `removeOutfit`); event `wardrobe` |
 | `game/dance-dancer.js` | `DM.DanceDancer`: the usual dancer and dances with their own (`show`, `sign`, `own`, `asUsual`, `makeUsual`); event `dance-dancer` |
-| `game/dancers.js` | `DM.Dancers`: who dances — a character from `characters/library.json` or the shape avatar; `body`, `ready`, `choose` |
-| `game/lights.js` | `DM.Lights`: saved lights (`list`, `lighting`, `add`, `change`, `remove`, `uses`, `base`, `dressing`); event `lights` |
+| `game/dancers.js` | `DM.Dancers`: who dances — a character from `characters/library.json`; `body`, `ready`, `choose` (the shape avatar only stands in) |
+| `game/lights.js` | `DM.Lights`: saved lights (`list`, `lighting`, `add`, `edit`, `change`, `settle`, `remove`, `uses`, `base`, `dressing`); event `lights` |
 | `game/lighting-data.js` | `DM.LightingData`: `complete` a lighting object; `saved`: the one shared lighting from before 0.25.0 (read only) |
 | `game/stage-setup.js` | `DM.StageSetup`: how a dance's stage is set (`of`, `choose`, `keep`, `choices`): its look, lighting and ring |
 | `game/looks.js` | `DM.Looks`: ready-made lighting (`neon`, `sunset`, `ocean`, `violet`); `lighting(id)`, `plain()` |
@@ -118,11 +118,11 @@ Current version: **0.49.0** (see `CHANGELOG.md`).
 | `game/dance-care.js` | `DM.DanceCare`: new, rename, copy, delete the player's dances, the same everywhere |
 | `editors/deck.js` | `DM.Deck` (screens per mode, their buttons, accent, full screen) and `DM.Sheet` (details sliding in from the right) |
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
-| `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`); the shape avatar's parts |
+| `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`) |
 | `editors/move-picker.js` | `DM.MovePicker`: moves (and clips) to watch her do: `tiles`, `play`, `stop`, the *Try some moves* sheet |
 | `editors/light-cards.js` | `DM.LightCards`: lights as pictures (`grid`), their ⋯ menu, and saving one under a name |
 | `editors/shot-cards.js` | `DM.ShotCards`: cameras as pictures, their menu, saving the view on the screen |
-| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; `colours` gives each colour a button (`.pots`); the first tab, Looks (`outfits`), is also the full view |
+| `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; `colours` gives each colour a button (`.pots`); the first tab, Looks (`outfits`), is also the full view; `looksRow` is the one row of saved looks, also under *Who dances* |
 | `editors/clips.js` | `DM.Clips`: the list of clips (takes and unprocessed videos, this project's first), their sheets, `addToRoutine`, `remove` (also out of routines) |
 | `editors/library-editor.js` | `DM.Library`: the Library screen, *Moves*, *Clips*, *Songs*, *Lights* and *Cameras*, and the one Import picker (`open(tab)`, `isOpen`) |
 | `editors/pair-editor.js` | `DM.Pair`: the *Two phones* sheet (director / camera steps, QR codes, scanning, paste); `?pair=<code>` opens it as the camera |
@@ -179,17 +179,13 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   moved to the bone's head. A pose is `{ root: [x,y,z], rot: { bone: quat } }`; missing bones stay at rest.
 - `mirrorPose` swaps `.L`/`.R` and reflects across X = 0 (quat → [x, −y, −z, w]).
 - Avatar parts are rigid shapes fixed to one bone (`kind` limb / blob / box / flare, see the header of
-  `game/avatar-data.js`). Left/right parts have `pair`; the editor changes both unless *Both sides* is off,
-  mirroring the X position.
+  `game/avatar-data.js`). They can't be changed on screen any more (*Shapes* went in 0.50.0); a saved avatar is kept and still loads.
 - The renderer uses Uint16 indices: keep any one mesh under 65,536 vertices.
-- Tap picking uses each part's bounding sphere, preferring smaller parts.
 - **Face parts** have `face: 'eye' | 'brow' | 'mouth'` and move with an expression (`faceMove` in
   `game/avatar.js`: scale, turn and lift around the part's own centre; the side comes from `at[0]`). New face parts
   were added to the defaults, so saved avatars get them on load (no `DESIGN` change).
 - **Avatar redesigns:** `DESIGN` in `game/avatar-data.js` numbers the default look. Raising it moves a device's
-  older saved avatar to `dancemonkey.avatar.previous.v1` (never deleted) and starts the new defaults; *Swap with
-  the previous avatar* swaps them. A swapped-in avatar is saved with `onlySaved` so new default parts aren't
-  added to it. Only raise `DESIGN` for a real new look, and say so in the PR.
+  older saved avatar to `dancemonkey.avatar.previous.v1` (never deleted) and starts the new defaults. Only raise `DESIGN` for a real new look, and say so in the PR.
 
 ## Characters
 - **What to ask for, how it must be painted and how to check it:** `docs/MAKING_CHARACTERS.md`, the guide for everyone who makes models. Add new lessons there.
@@ -262,7 +258,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   dancer and game things cast shadows; the cyclorama and lamps don't. Lamps don't receive shadows.
 - **Skin in coloured light:** the skinned shader keeps 30% of the light uncoloured, so skin doesn't turn green.
 - **Saved lights:** `dance.look` is the id of a light (built in or the player's own) and the dance **follows** it; `dance.lighting` is this dance's own changes. `App.showLight(id)` puts a
-  light on the stage by itself and edits then change that light (the Library). Deleting one copies its lighting into the dances that used it. `lighting.ring` is the floor ring.
+  light on the stage by itself and edits then change that light (the Library, after *Edit*). **Changing a preset** keeps the player's own version under the same id, which stands in for it everywhere; removing it brings the original back. Deleting one copies its lighting into the dances that used it. `lighting.ring` is the floor ring.
 - Changing lighting: edit `App.lighting` (the open dance's), then `App.lightingChanged()` (re-applies and saves it with the dance). The Library's Lights glides
   the camera to the 'rig' framing (`App.frame`) and back to 'dancer' when left.
 
@@ -498,11 +494,11 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   4. **Clean and grown-up enough for adults, playful enough for children:** one palette (the tokens), one button style (`.btn`), the neon in the accents and the stage.
      No oversized buttons, no second style for one screen.
   5. **Tools for us are in the dev menu** (`editors/dev-menu.js`, `DM.Dev.add`; opened by *Dev* on the start screen), never on people's screens: backup, space, updates.
-  6. **Pick a dance:** the same card for every dance, in lists with a heading (`LISTS` in `game/dance-ui.js`): came with the app, my dances; later downloaded ones, and filters. Its own
-     bottom bar: Customise dancer, New dance, Library.
+  6. **The Routines page:** the same card for every routine, in lists with a heading (`LISTS` in `game/dance-ui.js`): Presets, My routines; later downloaded ones, and filters. Its own
+     bottom bar: Dancer, New Routine, Library (Capture joins it in stage 2, `TASKS.md`).
   7. **Everything about a show belongs to the dance:** moves, music, dancer, lights, cameras; backdrops and clothes packs when they come.
   8. **The Library is the container** for what dances are made of (moves, clips, songs, lights, cameras …): new kinds are tabs in it, never buttons of their own.
-  9. **Changing a dance that came with the app asks first** (`DM.DanceCare.toChange`): change it, or make a new one from it. Not asked again once it has been changed.
+  9. **Changing a preset asks first** (`DM.DanceCare.toChange` for routines, `editLight` in the Library for lights): change it, or make a new one from it. Not asked again once it has been changed.
 - **Dance list** (`game/dance-ui.js`, `#dance-ui`, mode `dance`): sets `state.covered` (the scene isn't drawn) and draws each card with `App.snapshot`, in its own dancer's clothes (kept in `drawn` while nothing changed). Opening a built-in dance
   makes the player's version of it (`DM.Dances.mine`, a routine with `from`); `DM.Dances.prune` forgets it again if nothing was changed (`KEEP` says what counts: add new
   per-dance fields there). A version takes the original's place in the list; copies of it lose `from`.
@@ -513,8 +509,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **One stage per dance, the same everywhere** (the owner's rule: the studio and the player must match). `DM.StageSetup.of(dance)` gives
   its lighting and ring from `dance.look` (default `neon`) or `dance.lighting` (the player's own changes). The cards and the
   studio (`useSetup` in `game/main.js`, on `project` and entering the studio) all use it; never light a screen another way. The
-  `dancer` framing is from the front; `fit` changes only the distance. Exceptions: games set their own
-  lighting with `App.useLighting`, and the Avatar screen uses `Looks.plain()` for the shape avatar only.
+  `dancer` framing is from the front; `fit` changes only the distance. Exception: games set their own
+  lighting with `App.useLighting`, never saved.
 - **Places of their own** (`App.alone()`: modes `dancer` and `library`): opened from the buttons outside a dance, no dance open, the
   default stage. Each is the studio's screen registered a second time (`dancer`, `own-library`). New clips there belong to no dance.
 - **Dance cam / Free cam** (`game/cam.js`, the owner's rule): Dance cam faces her (`FRONT`, yaw 0) and keeps with her. A drag or
@@ -530,8 +526,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   right on its header or body (not on sliders / chips), or changing screen closes it (runs `onClose`). It never covers
   the scene. Lists open sheets rather than new pages; keep long settings out of the deck body.
 - **Simple for children** (the owner's rule: it has to work for kids who won't look through menus). Name things where the name shows: a tap on it, `⋯` or a hold
-  (`DM.UI.hold`). Never the browser's `prompt` / `confirm`: `DM.Ask`. Words on screen: a *dance* (never project or routine), a *clip* (never take); the studio's
-  screens are *Dance*, *Film*, *Library*, *Dancer* (their ids stay `routines`, `capture`, `library`, `avatar`).
+  (`DM.UI.hold`). Never the browser's `prompt` / `confirm`: `DM.Ask`. Words on screen: a *routine* (never dance or project; the code and these notes often still say dance), a *clip* (never take), a *preset* (what comes with the app); the studio's
+  screens are *Routine*, *Capture*, *Library*, *Dancer* (their ids stay `routines`, `capture`, `library`, `avatar`).
 - **Look:** dark tokens at the top of `style.css`; `--accent` is set per screen (`accent` in `register`); in the games it also
   colours the stage's floor ring (`App.setAccent`), elsewhere the ring is the dance's. Colours: lighter greys with clear borders
   (`--surface` … `--surface-4`, `--line-2`), `--nav` for the navigation band. Fonts: the system font (`--font`,
@@ -540,15 +536,14 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 
 ## Testing
 - `python3 tools/smoke_test.py [folder]` serves the repo, blocks service workers, opens every page (landscape
-  and portrait), fails on page errors, console errors or 404s, checks tap-to-select, that a paired edit is
-  saved, that starting the camera offline gives a friendly message (tracker hosts are blocked in the test),
+  and portrait), fails on page errors, console errors or 404s, checks that starting the camera offline gives a friendly message (tracker hosts are blocked in the test),
   that a saved take is listed and dances in Play, that the Lighting tab opens a lamp and saves a mirrored move,
-  that an avatar saved before a redesign is kept and can be swapped back, the capture screen, and that the
+  that an avatar saved before a redesign is kept, the capture screen, and that the
   CMU sample imports and dances, the puppet game (frames pushed by hand), Copy the face (loaded by the test) scoring three faces, and video processing (walks `tools/fixtures/test-clip.webm`
   frame by frame; offline import keeps the video; deleting a video keeps its dance), music in Play (seeking moves the
   beat, a take stays in step with its song, *No music* stops it) and the Library’s Songs (tempo edit saved and reset, a
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
-  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and choosing Shapes. The `dressing` page checks colours and a piece from the dance list, the cards redrawn, and both kept. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
+  block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and that a phone with *Shapes* chosen gets the dancer. The `dressing` page checks colours and a piece from the dance list, the cards redrawn, and both kept. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
 - `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js` and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
@@ -565,4 +560,4 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - An element moved into the deck is detached when the deck re-renders: keep references (or park it, as `game/games.js`
   does) rather than looking it up with `getElementById` later.
 - `input type=color` opens iPhone's full-screen picker. SideScroll's inline colour picker should be ported (TASKS).
-- The app name matches a well-known song; fine for development, worth rechecking before the app stores.
+- The name DanceBreak may change again before the app stores: on screen it is only in the page titles, `manifest.json`, the calibration sheet, the backup's file name and `editors/pair-editor.js` (and the start artwork).

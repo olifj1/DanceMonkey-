@@ -1,4 +1,4 @@
-/* Dance Monkey — one dark design for every screen.
+/* DanceBreak — one dark design for every screen.
  *
  * Layout: the scene (the dancer) always takes the same share of the screen and
  * the deck takes the rest — along the bottom in portrait, down the right in
@@ -11,6 +11,7 @@
 :root {
   --bg: #110e1c;
   --scene: #0e0b18;
+  --behind: #07050d; /* behind the routine cards */
   --surface: #1a1628;
   --surface-2: #262138;
   --surface-3: #332d4a;
@@ -918,6 +919,8 @@ body.home {
 .outfit-keep { margin-bottom: 14px; }
 .lights { margin: 0 0 4px; }
 .lights .outfit img { background: var(--surface-3); }
+.lights-top { align-items: center; margin: 0 0 12px; }
+.lights-top strong { flex: 1; min-width: 0; font-family: var(--font-round); font-size: 18px; }
 .lights-keep[hidden] { display: none; }
 .wear-colours > .btn { margin-top: 14px; }
 
@@ -1000,7 +1003,7 @@ body.home {
 .duo-info:empty { display: none; }
 
 /* ---------- The dance list ---------- */
-.dance-ui { position: fixed; inset: 0; z-index: 6; background: var(--bg); display: flex; flex-direction: column; }
+.dance-ui { position: fixed; inset: 0; z-index: 6; background: var(--behind); display: flex; flex-direction: column; }
 .dance-head { flex: none; display: flex; align-items: center; gap: 14px; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 14px) 10px calc(var(--safe-l) + 12px); }
 .dance-head h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
 .dance-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 calc(var(--safe-r) + 14px) 18px calc(var(--safe-l) + 14px); }
@@ -1047,7 +1050,7 @@ body.home {
   position: relative;
   height: 178px;
   padding: 0;
-  border: 0;
+  border: 1px solid rgba(255, 255, 255, 0.26);
   border-radius: 20px;
   overflow: hidden;
   background: var(--surface);
@@ -1076,8 +1079,9 @@ button.dance-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis
 .play-row .btn.round { flex: none; }
 @media (orientation: landscape) { .play-row { gap: 4px; } .play-row .btn.icon-only { width: 32px; } .play-row .tl-time { font-size: 13px; } .play-row .tl-pos { font-size: 10.5px; } }
 #tl-snap, #add-move, #add-cue { flex: 1; }
-.who-row { display: flex; gap: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.who-row .outfit { flex: 0 0 84px; }
+/* Slides sideways to the edges of the deck and off them. */
+.who-row { display: flex; gap: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -14px; padding: 0 14px; }
+.who-row .outfit { flex: 0 0 96px; } /* the last one in view is cut off: there are more */
 /* Watching: a low deck, no navigation, more room for the dancer. */
 body.no-tabs .deck-nav, body.watching .deck-nav { display: none; }
 body.no-tabs .deck-body:not(.flush) { padding-bottom: calc(var(--safe-b) + 16px); }

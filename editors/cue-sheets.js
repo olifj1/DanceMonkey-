@@ -17,7 +17,7 @@
       add: 'Add lights',
       empty: 'Lights: tap to change them along the song',
       emptyNow: 'Press “Add lights” to change them from the playhead on.',
-      gap: 'Between blocks the dance has its own lights.',
+      gap: 'Between blocks the routine has its own lights.',
       info(b) {
         const L = b.lighting || (DM.Lights.get(b.id) ? DM.Lights.lighting(b.id) : null);
         if (!L) return { name: 'Missing lights', colour: '#888' };

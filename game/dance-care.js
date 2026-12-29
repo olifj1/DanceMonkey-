@@ -23,13 +23,13 @@
 
   async function make() {
     // The field first, inside the tap, so the keyboard comes up; the songs join it a moment later.
-    const input = DM.Ask.nameField(free('My dance'));
+    const input = DM.Ask.nameField(free('My routine'));
     const music = el('div');
     let songId = 'builtin.seize-the-day';
     let start = true;
     const body = el('div', 'ask-fields');
     body.append(input, music, toggle('Start with some moves', true, (on) => (start = on)));
-    const answer = DM.Ask.card({ title: 'New dance', body, yes: 'Make it', top: true });
+    const answer = DM.Ask.card({ title: 'New routine', body, yes: 'Make it', top: true });
     input.focus();
     input.select();
     const loading = DM.Songs.list().catch(() => []);
@@ -37,7 +37,7 @@
       if (songs.length > 1) music.append(chips('Music', songs.map((s) => [s.id, s.name]), songId, (v) => (songId = v)));
     });
     if (!(await answer)) return null;
-    const name = input.value.trim() || free('My dance');
+    const name = input.value.trim() || free('My routine');
     const song = (await loading).find((s) => s.id === songId);
     if (!start) return DM.Project.create(name, songId);
     const beats = song ? ((song.duration - song.offset) * song.bpm) / 60 : 64;
@@ -50,7 +50,7 @@
   }
 
   async function rename(dance) {
-    const name = await DM.Ask.name({ title: 'Name your dance', value: dance.name });
+    const name = await DM.Ask.name({ title: 'Name your routine', value: dance.name });
     if (!name || name === dance.name) return false;
     (dance.builtIn ? DM.Dances.mine(dance) : dance).name = name;
     saved();
@@ -70,11 +70,11 @@
     if (!(await DM.Dances.untouched(dance))) return dance;
     let answer = null;
     await DM.Ask.menu({
-      title: `Change “${dance.name}”?`,
-      sub: 'It came with the app. You can always go back to the original.',
+      title: `Edit “${dance.name}”?`,
+      sub: 'It’s a preset. You can always go back to the original.',
       items: [
-        ['pencil', 'Change this dance', () => (answer = dance)],
-        ['copy', 'Make a new dance from it', () => (answer = copy(dance))],
+        ['pencil', 'Edit this routine', () => (answer = dance)],
+        ['copy', 'Make a new routine from it', () => (answer = copy(dance))],
       ],
     });
     return answer;
@@ -88,7 +88,7 @@
 
   // Back to a built-in dance as it came: the player's version goes.
   async function original(dance) {
-    if (!(await DM.Ask.sure('Go back to the original?', { text: 'Your changes to this dance will go.', yes: 'Go back', danger: true }))) return false;
+    if (!(await DM.Ask.sure('Go back to the original?', { text: 'Your changes to this routine will go.', yes: 'Go back', danger: true }))) return false;
     DM.Project.remove(dance.id);
     return true;
   }
@@ -99,8 +99,8 @@
       title: dance.name,
       items: [
         ['pencil', 'Rename', () => then(rename(dance))],
-        ['sliders', 'Change the dance', () => edit(dance)],
-        ['copy', 'Make a copy', () => then(copy(dance))],
+        ['sliders', 'Edit this routine', () => edit(dance)],
+        ['copy', 'Copy this routine', () => then(copy(dance))],
         ...(dance.builtIn ? [] : [dance.from ? ['reset', 'Back to the original', () => then(original(dance)), true] : ['trash', 'Delete', () => then(remove(dance)), true]]),
       ],
     });

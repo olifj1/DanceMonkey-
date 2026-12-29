@@ -34,7 +34,7 @@
     const waiting = videos.filter((v) => !v.takeId);
     videoById = new Map(videos.map((v) => [v.id, v]));
     if (!rows.length && !waiting.length) {
-      takesList.replaceChildren(empty('camera', 'Nothing here yet. Dance in Film, or import a video or a mocap file.'));
+      takesList.replaceChildren(empty('camera', 'Nothing here yet. Dance in Capture, or import a video or a mocap file.'));
       return;
     }
     const takeRow = (t) => {
@@ -67,7 +67,7 @@
     });
     if (project) {
       parts.push(section(project.name));
-      if (!mine.length) parts.push(el('p', 'hint', 'No clips for this dance yet.'));
+      if (!mine.length) parts.push(el('p', 'hint', 'No clips for this routine yet.'));
       parts.push(...mine.map(takeRow));
       if (rest.length) parts.push(section('Other clips'));
     }
@@ -178,8 +178,8 @@
           }, 'Speed'),
           toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
         );
-        if (App.state.mode === 'library') b.append(button('Make a dance with it', 'btn primary wide', () => newDance(t), 'plus'));
-        else b.append(button('Add to my dance', 'btn primary wide', () => addToRoutine(t), 'plus'));
+        if (App.state.mode === 'library') b.append(button('Make a routine with it', 'btn primary wide', () => newDance(t), 'plus'));
+        else b.append(button('Add to my routine', 'btn primary wide', () => addToRoutine(t), 'plus'));
           b.append(section('This clip'));
         const r = el('div', 'btn-row');
         r.style.marginTop = '0';
@@ -227,7 +227,7 @@
               if (full) Capture().processVideo(full.blob, t.name, { videoId: v.id });
             }, 'refresh'),
             button('Delete the video', 'btn', async () => {
-              if (!(await DM.Ask.sure('Delete the video?', { text: 'The dance made from it is kept, but it can’t be processed again.', yes: 'Delete' }))) return;
+              if (!(await DM.Ask.sure('Delete the video?', { text: 'The clip made from it is kept, but it can’t be processed again.', yes: 'Delete' }))) return;
               await DM.Takes.removeVideo(v.id);
               DM.Sheet.close();
               App.emit('takes');
@@ -250,14 +250,14 @@
       icon: 'film',
       render(b) {
         b.append(
-          el('p', 'hint', 'Processing tracks every frame carefully and turns the video into a dance. It takes a minute or two.'),
+          el('p', 'hint', 'Processing tracks every frame carefully and turns the video into a clip. It takes a minute or two.'),
           ...(v.pair
             ? [
                 button('Put both views together', 'btn primary wide', () => {
                   DM.Sheet.close();
                   Capture().processPair(v.pair.id, { name: v.name.replace(/ \(second camera\)$/, '') });
                 }, 'wand'),
-                el('p', 'hint', 'Filmed by two phones: putting both views together gives a truer dance (it takes about twice as long). Or process just this one:'),
+                el('p', 'hint', 'Filmed by two phones: putting both views together gives a truer clip (it takes about twice as long). Or process just this one:'),
               ]
             : []),
           button(v.pair ? 'Process this view only' : 'Process it now', v.pair ? 'btn wide' : 'btn primary wide', async () => {

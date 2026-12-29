@@ -951,6 +951,12 @@ body.home {
 .ask-fields > * + * { margin-top: 12px; }
 .ask-buttons { display: flex; gap: 10px; margin-top: 18px; }
 .ask-buttons .btn { flex: 1; }
+.ask-list { margin-top: 14px; max-height: 50vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.ask-row { width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid var(--line-2); border-radius: 16px; background: var(--surface-3); color: var(--text); display: flex; align-items: center; gap: 12px; text-align: left; }
+.ask-row canvas { flex: none; width: 56px; height: 56px; border-radius: 10px; background: var(--scene); }
+.ask-row > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--text-2); }
+.ask-row strong { font-size: 17px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.capture-music:not(:empty) { margin-bottom: 8px; }
 .ask-menu .btn { justify-content: flex-start; margin-top: 10px; }
 .ask-menu h2 + .btn { margin-top: 16px; }
 @media (orientation: landscape) and (max-height: 500px) { .ask.top { padding-top: calc(var(--safe-t) + 12px); } }

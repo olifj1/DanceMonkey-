@@ -81,6 +81,8 @@ PAGES = [
     ('songs-portrait', 'play.html?mode=make', 'songs', (390, 844)),
     ('projects', 'play.html?mode=make', 'projects', (390, 844)),
     ('clips', 'play.html?mode=make', 'clips', (844, 390)),
+    ('capture-alone', 'play.html?mode=dance', 'capture-alone', (390, 844)),
+    ('capture-alone-landscape', 'play.html?mode=dance', 'capture-alone', (844, 390)),
     ('clip-record', 'play.html?mode=make', 'clip-record', (390, 844)),
     ('pairing', 'play.html?mode=make', 'pairing', (390, 844)),
     ('duo', 'play.html?mode=make', 'duo', (390, 844)),
@@ -748,6 +750,53 @@ with sync_playwright() as p:
                   and sheet[0] == 'Clip two' and sheet[1] == 2 and watch[0] and '"from":8' in watch[1] and watch[2])
             if not ok:
                 problems.append(f'{name}: clips wrong: {res} {sheet} {watch}')
+        if action == 'capture-alone':
+            # From the Routines page, with no routine open: no bars to record to; filmed to a song of its own from the start,
+            # until the song ends; the clip belongs to no routine and can start one (camera pretended).
+            page.wait_for_timeout(800)
+            page.get_by_role('button', name='Capture', exact=True).click()
+            page.wait_for_timeout(600)
+            page.screenshot(path=os.path.join(OUT, f'{name}-off.png'))
+            page.get_by_role('button', name='Music').click()
+            page.wait_for_timeout(500)
+            page.locator('#sheet-body').get_by_role('button', name='Seize The Day').click()
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-settings.png'))
+            page.click('#sheet-close')
+            page.wait_for_timeout(500)
+            page.get_by_label('Camera settings').click()
+            page.wait_for_timeout(400)
+            sheet = page.locator('#sheet-body').inner_text()
+            page.click('#sheet-close')
+            page.wait_for_timeout(500)
+            st = [page.evaluate("[DM.App.state.mode, DM.App.alone(), getComputedStyle(document.querySelector('.deck-nav')).display]"), page.locator('.capture-music .row-meta').all_text_contents(), 'Clip length' in sheet]
+            page.evaluate("DM.CaptureEditor.pretend()")
+            st.append(page.locator('#record-mode, .range-row').count())
+            page.click('#record')
+            feed = "() => { window.__feed = setInterval(() => { const t = performance.now() / 1000; DM.CaptureEditor.frame({ t, pose: DM.TestPoses.testDance(t * 2), world: [], image: null }); }, 33); }"
+            page.evaluate(feed)
+            page.wait_for_timeout(500)
+            page.screenshot(path=os.path.join(OUT, f'{name}-counting.png'))
+            page.wait_for_function("DM.CaptureEditor.state().recording && DM.Music.playing()", timeout=20000)
+            page.wait_for_timeout(1500)
+            page.evaluate("DM.Music.seek(99.8)")
+            page.wait_for_function("!DM.CaptureEditor.state().recording && document.querySelector('.clip-done:not([hidden])')", timeout=20000)
+            page.evaluate("clearInterval(window.__feed)")
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-done.png'))
+            st.append(page.evaluate("async () => { const l = await DM.Takes.list(); const t = await DM.Takes.get(l[0].id); return [l.length, t.projectId || null, t.song.id, t.song.start < 0.6, !!t.clip]; }"))
+            st.append([b.strip() for b in page.locator('.clip-actions button').all_text_contents()])
+            page.locator('.clip-actions').get_by_role('button', name='Watch').click()
+            page.wait_for_timeout(700)
+            st.append([page.evaluate("[DM.App.state.mode, DM.Sheet.isOpen('take'), DM.App.state.playing]"), page.get_by_role('button', name='Make a routine with it').count()])
+            page.click('#sheet-close')
+            page.wait_for_timeout(400)
+            page.locator('.clip-actions').get_by_role('button', name='Make a routine').click()
+            page.wait_for_timeout(1200)
+            st.append(page.evaluate("[DM.App.state.mode, DM.Project.active().songId, DM.Project.active().blocks.length]"))
+            print(f'{name}: Capture on its own ->', st)
+            if st != [['capture', True, 'none'], ['Seize The Day'], False, 0, [1, None, 'builtin.seize-the-day', True, False], ['Watch', 'Make a routine', 'Retake', 'Keep'], [['capture', True, True], 1], ['make', 'builtin.seize-the-day', 1]]:
+                problems.append(f'{name}: Capture on its own wrong: {st}')
         if action == 'clip-record':
             # Clip mode with the loop on bar 2: counts in on the music, records just that bar,
             # stops by itself and puts the take into the routine at bar 2 (camera pretended).
@@ -1394,7 +1443,25 @@ with sync_playwright() as p:
             page.click('#sheet-close')
             page.click('#scene-back')
             page.wait_for_timeout(1200)
-            page.get_by_role('button', name='New Routine', exact=True).click()
+            page.get_by_role('button', name='Routine', exact=True).click()
+            page.wait_for_timeout(200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-routine-menu.png'))
+            page.locator('.ask').get_by_role('button', name='Copy of').click()
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-copy-of.png'))
+            rows = page.locator('.ask-row').all_text_contents()
+            page.locator('.ask-row').nth(1).click()
+            page.keyboard.type('Second go')
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(1200)
+            copied = [rows, page.evaluate("[DM.App.state.mode, DM.Project.active().name, DM.Project.active().from || null, DM.Project.active().look, DM.Project.active().blocks.length > 5, DM.RoutineEditor.editing()]")]
+            print(f'{name}: a copy of one ->', copied)
+            if copied != [['Seize The DayEasy, 1:40', 'Seize The DayMedium, 1:40', 'Demo routine1:40'], ['make', 'Second go', None, 'sunset', True, True]]:
+                problems.append(f'{name}: copying a routine from the list wrong: {copied}')
+            page.evaluate("DM.Project.remove(DM.Project.id()); DM.App.setMode('dance')")
+            page.wait_for_timeout(1500)
+            page.get_by_role('button', name='Routine', exact=True).click()
+            page.locator('.ask').get_by_role('button', name='New', exact=True).click()
             page.keyboard.type('Moon walk')
             page.keyboard.press('Enter')
             page.wait_for_timeout(1500)

@@ -41,7 +41,8 @@
   };
   foot.append(
     footBtn('user', 'Dancer', () => App.setMode('dancer')),
-    footBtn('plus', 'New Routine', newDance, ' main'),
+    footBtn('camera', 'Capture', () => App.setMode('capture')),
+    footBtn('plus', 'Routine', newDance, ' main'),
     footBtn('folder', 'Library', () => App.setMode('library'))
   );
   root.append(head, scroller, foot);
@@ -52,6 +53,7 @@
     { title: 'My routines', takes: () => true, none: 'Routines you make are kept here.' },
   ];
 
+  let listed = []; // what the list shows, in order: { dance, meta }
   async function showList() {
     const mine = ++ticket;
     if (DM.Music) DM.Music.pause();
@@ -67,12 +69,14 @@
     const shown = built.map((d) => ({ dance: DM.Dances.version(d) || d, from: d }));
     for (const r of DM.Routines.list()) if (!shown.some((s) => s.dance === r)) shown.push({ dance: r, from: r });
     let left = shown;
+    listed = [];
     cards.replaceChildren();
     for (const { title, takes, none } of LISTS) {
       const here = left.filter(takes);
       left = left.filter((s) => !here.includes(s));
       if (!here.length && !none) continue;
       cards.append(el('h2', null, title), ...here.map((s) => card(s, songs.find((x) => x.id === s.dance.songId))));
+      listed.push(...here.map((s) => ({ dance: s.dance, meta: about(s, songs.find((x) => x.id === s.dance.songId)) })));
       if (!here.length) cards.append(el('p', 'dance-none', none));
     }
     if (!built.length) cards.prepend(el('p', 'dance-none', 'The routines couldn’t be loaded. Check the internet and come back.'));
@@ -106,6 +110,7 @@
     DM.DanceDancer.show(null);
   }
 
+  const about = ({ from }, song) => [LEVELS[from.difficulty], song && minutes(song.duration)].filter(Boolean).join(', ') || 'No music';
   // from: the built-in dance it is a version of (or itself): its level and picture.
   function card({ dance, from }, song) {
     const box = el('div', 'dance-card-box');
@@ -159,7 +164,7 @@
   }
 
   async function newDance() {
-    const r = await DM.DanceCare.make();
+    const r = await DM.DanceCare.start(listed.map(({ dance, meta }) => ({ dance, meta, picture: (drawn.get(dance.id) || {}).canvas })));
     if (r) openDance(r, { edit: true });
   }
 

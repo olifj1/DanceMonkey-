@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.52.0** (see `CHANGELOG.md`).
+Current version: **0.53.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -98,12 +98,14 @@ Current version: **0.52.0** (see `CHANGELOG.md`).
 | `game/puppet-game.js` | Puppet, the only game now: the dancer copies you live, like a mirror |
 | `game/face-game.js` | **Not loaded** (waits for dancers with faces that move; the smoke test loads it itself). Copy the face: face tracking, targets, hold bar, readings bars, rounds |
 | `game/video-process.js` | `DM.VideoProcess`: `track` a video frame by frame (Heavy model), `clean` (fill gaps, smooth both ways), `toTake` |
-| `game/db.js` | `DM.DB`: the shared IndexedDB `dancemonkey` (version 4: `takes`, `takeInfo`, `videos`, `songs`, `pieces`); `open`, `tx`, `req` |
+| `game/db.js` | `DM.DB`: the shared IndexedDB `dancemonkey` (version 5: `takes`, `takeInfo`, `videos`, `songs`, `pieces`, `moves`); `open`, `tx`, `req` |
 | `game/beat.js` | `DM.Beat`: `analyse(samples, rate)` → `{ bpm, offset, confidence }`, `TapTempo`, `position(bpm, offset, time)` |
 | `game/songs.js` | `DM.Songs`: built-in songs (`music/library.json`) plus imported ones; `list`, `get`, `url`, `importFile`, `update`, `resetBuiltIn`, `remove` |
 | `game/music.js` | `DM.Music`: one `<audio>` player (`load`, `play`, `pause`, `seek`, `time`, `setRate`, `setLoop`), and a part repeated exactly (`setRange`, `looping`); event `blocked` |
 | `game/loop-sound.js` | `DM.LoopSound`: a part of a song made ready to repeat: `cut` (to the sample, no click), `stretch` (slower, pitch kept) |
 | `game/moves.js` | `DM.Moves`: the test moves (made in code), `pose(move, b)` (feet on the floor + `air`), `raw`, `grounded`, posing `helpers` |
+| `game/clip-move.js` | `DM.ClipMove`: the sums of making a move from a clip (`plan`, `bake`, `pose`, `activity`, `guess`) |
+| `game/my-moves.js` | `DM.MyMoves`: the player's own moves and the published ones (`ready`, `list`, `add`, `rename`, `remove`, `uses`, `json`); event `moves` |
 | `game/zip.js` | `DM.Zip`: zip files made and read (`make`, `open`) |
 | `game/backup.js` | `DM.Backup`: everything saved in one file (`make`, `read`, `restore`, `merge`); **a new storage key or store that holds work goes in `KEYS` / `STORES`** |
 | `game/backup-ui.js` | `DM.BackupUI`: making a backup and putting one back (in the dev menu) and their cards |
@@ -121,6 +123,7 @@ Current version: **0.52.0** (see `CHANGELOG.md`).
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`) |
 | `editors/move-picker.js` | `DM.MovePicker`: moves (and clips) to watch her do: `tiles`, `play`, `stop`, the *Try some moves* sheet |
+| `editors/move-maker.js` | `DM.MoveMaker`: the *Make a move* sheet (`open(take info)`) |
 | `editors/light-cards.js` | `DM.LightCards`: lights as pictures (`grid`), their ⋯ menu, and saving one under a name |
 | `editors/shot-cards.js` | `DM.ShotCards`: cameras as pictures, their menu, saving the view on the screen |
 | `editors/dressing.js` | `DM.Dressing`: her colours and pieces, a slot at a time: arrows (or a swipe) go through what she can wear there, the colours of what's on are under them, a tap on its name opens its fit; `colours` gives each colour a button (`.pots`); the first tab, Looks (`outfits`), is also the full view; `looksRow` is the one row of saved looks, also under *Who dances* |
@@ -162,6 +165,7 @@ Current version: **0.52.0** (see `CHANGELOG.md`).
 | `tools/test_backup.js` | Zip files, records to files and back, a backup put together with what's on the phone, and that every key marked *yes* is in it |
 | `tools/test_loop_sound.js` | A repeated part on made-up sound: length, no clicks going round, pitch and beats when slowed |
 | `tools/test_beat.js` | Beat finding on made-up drum tracks (and optionally a real file), tap tempo, beat positions |
+| `tools/test_clip_move.js` | Moves made from clips: the right part and speed, smooth going round, kept the same, in a routine, the tempo guess |
 | `tools/test_cues.js` | Placing blocks on the lights and camera tracks, how lights blend, what each camera sees |
 | `tools/test_moves.js` | Test moves and routines: valid poses, feet on the floor, clean loops, no jumps, smooth joins, editing |
 | `tools/test_qr.js` | QR codes: grid round trips (all levels, sizes, masks), Reed–Solomon, made-up camera pictures |
@@ -441,6 +445,12 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `grounded` then puts the lowest foot on the floor (`DM.Retarget.groundOffset`) and adds `air`. Moves must loop (pose at
   0 = pose at `beats`) unless `hold` (an ending: a longer block holds the last pose). Opposite directions must be
   turned through with `turn`, not `mix` (mixing passes through zero). `tools/test_moves.js` checks all of this.
+- **Moves made from clips** (the owner: a saved move is a new thing, not linked to its clip): `ClipMove.plan(take, { start, bpm, beats, repeats, front })` dances straight from the clip while choosing; `bake` copies it (30 a
+  second, Int16) into a record with the id `move-…`, kept in the IndexedDB store `moves` and, published, in `content/moves.json`. `DM.Moves.get` finds them; `DM.Moves.list()` is only the ones made in
+  code (the demo routine is built from it: don't add to it). They are read a moment after the page opens (`MyMoves.ready`): `tidy` keeps their blocks meanwhile. Their poses are `absolute` (already on the floor).
+  A repeating one has its wander taken out evenly, is centred, and its last beat (or quarter) turns into what the clip did just before the start.
+- **Make a move** (`editors/move-maker.js`): the beats stay put and the clip moves under them: drag = `start`, pinch = `bpm`. `grid` is the time of a beat in the clip, known from its song or from tapping; `lock` slides by whole
+  beats. The dancer does `move-draft` round and round to the song through `Music.setRange`. The tempo is guessed from the movement if it isn't known.
 - **Routines** (`game/routines.js`): `{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }`, positions in beats
   from the song's first downbeat. Blocks are kept sorted and apart by `tidy`; `insert` pushes later blocks along. A block
   longer than its move repeats it. `sample` blends from what played before over `BLEND` (half a beat), idle bounce in gaps.
@@ -477,6 +487,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   in the Library needs one in `changes`, `KINDS` (`publish-ui.js`) and `SHARED` (`bake_dance.py`).
 - **A dance names** a saved light, camera or look only if everyone has it as it is, or it goes in the same file; otherwise the thing itself goes inside the dance.
 - **The same id here and in the app:** the player's own light, camera or look stands in for the published one (`app: true`), so it can be changed and published again; deleting it brings the published one back.
+- **Moves** a dance uses always go with it (unless the app has them as they are). Ones from mocap files are pointed out: check the licence.
 - **Published clips** are `content/clips/pub-<hash>.json`, named by what's in them, so they never change; `DM.Takes.get('pub-…')` reads them. They aren't in the IndexedDB lists.
 - A published dance has the id `dance.<routine id>`; `Dances.list` then marks the player's own routine as `from` it.
 - **The dev menu** lives in `play.html` (it needs the whole app) but looks as if it were on the start screen: `html.dev` covers the page with the artwork, and closing goes to `index.html`.
@@ -553,7 +564,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
   block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and that a phone with *Shapes* chosen gets the dancer. The `dressing` page checks colours and a piece from the dance list, the cards redrawn, and both kept. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js`, `node tools/test_loop_sound.js` (after `loop-sound.js`) and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js`, `node tools/test_clip_move.js` (after `clip-move.js` or `my-moves.js`), `node tools/test_loop_sound.js` (after `loop-sound.js`) and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

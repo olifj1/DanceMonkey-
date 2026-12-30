@@ -18,7 +18,7 @@
     'dancemonkey.avatar.v1', 'dancemonkey.avatar.previous.v1', 'dancemonkey.lighting.v1',
     'dancemonkey.cameras.v1',
   ];
-  const STORES = ['takes', 'takeInfo', 'songs', 'pieces', 'videos'];
+  const STORES = ['takes', 'takeInfo', 'songs', 'pieces', 'moves', 'videos'];
   const LAST = 'dancemonkey.backup.v1'; // { at }
   const copy = (x) => JSON.parse(JSON.stringify(x));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -144,6 +144,7 @@
       looks: looks.reduce((n, l) => n + (l.outfits || []).length, 0),
       lights: ((local['dancemonkey.lights.v1'] || {}).lights || []).length,
       cameras: ((local['dancemonkey.cameras.v1'] || {}).shots || []).length,
+      moves: stores.moves.length,
       clips: stores.takeInfo.length,
       songs: stores.songs.filter((s) => !s.builtIn).length,
       clothes: stores.pieces.filter((p) => !p.builtIn).length,
@@ -152,8 +153,8 @@
   }
   async function now() {
     const all = (store) => tx([store], 'readonly', (t) => req(t.objectStore(store).getAll()));
-    const [takeInfo, songs, pieces, videos] = await Promise.all(['takeInfo', 'songs', 'pieces', 'videos'].map(all));
-    const c = count(here(), { takeInfo, songs, pieces, videos });
+    const [takeInfo, songs, pieces, moves, videos] = await Promise.all(['takeInfo', 'songs', 'pieces', 'moves', 'videos'].map(all));
+    const c = count(here(), { takeInfo, songs, pieces, moves, videos });
     c.videoBytes = videos.reduce((n, v) => n + (v.blob ? v.blob.size : 0), 0);
     return c;
   }
@@ -202,8 +203,8 @@
     const theirs = Object.fromEntries(KEYS.map((k) => [k, data.local[k] == null ? null : DM.Migrations.upgrade(k, data.local[k])]));
     const total = STORES.reduce((n, s) => n + (data.stores[s] || []).length, 0) || 1;
     let done = 0;
-    const added = { clips: 0, songs: 0, clothes: 0, videos: 0 };
-    const label = { takeInfo: 'clips', songs: 'songs', pieces: 'clothes', videos: 'videos' };
+    const added = { clips: 0, songs: 0, clothes: 0, moves: 0, videos: 0 };
+    const label = { takeInfo: 'clips', songs: 'songs', pieces: 'clothes', moves: 'moves', videos: 'videos' };
     // Recordings first: if the phone runs out of room, the dances here haven't been touched yet.
     for (const s of STORES) {
       const had = new Set(await ids(s));

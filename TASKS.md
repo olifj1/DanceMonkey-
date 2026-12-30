@@ -8,12 +8,9 @@ Stage 1, names and tidying, is done in 0.50.0.
 
 ### Stage 2: Capture and moves (next)
 1. *Capture from the Routines page: done in 0.51.0.*
-2. **Clip to move:** from any clip, filmed or mocap, in Capture and in the Library. Set its tempo (known if it was filmed to a song; mocap files hold none, so tap along), slide it to sync with the
-   beat, crop it, *Save as a move*. Joins its own end to its start cleanly so it can repeat. **A saved move is a new thing of its own, not linked to the clip** (the owner, 29 Dec 2026): it holds its own copy of the movement, so changing or
-   deleting the clip never touches it. *Save as a move* also goes on the clip just filmed. (Clip blocks already play at a tempo of their own, `bpm` in `game/routines.js`: there is only no control for it.)
-3. **Saved moves** are in the Library's *Moves* and in *Add move*, and go into backups and *Publish changes*.
-4. **Pictures on moves,** instead of only names.
-5. **Undo** for the timeline.
+2. *Clip to move, and saved moves in the Library, Add move, backups and publishing: done in 0.53.0.*
+3. **Pictures on moves,** instead of only names.
+4. **Undo** for the timeline.
 
 Then look at, with real moves to work with: **big buttons for a chosen block** (longer, shorter, flip, swap, delete) in place of its page of settings, and **a hand shape for a move**
 (fist, point, open, peace), since filming can't see fingers.
@@ -50,6 +47,14 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.53.0 make a move:** (open the app twice after merging; **make a backup first**: this adds a new place to keep things)
+  1. *Library* → *Clips* → a clip filmed to a song → *Make a move*. Is it on the beat at once? Drag the strip: it slides by whole beats.
+  2. A mocap clip: is the guessed tempo right, or half or double (½×, 2×)? Pinch to stretch. Try *Tap along*: is it easy to tap in time?
+  3. Does the end lead into the start smoothly? Do the feet slide much?
+  4. *Save as a move*, then *Add it to my routine*. Play the routine: does it join well with the moves around it?
+  5. *Capture* → film something → the scissors → *Make a move*.
+  6. Delete the clip: the move is still there and still dances. Close and open the app: still there.
+  7. Hold a move in *My moves*: rename, delete.
 - **0.52.0 clean looping:** (open the app twice after merging)
   1. Loop one move, then four bars. Does the music go round cleanly, every time? Is the dancer still on the beat after a minute?
   2. The same at a slower speed. **How does the slowed music sound?** (It's our own slowing down while looping, the phone's when not.)

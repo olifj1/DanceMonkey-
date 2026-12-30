@@ -1,7 +1,7 @@
 // Moves: short dances that loop on the beat, the blocks a routine is made of.
 //
-// For now these are made in code (test moves, until real ones are cut from
-// takes): each is { id, name, beats, colour, make(b) } where b is beats into
+// The ones here are made in code (test moves); the player's own, cut from clips, join them (`setMade`,
+// game/my-moves.js) and are already on the floor (`absolute`). `list` is only the ones here. Each is { id, name, beats, colour, make(b) } where b is beats into
 // the move (0 ≤ b < beats) and make returns { root: [x, 0, z], rot, air }.
 // hands: a hand shape (game/fingers.js), or a function (b, side) → [shape, how much].
 // DM.Moves.pose(move, b) puts the feet on the floor and adds `air` (jumps).
@@ -415,6 +415,7 @@
   // ---- Putting a pose on the floor ---------------------------------------------
   let skel = null;
   function grounded(p) {
+    if (p.absolute) return { root: p.root, rot: p.rot };
     if (!skel) skel = DM.Rig.createSkeleton();
     const root = [p.root[0], 0, p.root[2]];
     const out = { root, rot: p.rot };
@@ -437,9 +438,14 @@
   }
 
   const byId = new Map(MOVES.map((m) => [m.id, m]));
+  let made = new Map();
+  let draft = null; // one being made (editors/move-maker.js)
   DM.Moves = {
     list: () => MOVES,
-    get: (id) => byId.get(id) || null,
+    get: (id) => byId.get(id) || made.get(id) || (draft && draft.id === id ? draft : null),
+    setDraft: (move) => (draft = move),
+    setMade: (all) => (made = new Map(all.map((m) => [m.id, m]))),
+    isMade: (id) => /^move-/.test(id), // one of those, whether or not it has been read yet
     IDLE,
     raw,
     pose: (move, b) => grounded(raw(move, b)),

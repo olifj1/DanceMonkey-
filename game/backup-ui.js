@@ -8,7 +8,7 @@
   const B = DM.Backup;
   const day = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
   const size = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`);
-  const NAMES = { dances: ['routine', 'routines'], looks: ['look', 'looks'], lights: ['saved light', 'saved lights'], cameras: ['camera', 'cameras'], clips: ['clip', 'clips'], songs: ['song', 'songs'], clothes: ['3D piece', '3D pieces'], videos: ['video', 'videos'] };
+  const NAMES = { dances: ['routine', 'routines'], looks: ['look', 'looks'], lights: ['saved light', 'saved lights'], cameras: ['camera', 'cameras'], moves: ['move', 'moves'], clips: ['clip', 'clips'], songs: ['song', 'songs'], clothes: ['3D piece', '3D pieces'], videos: ['video', 'videos'] };
   const words = (c) => {
     const w = Object.keys(NAMES).filter((k) => c[k]).map((k) => `${c[k]} ${NAMES[k][c[k] === 1 ? 0 : 1]}`);
     return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0] || 'nothing';

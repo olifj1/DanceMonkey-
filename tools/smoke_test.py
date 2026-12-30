@@ -81,6 +81,8 @@ PAGES = [
     ('songs-portrait', 'play.html?mode=make', 'songs', (390, 844)),
     ('projects', 'play.html?mode=make', 'projects', (390, 844)),
     ('clips', 'play.html?mode=make', 'clips', (844, 390)),
+    ('make-move', 'play.html?mode=play', 'make-move', (390, 844)),
+    ('make-move-landscape', 'play.html?mode=play', 'make-move', (844, 390)),
     ('capture-alone', 'play.html?mode=dance', 'capture-alone', (390, 844)),
     ('capture-alone-landscape', 'play.html?mode=dance', 'capture-alone', (844, 390)),
     ('clip-record', 'play.html?mode=make', 'clip-record', (390, 844)),
@@ -797,6 +799,106 @@ with sync_playwright() as p:
                   and sheet[0] == 'Clip two' and sheet[1] == 2 and watch[0] and '"from":8' in watch[1] and watch[2])
             if not ok:
                 problems.append(f'{name}: clips wrong: {res} {sheet} {watch}')
+        if action == 'make-move':
+            # A mocap clip and one filmed to the song, made into moves: slid, stretched, tapped, tried to the music, kept,
+            # put in a routine, there after a reload, and still dancing with the clip deleted.
+            page.wait_for_timeout(1000)
+            page.evaluate('''async () => {
+                const rec = (name, more) => { const r = new DM.Takes.Recorder(DM.App.skel, { source: more.source });
+                    for (let i = 0; i <= 300; i++) r.add(i / 30, DM.Moves.pose(DM.Moves.get('test.robot'), ((i / 30) * more.bpm) / 60), []);
+                    return Object.assign(r.toTake(name), more.song ? { song: more.song } : {}); };
+                await DM.Takes.save(rec('Mocap', { source: 'bvh', bpm: 100 }));
+                await DM.Takes.save(rec('Filmed', { source: 'live', bpm: 120, song: { id: 'builtin.seize-the-day', start: 8.2 } }));
+                DM.App.emit('takes');
+                DM.Library.open('clips');
+            }''')
+            page.wait_for_timeout(800)
+            page.locator('.take-row', has_text='Mocap').click()
+            page.wait_for_timeout(600)
+            page.get_by_role('button', name='Make a move').click()
+            page.wait_for_function("DM.MoveMaker.state() && DM.Music.looping()", timeout=20000)
+            page.wait_for_timeout(800)
+            page.screenshot(path=os.path.join(OUT, f'{name}-open.png'))
+            made = [page.evaluate("[DM.MoveMaker.state().bpm, DM.MoveMaker.state().beats, DM.MoveMaker.state().lock, DM.MoveMaker.state().front]")]
+            box = page.locator('#clip-strip').bounding_box()
+            y = box['y'] + 50
+            at = "DM.MoveMaker.state().start"
+            before = page.evaluate(at)
+            page.mouse.move(box['x'] + 200, y)
+            page.mouse.down()
+            page.mouse.move(box['x'] + 140, y, steps=4)
+            page.mouse.up()
+            slid = page.evaluate(at)
+            page.mouse.click(box['x'] + box['width'] * 0.7, box['y'] + box['height'] - 10)
+            jumped = page.evaluate(at)
+            made.append([slid > before + 0.3, jumped > slid + 0.5, page.evaluate("DM.Music.playing()")])
+            # Two fingers.
+            page.evaluate('''() => { const c = document.getElementById('clip-strip'), r = c.getBoundingClientRect();
+                const f = (type, id, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x, clientY: r.top + 50, bubbles: true }));
+                f('pointerdown', 11, 100); f('pointerdown', 12, 200); f('pointermove', 12, 220); f('pointerup', 12, 220); f('pointerup', 11, 100); }''')
+            made.append(page.evaluate("DM.MoveMaker.state().bpm"))
+            # Tapping along: on the beats of the clip (100 a minute, from its start).
+            pad = page.locator('#sheet-body .tap-pad')
+            pad.scroll_into_view_if_needed()
+            page.screenshot(path=os.path.join(OUT, f'{name}-tempo.png'))
+            pad.click()
+            page.wait_for_function("DM.App.state.clip && DM.App.state.playing")
+            page.evaluate('''() => { const pad = document.querySelector('#sheet-body .tap-pad');
+                for (let i = 1; i < 9; i++) { DM.App.state.time = i * 0.6; pad.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); } }''')
+            made.append(page.evaluate("(() => { const m = DM.MoveMaker.state(), n = m.start / 0.6; return [m.bpm, m.lock, Math.abs(n - Math.round(n)) < 0.02]; })()"))
+            page.locator('#sheet-body').evaluate("(e) => (e.scrollTop = 0)")
+            page.locator('#sheet-body .chip', has_text='1 bar').first.click()
+            page.click('#maker-play')
+            page.wait_for_function("DM.Music.looping()", timeout=20000)
+            page.wait_for_timeout(2500)
+            made.append(page.evaluate("(() => { const m = DM.MoveMaker.state(), s = DM.App.state; return [m.beats, s.beat >= m.songBeat && s.beat < m.songBeat + 4, m.songBeat]; })()"))
+            page.get_by_role('button', name='Save as a move').click()
+            page.keyboard.type('My robot')
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(600)
+            page.screenshot(path=os.path.join(OUT, f'{name}-saved.png'))
+            page.evaluate("DM.Project.cursor.beat = 16")
+            n = page.evaluate("DM.Project.active().blocks.length")
+            page.locator('.ask').get_by_role('button', name='Add it to my routine').click()
+            page.wait_for_timeout(1200)
+            block = "(() => { const b = DM.Project.active().blocks.find((x) => /^move-/.test(x.moveId)); return b && [b.beat, b.beats, DM.Routines.info(b).name]; })()"
+            made.append([page.evaluate(block), page.evaluate("DM.Project.active().blocks.length") - n, page.evaluate("[DM.Deck.isOpen('routines'), DM.Moves.get('move-draft'), DM.Music.looping()]")])
+            page.screenshot(path=os.path.join(OUT, f'{name}-routine.png'))
+            # The one filmed to the song: its tempo and beats are known, and it's tried where it was danced.
+            page.evaluate("DM.Library.open('clips')")
+            page.wait_for_timeout(600)
+            page.locator('.take-row', has_text='Filmed').click()
+            page.wait_for_timeout(600)
+            page.get_by_role('button', name='Make a move').click()
+            page.wait_for_function("DM.MoveMaker.state()", timeout=20000)
+            page.wait_for_timeout(500)
+            made.append(page.evaluate("(() => { const m = DM.MoveMaker.state(); return [m.bpm, m.lock, m.songBeat, +(8.2 + m.start - 0.491 - m.songBeat / 2).toFixed(3)]; })()"))
+            page.click('#sheet-close')
+            page.wait_for_timeout(300)
+            made.append(page.evaluate("[DM.MoveMaker.state(), DM.App.state.routine, DM.Music.playing()]"))
+            # The clip goes, the move stays; also after a reload.
+            page.evaluate("async () => { for (const t of await DM.Takes.list()) await DM.Clips.remove(t.id); }")
+            page.reload()
+            page.wait_for_timeout(1500)
+            page.evaluate("DM.Library.open('moves')")
+            page.wait_for_timeout(600)
+            page.locator('.tile', has_text='My robot').click()
+            page.wait_for_timeout(500)
+            page.screenshot(path=os.path.join(OUT, f'{name}-library.png'))
+            pose = "async () => { const r = DM.Project.active(), b = r.blocks.find((x) => /^move-/.test(x.moveId)); return JSON.stringify(DM.Routines.sample(r, b.beat + 1).rot) !== JSON.stringify(DM.Routines.sample(r, b.beat + 1.7).rot); }"
+            made.append([page.evaluate(block), page.evaluate(pose), page.evaluate("async () => (await DM.Publish.changes()).filter((c) => c.kind === 'move').map((c) => c.name)"), page.evaluate("async () => (await DM.Backup.now()).moves")])
+            # Deleted: out of the routine too.
+            page.locator('.lights-top').get_by_role('button', name='My robot').click()
+            page.locator('.ask').get_by_role('button', name='Delete').click()
+            page.locator('.ask').get_by_role('button', name='Delete').click()
+            page.wait_for_timeout(500)
+            made.append([page.evaluate(block), page.locator('.tile', has_text='My robot').count()])
+            print(f'{name}: a clip made into a move ->', made)
+            guess = made[0][0]
+            if not (min(abs(guess - k) for k in (50, 100, 200)) < 4) or made[0][1:] != [8, False, True] or made[1] != [True, True, True] or abs(made[2] - guess * 1.2) > 0.3 \
+                    or abs(made[3][0] - 100) > 0.3 or made[3][1:] != [True, True] or made[4] != [4, True, 32] or made[5] != [[16, 8, 'My robot'], 1, [True, None, False]] \
+                    or made[6] != [120, True, 16, 0] or made[7] != [None, None, False] or made[8] != [[16, 8, 'My robot'], True, ['My robot'], 1] or made[9] != [None, 0]:
+                problems.append(f'{name}: making a move wrong: {made}')
         if action == 'capture-alone':
             # From the Routines page, with no routine open: no bars to record to; filmed to a song of its own from the start,
             # until the song ends; the clip belongs to no routine and can start one (camera pretended).
@@ -842,7 +944,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(1200)
             st.append(page.evaluate("[DM.App.state.mode, DM.Project.active().songId, DM.Project.active().blocks.length]"))
             print(f'{name}: Capture on its own ->', st)
-            if st != [['capture', True, 'none'], ['Seize The Day'], False, 0, [1, None, 'builtin.seize-the-day', True, False], ['Watch', 'Make a routine', 'Retake', 'Keep'], [['capture', True, True], 1], ['make', 'builtin.seize-the-day', 1]]:
+            if st != [['capture', True, 'none'], ['Seize The Day'], False, 0, [1, None, 'builtin.seize-the-day', True, False], ['Watch', 'Make a move', 'Make a routine', 'Retake', 'Keep'], [['capture', True, True], 1], ['make', 'builtin.seize-the-day', 1]]:
                 problems.append(f'{name}: Capture on its own wrong: {st}')
         if action == 'clip-record':
             # Clip mode with the loop on bar 2: counts in on the music, records just that bar,
@@ -914,7 +1016,7 @@ with sync_playwright() as p:
             # Deleting a clip takes it out of the dance.
             left = page.evaluate('''async () => { const n = DM.Project.active().blocks.length; const t = (await DM.Takes.list()).find((x) => x.name === 'No music'); await DM.Clips.remove(t.id); return n - DM.Project.active().blocks.length; }''')
             print(f'{name}: retake (takes, blocks, in place, spares) ->', [again[0]] + again[2:], buttons, 'listed', listed, 'added', added, 'after', end, 'taken out', left)
-            if again[0] != 1 or again[1] == old[0] or again[2:] != [1, True, 0] or buttons != ['Watch', 'Retake', 'Keep'] or listed != 1 or not added[0] or added[1] < end or not added[2] or left != 1:
+            if again[0] != 1 or again[1] == old[0] or again[2:] != [1, True, 0] or buttons != ['Watch', 'Make a move', 'Retake', 'Keep'] or listed != 1 or not added[0] or added[1] < end or not added[2] or left != 1:
                 problems.append(f'{name}: retake or library wrong: {again} {buttons} {listed} {added} {left}')
         if action == 'pairing':
             # Two phones: the director shows a QR (read back from its canvas), the camera page opens its link,
@@ -1863,7 +1965,7 @@ with sync_playwright() as p:
             page.screenshot(path=os.path.join(OUT, f'{name}-github.png'))
             app = os.path.join(OUT, 'published')
             shutil.rmtree(app, ignore_errors=True)
-            for f in ('content/dances.json', 'content/shared.js', 'music/library.json', 'wardrobe/library.json'):
+            for f in ('content/dances.json', 'content/shared.js', 'content/moves.json', 'music/library.json', 'wardrobe/library.json'):
                 os.makedirs(os.path.join(app, os.path.dirname(f)), exist_ok=True)
                 shutil.copy(os.path.join(ROOT, f), os.path.join(app, f))
             got.value.save_as(os.path.join(app, got.value.suggested_filename))

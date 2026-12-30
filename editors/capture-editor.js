@@ -500,6 +500,7 @@
         DM.Editors.open('routines');
         if (DM.RoutineEditor) DM.RoutineEditor.showRange(take.clip.from, take.clip.to);
       }),
+      act('Make a move', 'btn', 'scissors', () => DM.MoveMaker.open(take)),
       ...(App.alone() ? [act('Make a routine', 'btn', 'plus', () => {
         stopCamera();
         return DM.Clips.newDance(take);

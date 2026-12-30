@@ -43,7 +43,7 @@
 
   // Keep blocks in order, whole-beat lengths, not overlapping.
   function tidy(r) {
-    r.blocks = (r.blocks || []).filter((b) => DM.Moves.get(b.moveId) || String(b.moveId).startsWith('take:'));
+    r.blocks = (r.blocks || []).filter((b) => DM.Moves.get(b.moveId) || DM.Moves.isMade(String(b.moveId)) || String(b.moveId).startsWith('take:'));
     if (DM.Cues) for (const k of DM.Cues.TRACKS) if (r[k]) r[k] = DM.Cues.tidy(r[k]);
     r.blocks.sort((a, b) => a.beat - b.beat);
     for (let i = 0; i < r.blocks.length; i++) {
@@ -111,6 +111,7 @@
       return { name: t ? t.name : 'Take', colour: '#38bdf8', beats: block.beats, hold: true, take: true };
     }
     const m = DM.Moves.get(block.moveId);
+    if (!m && DM.Moves.isMade(String(block.moveId))) return { name: 'Missing move', colour: '#6b7280', beats: block.beats, hold: true, take: false };
     return m ? { name: m.name, colour: m.colour, beats: m.beats, hold: !!m.hold, take: false } : null;
   }
   // A take's pose for a beat in its block (already on the floor: marked absolute).
@@ -133,6 +134,7 @@
     if (!block.mirror) return p;
     const m = DM.Rig.mirrorPose(p);
     m.air = p.air;
+    m.absolute = p.absolute;
     return m;
   }
   const idle = (beat) => DM.Moves.raw(DM.Moves.IDLE, beat);

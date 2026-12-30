@@ -7,7 +7,7 @@ const { spawnSync } = require('child_process');
 global.window = global;
 window.DM = {};
 const root = path.join(__dirname, '..');
-for (const f of ['engine/math.js', 'engine/rig.js', 'game/publish.js']) (0, eval)(fs.readFileSync(path.join(root, f), 'utf8'));
+for (const f of ['engine/math.js', 'engine/rig.js', 'game/clip-move.js', 'game/publish.js']) (0, eval)(fs.readFileSync(path.join(root, f), 'utf8'));
 let bad = 0;
 const check = (name, ok, more = '') => {
   if (!ok) bad++;
@@ -35,6 +35,9 @@ const mine = {
   outfits: [{ id: 'outfit-1', name: 'Party', picture: 'data:image/jpeg;base64,AAAA', wear: ['builtin.dance-trousers', 'piece-9'], bald: false, colours: { hair: '#112233', skin: null }, paints: { 'builtin.dance-trousers': { colour: '#ff0000', trim: null }, 'piece-9': {} } }],
 };
 const beat = { bpm: 121, offset: 0.5 };
+const b64 = (a) => Buffer.from(new Int16Array(a).buffer).toString('base64');
+const kept = { id: 'move-a1', name: 'Mine', beats: 4, hold: false, colour: '#fb7185', source: 'bvh', bones, frames: 2, root: b64([0, 3600, 0, 40, 3600, 0]), rot: b64([0, 0, 0, 32767, 0, 0, 0, 32767, 0, 0, 0, 32767, 0, 0, 0, 32767]) };
+let shipped = null; // that move, as it is in the app
 let built = []; // the dances in the app
 let dances = [];
 const light = (id) => mine.lights.find((l) => l.id === id);
@@ -49,6 +52,8 @@ Object.assign(DM, {
   },
   StageSetup: { of: (d) => ({ look: d.look, changed: !!d.lighting, lighting: d.lighting || (light(d.look) || { lighting: lighting(1) }).lighting }) },
   Lights: { FIRST: 'neon', list: () => mine.lights, get: (id) => (id === 'neon' ? { id, name: 'Neon', builtIn: true } : light(id) || null), lighting: (id) => light(id).lighting },
+  Moves: { isMade: (id) => /^move-/.test(id) },
+  MyMoves: { ready: null, list: () => [{ id: kept.id, name: kept.name, mine: true }], json: (id) => (id === kept.id ? kept : null), inApp: (id) => (id === kept.id ? shipped : null) },
   Shots: { list: () => mine.shots, get: (id) => (id === 'close' ? { builtIn: true } : mine.shots.find((s) => s.id === id) || null) },
   Dancers: { ready: async () => {}, isShapes: () => false },
   Wardrobe: { list: async () => [], who: () => 'native', get: (id) => pieces[id] || null, outfits: () => ({ list: mine.outfits }), refitted: () => [{ id: 'builtin.dance-trousers', name: 'Dance trousers', fit: { size: 1.1, y: 0.02 }, came: {} }] },
@@ -56,7 +61,7 @@ Object.assign(DM, {
 });
 const dance = {
   id: 'routine-7', name: 'Kitchen dance', songId: 'builtin.seize-the-day', look: 'light-1', dancer: { id: 'outfit-1' },
-  blocks: [{ moveId: 'test.sway', beat: 0, beats: 8, mirror: false }, { moveId: 'take:take-1', beat: 8, beats: 4, takeFrom: 3, bpm: 120, alts: ['take-0'] }],
+  blocks: [{ moveId: 'test.sway', beat: 0, beats: 8, mirror: false }, { moveId: 'take:take-1', beat: 8, beats: 4, takeFrom: 3, bpm: 120, alts: ['take-0'] }, { moveId: 'move-a1', beat: 12, beats: 8, mirror: true }],
   lights: [{ id: 'light-1', beat: 0, beats: 4, fade: 1 }, { id: 'neon', beat: 4, beats: 4, fade: 0 }],
   cams: [{ id: 'shot-1', beat: 0, beats: 4, fade: 0 }, { id: 'close', beat: 4, beats: 4, fade: 0 }],
 };
@@ -64,7 +69,7 @@ const dance = {
 (async () => {
   dances = [dance, { id: 'demo', name: 'Demo', blocks: [] }];
   const all = await DM.Publish.changes();
-  check('what is new is found, the demo isn’t', eq(all.map((i) => i.key), ['dance:routine-7', 'light:light-1', 'light:light-2', 'camera:shot-1', 'look:outfit-1', 'fit:builtin.dance-trousers', 'beat:builtin.seize-the-day']), all.map((i) => i.kind).join());
+  check('what is new is found, the demo isn’t', eq(all.map((i) => i.key), ['dance:routine-7', 'move:move-a1', 'light:light-1', 'light:light-2', 'camera:shot-1', 'look:outfit-1', 'fit:builtin.dance-trousers', 'beat:builtin.seize-the-day']), all.map((i) => i.kind).join());
   all[0].level = 'medium';
 
   // The dance by itself: what only this phone has goes inside it.
@@ -73,7 +78,11 @@ const dance = {
   const text = JSON.stringify(alone.file);
   check('a dance by itself names nothing only this phone knows', !/take-1|take-0|light-1|shot-1|outfit-1|video|picture|landmarks|piece-9/.test(text));
   check('its own lighting, lights and cameras go inside', d.look === 'neon' && d.lighting.ambient === 0.3 && d.lights[0].lighting.ambient === 0.3 && d.lights[0].id === null && d.lights[1].id === 'neon' && d.cams[0].shot.view.dist === 2 && d.cams[1].id === 'close');
-  check('clothes that aren’t in the app stay behind, and it says so', eq(d.dancer.wear, ['builtin.dance-trousers']) && alone.notes.length === 1, alone.notes[0]);
+  check('clothes that aren’t in the app stay behind, and it says so', eq(d.dancer.wear, ['builtin.dance-trousers']) && alone.notes.length === 2, alone.notes[0]);
+  check('a move of its own goes with it, and mocap is pointed out', eq(alone.file.moves, [kept]) && d.blocks[2].moveId === 'move-a1' && alone.notes.some((x) => /mocap/.test(x)));
+  shipped = kept;
+  check('not when the app has it as it is', (await DM.Publish.make([all[0]])).file.moves.length === 0);
+  shipped = null;
   // All of it: the dance names the light, camera and look that go along.
   const { file } = await DM.Publish.make(all);
   const w = file.dances[0];
@@ -96,7 +105,7 @@ const dance = {
 
   // Built into a copy of the app.
   const app = fs.mkdtempSync(path.join(os.tmpdir(), 'dm-publish-'));
-  const FILES = ['content/dances.json', 'content/shared.js', 'music/library.json', 'wardrobe/library.json'];
+  const FILES = ['content/dances.json', 'content/shared.js', 'content/moves.json', 'music/library.json', 'wardrobe/library.json'];
   const fresh = () => FILES.forEach((f) => fs.cpSync(path.join(root, f), path.join(app, f)));
   fresh();
   const now = (f) => fs.readFileSync(path.join(app, f), 'utf8');
@@ -112,6 +121,7 @@ const dance = {
   const inApp = () => {
     (0, eval)(now('content/shared.js'));
     built = read();
+    shipped = JSON.parse(now('content/moves.json')).moves[0] || null;
   };
   let r = bake(file);
   let list = read();
@@ -122,6 +132,7 @@ const dance = {
   check('only the trousers’ line of the wardrobe changed', now('wardrobe/library.json').split('\n').filter((l, i) => l !== lines('wardrobe/library.json')[i]).length === 1);
   inApp();
   check('the lights, camera and look are in the app', eq([DM.Shared.lights.length, DM.Shared.cameras.length, DM.Shared.looks.length], [2, 1, 1]) && DM.Shared.lights[0].lighting.ambient === 0.3);
+  check('and the move', eq(shipped, kept));
   DM.Songs.list = async () => [];
   DM.Wardrobe.refitted = () => [];
   check('then nothing is left to publish', !(await DM.Publish.changes()).length);
@@ -138,16 +149,16 @@ const dance = {
   const took = (await DM.Publish.make([version])).file.dances[0].id;
   version.instead = false;
   check('a version of one that came with the app: in its place, or a new one', took === before[0].id && (await DM.Publish.make([version])).file.dances[0].id === 'dance.routine-7');
-  const less = { ...JSON.parse(JSON.stringify(file)), clips: [], lights: [], cameras: [], looks: [], fits: [], beats: [] };
+  const less = { ...JSON.parse(JSON.stringify(file)), clips: [], moves: [], lights: [], cameras: [], looks: [], fits: [], beats: [] };
   const same = bake(less);
   check('a clip that is in the app already needn’t come again', same.ok && clips().length === 1);
-  less.dances[0].blocks.pop();
+  less.dances[0].blocks.splice(1, 1);
   r = bake(less);
   list = read();
-  check('published again: changed in its place, the old clip gone', r.ok && list.length === before.length + 1 && list[list.length - 1].blocks.length === 1 && !clips().length);
+  check('published again: changed in its place, the old clip gone', r.ok && list.length === before.length + 1 && list[list.length - 1].blocks.length === 2 && !clips().length);
   r = bake({ ...less, dances: [{ ...less.dances[0], id: before[0].id, blocks: before[0].blocks }] });
   check('one that came with the app keeps its place and picture', read()[0].name === 'Kitchen dance' && eq(read()[0].picture, before[0].picture));
-  check('a file from 0.47.0 still works', bake({ format: 'dancemonkey.publish', version: 1, dance: d, clips: file.clips, beat: { songId: 'builtin.seize-the-day', ...beat } }).ok);
+  check('a file from 0.47.0 still works', bake({ format: 'dancemonkey.publish', version: 1, dance: d, clips: file.clips, moves: file.moves, beat: { songId: 'builtin.seize-the-day', ...beat } }).ok);
   const was = FILES.map(now).join();
   const F = (x) => ({ ...file, ...x });
   const wrong = [
@@ -155,6 +166,7 @@ const dance = {
     F({ dances: [{ ...w, songId: 'mine' }] }), F({ dances: [{ ...w, id: 'x/../y' }] }), F({ dances: [{ ...w, blocks: [{ moveId: 'take:pub-0000000000000000', beat: 0, beats: 4 }] }] }),
     F({ lights: [{ ...file.lights[0], lighting: {} }] }), F({ lights: [{ ...file.lights[0], lighting: { ...lighting(1), backdrop: 'url(x)' } }] }), F({ cameras: [{ ...file.cameras[0], how: 'x' }] }),
     F({ looks: [{ ...file.looks[0], picture: 'https://x' }] }), F({ looks: [{ ...file.looks[0], wear: ['piece-9'] }] }), F({ fits: [{ id: 'builtin.dance-trousers', fit: { size: 'big' } }] }), F({ lights: 'x' }),
+    F({ moves: [{ ...kept, id: '../x' }] }), F({ moves: [{ ...kept, rot: 'AAAA' }] }), F({ moves: [], dances: [{ ...w, blocks: [{ moveId: 'move-gone', beat: 0, beats: 4 }] }] }),
   ].map(bake);
   check('wrong files change nothing', wrong.every((x) => !x.ok && !x.said.includes('Traceback')) && FILES.map(now).join() === was, wrong.map((x) => x.said.replace(/^in\.json: |\. Nothing.*$/g, '')).join('; '));
   // Written as it was: putting a dance back as it is changes no line of any file.

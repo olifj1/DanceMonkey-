@@ -82,7 +82,7 @@
     if (!built.length) cards.prepend(el('p', 'dance-none', 'The routines couldn’t be loaded. Check the internet and come back.'));
     scroller.scrollTop = back;
     // Pictures last, one at a time, so the list shows at once.
-    await DM.Dancers.ready();
+    await Promise.all([DM.Dancers.ready(), DM.MyMoves.ready]);
     if (mine !== ticket) return;
     for (const s of shown) {
       await DM.Routines.loadTakes(s.dance);

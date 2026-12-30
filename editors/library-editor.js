@@ -169,6 +169,8 @@
     }));
   }
 
+  App.on((what) => what === 'moves' && DM.Library.isOpen('moves') && DM.Editors.render(true));
+
   const screen = {
     label: 'Library',
     icon: 'folder',
@@ -182,6 +184,13 @@
     },
     render(body) {
       if (tab === 'moves') {
+        const mine = DM.MyMoves.list().filter((m) => m.mine);
+        const on = mine.find((m) => m.id === DM.MovePicker.playing());
+        if (on) {
+          const more = el('div', 'btn-row lights-top');
+          more.append(button(on.name, 'btn', () => DM.MovePicker.menu(on.id), 'more'));
+          body.append(more);
+        } else if (!mine.length) body.append(el('p', 'hint', 'Make your own from a clip: open one in Clips, then “Make a move”.'));
         body.append(DM.MovePicker.tiles(DM.MovePicker.playing(), (m) => {
           DM.MovePicker.play(m.id);
           const top = body.scrollTop;

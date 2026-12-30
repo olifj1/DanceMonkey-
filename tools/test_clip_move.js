@@ -49,7 +49,7 @@ check('its end meets its start', worst < 0.02, worst.toFixed(4));
 check('the clip itself doesn’t', apart(at(7.999), at(0)) > 0.2, apart(at(7.999), at(0)).toFixed(2));
 check('no jump the clip hasn’t got', usual < own * 1.1, `${usual.toFixed(2)}, ${own.toFixed(2)}`);
 const xs = Array.from({ length: 80 }, (_, i) => live(i / 10).root[0]);
-check('it stays in the middle, where the clip wandered', Math.abs(xs.reduce((a, b) => a + b) / 80) < 0.03 && Math.max(...xs) - Math.min(...xs) < 0.25, (Math.max(...xs) - Math.min(...xs)).toFixed(2));
+check('it goes where the clip went', Math.max(...xs) - Math.min(...xs) > 0.35, (Math.max(...xs) - Math.min(...xs)).toFixed(2));
 
 const kept = C.bake(take, how, 'Mine');
 let off = 0;
@@ -60,31 +60,34 @@ take.poses.fill(0);
 check('it doesn’t need the clip any more', apart(C.pose(kept, 1), C.pose(kept, 5)) > 0.1);
 
 const side = clip(1.8);
-check('turned to face the front', Math.abs(C.heading(C.plan(side, { ...how, front: true })(0))) < 0.01 && Math.abs(C.heading(C.plan(side, how)(0))) > 1);
-const end = C.bake(side, { ...how, repeats: false }, 'End');
+const end = C.bake(side, { ...how, repeats: false, centre: true }, 'End');
 check('an ending holds its last pose, and starts in the middle', apart(C.pose(end, 8), C.pose(end, 30)) < 1e-6 && Math.hypot(C.pose(end, 0).root[0], C.pose(end, 0).root[2]) < 0.001);
 check('past the end of the clip, it holds still rather than breaking', Number.isFinite(C.plan(side, { ...how, start: 11 })(7).root[0]));
 
-// Kept nearer the middle: a clip that walks out 1.5 m and back, swaying on every beat.
-const walk = clip(0, 0);
-const stride = 3 + walk.bones.length * 4;
-for (let i = 0; i < walk.times.length; i++) {
-  walk.poses[i * stride] = 1.5 * Math.sin((walk.times[i] / 6) * Math.PI) + 0.06 * Math.sin((walk.times[i] * BPM * 2 * Math.PI) / 60);
-  walk.poses[i * stride + 2] = 0;
-}
-const wide = (fn, n = 8) => {
-  const v = Array.from({ length: n * 20 }, (_, i) => fn(i / 20).root[0]);
-  return Math.max(...v) - Math.min(...v);
-};
-const widths = [1, 0.35, 0].map((roam) => wide(C.plan(walk, { ...how, start: 0, roam })));
-check('moving around: all of it, a little, on the spot (the sway is kept)', widths[0] > 1 && widths[1] < widths[0] * 0.5 && widths[2] < 0.2 && widths[2] > 0.08, widths.map((w) => w.toFixed(2)).join(', '));
-check('and still smooth going round', apart(C.plan(walk, { ...how, roam: 0 })(7.999), C.plan(walk, { ...how, roam: 0 })(0)) < 0.02);
-const calmClip = C.redo(walk, { roam: 0 });
-const inClip = (t) => wide((s) => DM.Takes.sample(t, s), 12);
-check('the clip itself, on the spot', inClip(walk) > 2.5 && inClip(calmClip) < 0.2, inClip(calmClip).toFixed(2));
-check('and put back exactly', C.redo(calmClip, { roam: 1 }).poses.every((v, i) => Math.abs(v - walk.poses[i]) < 1e-6));
+// Put in the middle, facing the front: moved and turned as one, so nothing about the dancing itself changes.
+const aside = clip(1.8, 0.2);
+for (let i = 0, s = 3 + aside.bones.length * 4; i < aside.times.length; i++) aside.poses[i * s] += 0.9;
+const own2 = { ...how, repeats: false };
+const as = C.plan(aside, own2);
+const mid = C.plan(aside, { ...own2, centre: true });
+check('as the clip is, until it is centred', Math.abs(as(0).root[0]) > 0.5 && Math.abs(C.heading(as(0))) > 1.5);
+check('centred, it starts in the middle facing the front', Math.hypot(mid(0).root[0], mid(0).root[2]) < 1e-6 && Math.abs(C.heading(mid(0))) < 0.01);
+const far = (fn, a, b) => Math.hypot(fn(a).root[0] - fn(b).root[0], fn(a).root[2] - fn(b).root[2]);
+check('and travels as far as it was filmed', far(as, 0, 8) > 0.8 && [1, 3, 5, 8].every((b) => Math.abs(far(mid, 0, b) - far(as, 0, b)) < 1e-5), far(mid, 0, 8).toFixed(2));
+check('its limbs the same', Object.keys(as(3).rot).every((k) => k === 'hips' || angle(as(3).rot[k], mid(3).rot[k]) < 1e-3));
+const round = C.plan(aside, { ...how, centre: true });
+check('going round, as filmed until its last beat, then back to the start', far(round, 0, 6.9) > 0.6 && apart(round(5), mid(5)) < 1e-6 && apart(round(7.999), round(0)) < 0.02);
+const walk = clip();
 const slow = C.redo(walk, { speed: 0.5 });
 check('kept at half speed: twice as long, the same poses, and back', Math.abs(slow.duration - walk.duration * 2) < 1e-3 && apart(DM.Takes.sample(slow, 6), DM.Takes.sample(walk, 3)) < 1e-3 && Math.abs(C.redo(slow, { speed: 1 }).duration - walk.duration) < 1e-3);
+// One 0.54.0 kept nearer the middle.
+const kept54 = Object.assign({}, walk, { roam: 0, poses: walk.poses.slice(), path: new Float32Array(walk.times.length * 2) });
+for (let i = 0, s = 3 + walk.bones.length * 4; i < walk.times.length; i++) for (const [k, j] of [[0, 0], [1, 2]]) {
+  kept54.path[i * 2 + k] = walk.poses[i * s + j];
+  kept54.poses[i * s + j] = 0;
+}
+const back54 = C.redo(kept54, { asFilmed: true });
+check('a clip kept nearer the middle by 0.54.0 can be put back', back54.roam === 1 && !back54.path && back54.poses.every((v, i) => v === walk.poses[i]));
 
 const a = C.activity(clip());
 check('how much it moves, from 0 to 1', a.data.length === 360 && Math.max(...a.data) === 1 && Math.min(...a.data) >= 0);

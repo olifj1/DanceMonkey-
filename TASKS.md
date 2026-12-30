@@ -51,11 +51,14 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
-- **0.54.0 mocap speed and moving around:** (open the app twice after merging)
+- **0.55.0 where a move starts:** (open the app twice after merging)
+  1. 61_04 → *Make a move* → pause. Drag the clip, and use the arrows, until the start looks right. *Put in the middle, facing front*. Is it really facing the front?
+  2. *Save as a move*, add it to a routine: does it start there every time?
+  3. A move that travels, with *Repeats* on: is coming back in the last beat all right, or should it do something else?
+- **0.54.0 mocap speed:** (open the app twice after merging)
   1. *Library* → *Clips* → import 61_04 again: it should last about 31 seconds and look right at full speed. Or, on the clip you have: *½ speed* → *Always play this clip at ½ speed*.
-  2. On a clip that wanders: *Moving around the stage* → *A little*, *On the spot*. Do the feet slide too much? Is *A little* about right?
-  3. *Make a move*: is *Speed of the dancer* clear now? Is *Slower* / *Faster* a good size of step?
-  4. A clip already in a routine: change its speed, then play the routine. It should begin at the same pose, slower.
+  2. *Make a move*: is *Speed of the dancer* clear now? Is *Slower* / *Faster* a good size of step?
+  3. A clip already in a routine: change its speed, then play the routine. It should begin at the same pose, slower.
 - **0.53.0 make a move:** (open the app twice after merging; **make a backup first**: this adds a new place to keep things)
   1. *Library* → *Clips* → a clip filmed to a song → *Make a move*. Is it on the beat at once? Drag the strip: it slides by whole beats.
   2. A mocap clip: does the guessed speed look right? Pinch to stretch. Try *Tap along*: is it easy to tap in time?

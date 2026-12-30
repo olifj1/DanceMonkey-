@@ -438,7 +438,7 @@
     async playSong(id) {
       if (DM.Music) DM.Music.pause();
       await App.chooseSong(id || null);
-      DM.Storage.write(PLAY_KEY, { songId: state.songId });
+      DM.Storage.write(PLAY_KEY, { ...DM.Storage.read(PLAY_KEY), songId: state.songId });
       state.playing = true;
       setHint('');
       emit('playing');

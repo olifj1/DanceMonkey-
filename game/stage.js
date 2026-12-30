@@ -147,4 +147,5 @@
 
   DM.Stage = Stage;
   DM.Stage.CYC = CYC;
+  DM.Stage.RING = RING;
 })();

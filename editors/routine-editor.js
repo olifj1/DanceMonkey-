@@ -196,7 +196,9 @@
   // Watching: a countdown in seconds first, to get into place.
   const KEY = 'dancemonkey.play.v1';
   const COUNTS = [0, 3, 5, 10];
+  const keep = (more) => DM.Storage.write(KEY, { ...DM.Storage.read(KEY), version: 1, ...more });
   let countFrom = (DM.Storage.read(KEY) || {}).countdown;
+  let lines = (DM.Storage.read(KEY) || {}).travel !== false; // travel lines on the floor while changing (game/travel-lines.js)
   if (!COUNTS.includes(countFrom)) countFrom = 3;
   const countEl = $('countdown');
   function countIn() {
@@ -369,7 +371,7 @@
       const count = iconButton('timer', countFrom ? `Countdown: ${countFrom} seconds` : 'Countdown: off', () => {
         if (counting) pause();
         countFrom = COUNTS[(COUNTS.indexOf(countFrom) + 1) % COUNTS.length];
-        DM.Storage.write(KEY, { version: 1, countdown: countFrom });
+        keep({ countdown: countFrom });
         tell(countFrom ? `Countdown: ${countFrom} seconds` : 'No countdown');
         DM.Editors.renderBar();
       }, 'btn icon-only' + (countFrom ? ' on' : ''));
@@ -492,6 +494,7 @@
   function tick() {
     raf = requestAnimationFrame(tick);
     if (!routine || !timeEl) return;
+    DM.TravelLines.show(editing && lines && !preview ? routine : null, selected && track === 'moves' ? selected : moveAt(App.state.beat));
     // Looping: back to the start of the range at its end.
     // The music goes round by itself, exactly (DM.Music.setRange); without music, or until that is ready, go back here.
     loopMusic();
@@ -547,7 +550,15 @@
     }, 'magnet');
     snapBtn.id = 'tl-snap';
     snapBtn.setAttribute('aria-label', snap === 4 ? 'Snapping to bars' : 'Snapping to beats');
-    foot.append(snapBtn, add);
+    const travel = iconButton('footprints', lines ? 'Travel lines: on' : 'Travel lines: off', () => {
+      lines = !lines;
+      keep({ travel: lines });
+      tell(lines ? 'Showing where each move goes' : 'Travel lines off');
+      renderFoot();
+    }, 'btn icon-only' + (lines ? ' on' : ''));
+    travel.id = 'tl-travel';
+    travel.setAttribute('aria-pressed', lines ? 'true' : 'false');
+    foot.append(snapBtn, travel, add);
   }
   function render(body) {
     if (!routine) ensureRoutine();
@@ -578,6 +589,7 @@
       App.emit('project');
     }
     await DM.Routines.loadTakes(r);
+    DM.TravelLines.forget();
     if (!active || routine !== r) return; // another screen has the music now
     await App.chooseDance('routine:' + r.id);
     await App.chooseSong(r.songId || null);
@@ -617,6 +629,7 @@
   }
   function leave() {
     active = false;
+    DM.TravelLines.show(null);
     size();
     pause();
     if (DM.Music) DM.Music.setRange();

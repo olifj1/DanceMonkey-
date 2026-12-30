@@ -1,0 +1,172 @@
+// Travel lines: where each move of a routine takes the dancer, drawn on the floor while a routine is changed. A line in
+// the block's own colour, a dot where the move starts, and dashes where the dancer is pulled from the end of one move to
+// the start of the next. Past the ring a line is red. The move being looked at is bright, the others faint.
+//   DM.TravelLines.show(routine, block)   every frame while they're wanted (null: none); block: the bright one
+//   DM.TravelLines.paths(routine, limit)  the sums: [{ block, colour, line: [{ at: [x, z], out }], start, from }]
+//        in the standard dancer's metres; from: where the dancer is pulled from (null: already there)
+//   DM.TravelLines.furthest(routine)      how far from the middle it goes, in metres
+(function () {
+  const DM = (window.DM = window.DM || {});
+  const STEP = 8; // points a beat
+  const EVEN = 0.5; // beats each side: evens out the sway of the hips, so the line is where the dancer goes
+  const NEAR = 0.05; // metres: closer than this is no pull at all
+
+  // ---- The sums ----------------------------------------------------------------------
+  const kept = new Map(); // a block's own path, by what makes it (dragging it along the song doesn't change it)
+  const forget = () => kept.clear();
+  function own(block) {
+    const key = [block.moveId, block.beats, !!block.mirror, block.takeFrom || 0, block.bpm || 0].join('|');
+    let path = kept.get(key);
+    if (path) return path;
+    const n = Math.max(1, Math.round(block.beats * STEP));
+    const raw = [];
+    for (let i = 0; i <= n; i++) {
+      // Just short of the end, where a repeating move would be back at its start.
+      const { root } = DM.Routines.poseOf(block, block.beat + Math.min((i / n) * block.beats, block.beats - 1e-3));
+      raw.push([root[0], root[2]]);
+    }
+    const most = Math.round(EVEN * STEP);
+    path = raw.map((_, i) => {
+      const w = Math.min(most, i, n - i);
+      const at = [0, 0];
+      for (let k = i - w; k <= i + w; k++) {
+        at[0] += raw[k][0] / (2 * w + 1);
+        at[1] += raw[k][1] / (2 * w + 1);
+      }
+      return at;
+    });
+    if (kept.size > 400) forget();
+    kept.set(key, path);
+    return path;
+  }
+  function paths(routine, limit = Infinity) {
+    const out = [];
+    let end = [0, 0]; // where the dancer is: the middle, to begin with and in gaps
+    let beat = 0;
+    const pull = (to) => (Math.hypot(to[0] - end[0], to[1] - end[1]) > NEAR ? end : null);
+    for (const block of routine.blocks) {
+      const info = DM.Routines.info(block);
+      const line = own(block);
+      const gap = block.beat > beat + 1e-6;
+      if (gap && out.length) out[out.length - 1].back = pull([0, 0]) && end;
+      if (gap) end = [0, 0];
+      out.push({ block, colour: info ? info.colour : '#6b7280', start: line[0], from: pull(line[0]), back: null, line: line.map((at) => ({ at, out: Math.hypot(at[0], at[1]) > limit })) });
+      end = line[line.length - 1];
+      beat = block.beat + block.beats;
+    }
+    if (out.length) out[out.length - 1].back = pull([0, 0]) && end; // after the last one, back to the middle
+    return out;
+  }
+  const furthest = (routine) => paths(routine).reduce((m, p) => Math.max(m, ...p.line.map(({ at }) => Math.hypot(at[0], at[1]))), 0);
+
+  // ---- On the floor --------------------------------------------------------------------
+  const LINE = 0.011; // half its width
+  const DOT = 0.045;
+  const RED = '#ff3b4e';
+  const PULL = '#ffffff';
+  const blank = () => ({ positions: [], normals: [], indices: [] });
+  function quad(mesh, a, b, c, d, y) {
+    const n = mesh.positions.length / 3;
+    for (const [x, z] of [a, b, c, d]) mesh.positions.push(x, y, z), mesh.normals.push(0, 1, 0);
+    mesh.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+  // A strip along points, each corner shared by the pieces either side of it.
+  function strip(mesh, points, half, y) {
+    const p = points.filter((a, i) => !i || Math.hypot(a[0] - points[i - 1][0], a[1] - points[i - 1][1]) > 0.002);
+    if (p.length < 2) return;
+    const sides = p.map((a, i) => {
+      const b = p[Math.max(0, i - 1)];
+      const c = p[Math.min(p.length - 1, i + 1)];
+      const long = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1;
+      const s = [(-(c[1] - b[1]) / long) * half, ((c[0] - b[0]) / long) * half];
+      return [[a[0] + s[0], a[1] + s[1]], [a[0] - s[0], a[1] - s[1]]];
+    });
+    for (let i = 1; i < sides.length; i++) quad(mesh, sides[i - 1][0], sides[i][0], sides[i][1], sides[i - 1][1], y);
+  }
+  function dashes(mesh, a, b, y) {
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.round(long / 0.09));
+    const on = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    for (let i = 0; i < n; i++) strip(mesh, [on((i + 0.2) / n), on((i + 0.8) / n)], LINE * 0.7, y);
+  }
+  function dot(mesh, [x, z], r, y) {
+    const c = mesh.positions.length / 3;
+    const N = 24;
+    mesh.positions.push(x, y, z);
+    mesh.normals.push(0, 1, 0);
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      mesh.positions.push(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
+      mesh.normals.push(0, 1, 0);
+      mesh.indices.push(c, c + 1 + i, c + 1 + ((i + 1) % N));
+    }
+  }
+  function meshes(p, y) {
+    const inside = blank();
+    const outside = blank();
+    const pulls = blank();
+    dot(inside, p.start, DOT, y + 0.0015);
+    for (let i = 1, from = 0; i <= p.line.length; i++) {
+      // A run on one side of the ring, up to the first point of the next.
+      if (i < p.line.length && p.line[i].out === p.line[from].out) continue;
+      strip(p.line[from].out ? outside : inside, p.line.slice(from, i + 1).map((v) => v.at), LINE, y);
+      from = i;
+    }
+    if (p.from) dashes(pulls, p.from, p.start, y + 0.0005);
+    if (p.back) dashes(pulls, p.back, [0, 0], y + 0.0005);
+    return [[inside, p.colour], [outside, RED], [pulls, PULL]].filter(([m]) => m.indices.length);
+  }
+
+  let routine = null;
+  let bright = null;
+  let made = null; // { stride, list: [{ block, parts: [{ gpu, colour, pull }] }] }
+  let stale = true;
+  function clear(renderer) {
+    if (made) for (const it of made.list) for (const part of it.parts) renderer.release(part.gpu);
+    made = null;
+  }
+  function draw(renderer) {
+    if (!routine) {
+      if (made) clear(renderer);
+      return;
+    }
+    const App = DM.App;
+    const stride = App.body().stride || 1; // another dancer's steps are longer or shorter
+    if (stale || !made || made.stride !== stride) {
+      clear(renderer);
+      stale = false;
+      made = {
+        stride,
+        list: paths(routine, DM.Stage.RING.r / stride).map((p) => ({
+          block: p.block,
+          parts: meshes(p, 0.006).map(([mesh, colour]) => ({ gpu: renderer.upload(mesh), colour: DM.Renderer.hex(colour), pull: colour === PULL })),
+        })),
+      };
+    }
+    // Side to side the other way when all of it is mirrored; the bright one a hair above the rest.
+    const side = App.state.mirror ? -stride : stride;
+    for (const it of made.list) {
+      const on = it.block === bright;
+      const model = new Float32Array([side, 0, 0, 0, 0, 1, 0, 0, 0, 0, stride, 0, 0, on ? 0.003 : 0, 0, 1]);
+      for (const part of it.parts) renderer.draw(part.gpu, model, part.colour, { unlit: true, receive: false, doubleSided: true, alpha: (on ? 1 : 0.35) * (part.pull ? 0.75 : 1) });
+    }
+  }
+
+  DM.TravelLines = {
+    paths,
+    furthest,
+    forget,
+    show(r, block = null) {
+      if (r !== routine) stale = true;
+      routine = r;
+      bright = block;
+    },
+    shown: () => (routine && made ? made.list.length : 0),
+  };
+  if (!DM.App) return;
+  DM.App.addLayer({ draw });
+  DM.App.on((what) => {
+    if (what === 'moves' || what === 'takes') forget();
+    if (['routines', 'moves', 'takes', 'project'].includes(what)) stale = true;
+  });
+})();

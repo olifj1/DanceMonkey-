@@ -358,6 +358,28 @@ loop their move when longer (stretching is a later option), and placing is tap-a
 (2) Timeline data and playback in Play (no editor yet: a test routine). (3) The timeline strip editor in Make.
 (4) Sections and practice looping. (5) Create mode for the player, with big blocks and a curated move set.
 
+## Travel across the floor (agreed 30 Dec 2026)
+Moves that travel, moves danced on the spot and routines that go somewhere have to work together, and later several dancers round each other. The owner: travel must
+stay possible, and people should have all the options. The idea: **what the body does and where the dancer is are two things.** Before this, every move began from its own fixed place, so the
+dancer was pulled there in half a beat at each join.
+
+How others do it: iClone and Unity's Timeline both line a clip up with the end of the one before it (iClone: position only, or position and direction). Formation planners (StageGo, Choreographic,
+ArrangeUs) have places and paths along the music, but no moves. We join the two.
+
+1. **Travel lines** (0.59.0). Each block's path in its colour, a dot where it starts, the pulls between moves as dashes, red past the ring. Only while changing a routine.
+   Next for them: the same in *Make a move*; a view from above.
+2. **Carry on from here.** Each move, and each time round a repeating one, begins where the last ended. Choices for a block:
+   - *Carry on* (usual): the position carries on; the move still begins facing the front.
+   - *Carry on, turned too*: the direction as well, for a turn that leads into the next move.
+   - *Its own place*: as before.
+   The body still blends over half a beat. Moves keep how far one time round goes; the return in their last beat (`ClipMove.plan`) stops being baked in. Ones joined to their clip can be made again by
+   themselves; older ones have to be made again. Routines from before keep the old way until it's changed, so nothing already made moves.
+3. **Floor marks.** A track beside the moves, like lights and cameras: *be here by this beat*. The middle, or anywhere (dragged on the floor). For each: how long it takes to get there, and how (even; gentle
+   start and stop; early; late). A free curve only if those aren't enough. Between marks the travel is as danced, plus an even share of what's needed to arrive.
+   - Any correction slides the feet. Hide it: move mostly while a foot is off the floor (`FootLock.contacts` knows), and spread it over bars.
+   - Flipping a travelling move brings it back without any sliding: suggest it when a line leaves the ring.
+4. **Several dancers.** Each has its own moves (or shares them) and its own marks; a formation is everyone's marks at one beat. Lines show paths that cross at the same time.
+
 ## Interface (agreed 12 Dec 2026, built in 0.10.0, reworked in 0.11.0)
 One layout for every screen: the dancer keeps the same share of the screen (top in portrait, left in landscape), and the
 deck takes the rest at the same size everywhere — a bar of the screen's main controls, its content, and the navigation:

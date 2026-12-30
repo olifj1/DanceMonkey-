@@ -468,6 +468,20 @@ with sync_playwright() as p:
                 problems.append(f'{name}: timeline play not working: {pl}')
             if action == 'routines':
                 page.click('#tl-play')
+                # Travel lines: one for each block, off and on (kept), and none when only watching.
+                lines = [page.evaluate("DM.TravelLines.shown() === DM.Project.active().blocks.length")]
+                for _ in range(2):
+                    page.click('#tl-travel')
+                    page.wait_for_timeout(300)
+                    lines += [page.evaluate("DM.TravelLines.shown() > 0"), page.evaluate("JSON.parse(localStorage.getItem('dancemonkey.play.v1')).travel")]
+                page.click('#tl-edit')
+                page.wait_for_timeout(500)
+                lines.append(page.evaluate("DM.TravelLines.shown()"))
+                page.click('#tl-edit')
+                page.wait_for_timeout(500)
+                print(f'{name}: travel lines (all, off, on, watching) ->', lines)
+                if lines != [True, False, False, True, True, 0]:
+                    problems.append(f'{name}: travel lines wrong: {lines}')
                 # A new routine from the routine sheet; add a move from the moves sheet; it's saved.
                 page.evaluate("DM.Project.create('Fresh', 'builtin.seize-the-day')")
                 page.wait_for_timeout(1000)

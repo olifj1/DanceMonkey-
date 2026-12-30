@@ -12,6 +12,11 @@
 // earlier takes of the same bit, to swap back. Takes are loaded into a cache first (`loadTakes`);
 // until then a take block shows the bounce.
 //
+// Where a block is danced (`travel`, on the block, or on the routine for all that don't say):
+//   'carry'  from where the last one ended, and each time round from where the one before ended; still facing the front
+//   'turn'   the same, and facing the way the last one ended
+//   'own'    in its own place, coming back to it each time round (routines from before 0.60.0, which have none)
+//
 // Lights along the song are beside the blocks, in `lights` (game/cues.js).
 //
 // Saved in localStorage (dancemonkey.routines.v1): { version: 1, seeded, current, routines: [...] }
@@ -98,7 +103,7 @@
       if (takeCache.has(id)) continue;
       try {
         const t = await DM.Takes.get(id);
-        if (t) takeCache.set(id, t);
+        if (t) takeCache.set(id, t), stale();
       } catch (err) {
         /* a missing take plays as the bounce */
       }
@@ -139,6 +144,76 @@
   }
   const idle = (beat) => DM.Moves.raw(DM.Moves.IDLE, beat);
 
+  // ---- Where the dancer is ----------------------------------------------------------------
+  const modeOf = (routine, block) => block.travel || routine.travel || 'own';
+  // [x, z] turned about the upright, as a turn of the hips is.
+  const swung = ([x, z], a) => (a ? [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)] : [x, z]);
+  // A block's pose on the stage. place: { mode, from: where it starts, start: the same in the move itself, yaw }
+  function inPlace(block, beat, place) {
+    const p = blockRaw(block, beat);
+    if (!place || place.mode === 'own') return p;
+    let at = [p.root[0] - place.start[0], p.root[2] - place.start[1]];
+    let yaw = 0;
+    const move = isTake(block) ? null : DM.Moves.get(block.moveId);
+    if (move && move.travel) {
+      const { step, turn } = move.travel;
+      const b = beat - block.beat;
+      const times = Math.floor(b / move.beats + 1e-9);
+      const k = DM.ClipMove.back(move.beats, b - times * move.beats);
+      const one = block.mirror ? [-step[0], step[1]] : step;
+      const each = place.mode === 'turn' ? (block.mirror ? -turn : turn) : 0;
+      const far = [0, 0];
+      for (let i = 0; i < times; i++) swung(one, i * each).forEach((v, j) => (far[j] += v));
+      const now = swung([at[0] + one[0] * k, at[1] + one[1] * k], times * each);
+      at = [far[0] + now[0], far[1] + now[1]];
+      yaw = each * (times + k);
+    }
+    at = swung(at, place.yaw);
+    yaw += place.yaw;
+    const { q } = DM.Math;
+    const rot = yaw ? { ...p.rot, hips: q.mul(q.axisAngle([0, 1, 0], yaw), p.rot.hips || q.ident()) } : p.rot;
+    return { root: [place.from[0] + at[0], p.root[1], place.from[1] + at[1]], rot, air: p.air, absolute: p.absolute };
+  }
+  // Where every block starts, worked out along the routine and kept until something in it changes.
+  const known = new WeakMap(); // routine -> { sign, places }
+  let stamp = 0;
+  const stale = () => (stamp += 1); // a move or a clip changed
+  function places(routine) {
+    if (!routine.travel && !routine.blocks.some((b) => b.travel && b.travel !== 'own')) return null;
+    let sign = `${stamp} ${routine.travel}`;
+    for (const b of routine.blocks) sign += `|${b.moveId} ${b.beat} ${b.beats} ${b.mirror ? 1 : 0} ${b.travel || ''} ${b.takeFrom || 0} ${b.bpm || 0}`;
+    const had = known.get(routine);
+    if (had && had.sign === sign) return had.places;
+    let here = null; // where the last one ended, and which way it faced
+    let faced = 0;
+    const list = routine.blocks.map((block, i) => {
+      const mode = modeOf(routine, block);
+      const first = blockRaw(block, block.beat);
+      const start = [first.root[0], first.root[2]];
+      const yaw = mode === 'turn' && here ? faced - DM.ClipMove.heading(first) : 0;
+      const place = { mode, from: here || start, start, yaw, rest: null };
+      const end = inPlace(block, block.beat + block.beats, place);
+      here = [end.root[0], end.root[2]];
+      faced = DM.ClipMove.heading(end);
+      // In a gap the dancer waits there, or, as it used to be, goes back to the middle.
+      const next = routine.blocks[i + 1];
+      if (routine.travel && routine.travel !== 'own') place.rest = here;
+      else if (!next || next.beat > block.beat + block.beats) {
+        here = [0, 0];
+        faced = 0;
+      }
+      return place;
+    });
+    known.set(routine, { sign, places: list });
+    return list;
+  }
+  const placed = (routine, i, beat) => inPlace(routine.blocks[i], beat, (places(routine) || [])[i]);
+  function idleAt(place, beat) {
+    const p = idle(beat);
+    if (place) p.root = [p.root[0] + place[0], p.root[1], p.root[2] + place[1]];
+    return p;
+  }
+
   function blendRaw(a, b, t) {
     const out = DM.Rig.blendPoses(a, b, t);
     out.air = (a.air || 0) + ((b.air || 0) - (a.air || 0)) * t;
@@ -163,10 +238,13 @@
   // The pose at `beat`, feet on the floor.
   function sample(routine, beat) {
     const where = at(routine, beat);
-    let p = where.block ? blockRaw(where.block, beat) : idle(beat);
+    const all = places(routine) || [];
+    // Waiting before the first one: where it begins.
+    const rest = (i) => (i < 0 ? all[0] && all[0].mode !== 'own' && all[0].from : all[i] && all[i].rest);
+    let p = where.block ? inPlace(where.block, beat, all[where.index]) : idleAt(rest(where.index), beat);
     const since = beat - where.start;
     if (since < BLEND && (where.prev || where.prevIdle)) {
-      const before = where.prev ? blockRaw(where.prev, beat) : idle(beat);
+      const before = where.prev ? inPlace(where.prev, beat, all[routine.blocks.indexOf(where.prev)]) : idleAt(rest(where.index - 1), beat);
       const t = since / BLEND;
       const k = t * t * (3 - 2 * t);
       // A take is already on the floor: put the other pose on the floor too, then blend.
@@ -206,6 +284,7 @@
       }
     }
     takeCache.set(take.id, take);
+    stale();
     const block = { moveId: 'take:' + take.id, beat: from, beats: to - from, mirror: false, takeFrom, bpm };
     if (alts.length) block.alts = alts;
     kept.push(block);
@@ -249,6 +328,7 @@
       save();
     }
     if (takeCache.has(take.id)) takeCache.set(take.id, take);
+    stale();
   }
   // The names of the dances a take is in ('' if none).
   const usesTake = (id) => load().routines.filter((r) => r.blocks.some((b) => isTake(b) && takeId(b) === id)).map((r) => `“${r.name}”`).join(' and ');
@@ -277,7 +357,7 @@
       save();
     },
     create(name, songId) {
-      const r = { id: newId(), name, songId: songId || null, blocks: [], ...lit() };
+      const r = { id: newId(), name, songId: songId || null, blocks: [], travel: 'carry', ...lit() };
       load().routines.push(r);
       save();
       return r;
@@ -290,7 +370,7 @@
     },
     demo,
     // The demo every phone starts with, never touched.
-    isDemo: (r) => !r.from && !(r.lights || []).length && !(r.cams || []).length && !r.dancer && !r.lighting && JSON.stringify(r.blocks) === JSON.stringify(demo('', r.songId, 200, 1).blocks),
+    isDemo: (r) => !r.from && !r.travel && !(r.lights || []).length && !(r.cams || []).length && !r.dancer && !r.lighting && JSON.stringify(r.blocks) === JSON.stringify(demo('', r.songId, 200, 1).blocks),
     // A copy of a routine (a new project to try things in), saved.
     duplicate(id) {
       const src = load().routines.find((r) => r.id === id);
@@ -330,7 +410,10 @@
     redoneTake,
     takeCache,
     at,
-    poseOf: blockRaw, // a block's own pose at a beat of the song, without what comes before it
+    placed, // a block's pose at a beat of the song, where it's danced, without what comes before it
+    places,
+    modeOf,
+    stale,
     sample,
     length,
   };

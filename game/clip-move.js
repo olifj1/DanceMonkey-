@@ -10,6 +10,10 @@
 //   DM.ClipMove.pose(move, b)          → the pose of a kept move
 //   DM.ClipMove.activity(take)         → { perSecond, data (0 to 1) }: how much the body moves, along the clip
 //   DM.ClipMove.guess(activity)        → a tempo the movement seems to repeat at: only a place to start from
+//        its `travel`: { step: [x, z], turn } how far once through it really goes, and turns (null for an ending). The
+//        dancing itself comes back to its start in its last beat; `back(beats, b)` is how much of the way (0 to 1), so
+//        adding that much of `step` gives the travel as it was filmed (game/routines.js does, for moves that carry on).
+//   DM.ClipMove.find(move, take) → `how` it was made, if it was made from this clip, or null
 //   DM.ClipMove.source(take, how) → where a move came from, to keep with it;  again(source, take) → `how` again
 //   DM.ClipMove.asTake(move, bpm) → a kept move as a clip, to change it when its own clip is gone
 //   DM.ClipMove.redo(take, { speed, asFilmed }) → the clip itself at another speed than it came at, or put back where it went
@@ -52,11 +56,22 @@
     return out;
   }
 
+  const back = (beats, b) => {
+    const lead = Math.min(1, beats / 4);
+    const k = Math.max(0, (b - (beats - lead)) / lead);
+    return k * k * (3 - 2 * k);
+  };
   const wrap = (t, long) => ((t % long) + long) % long;
 
   function plan(take, { start, bpm, beats, repeats = true, centre = false }) {
     const spb = 60 / bpm;
-    const at = (b) => DM.Takes.sample(take, take.round ? wrap(start + b * spb, take.duration) : start + b * spb);
+    const at = (b) => {
+      const t = start + b * spb;
+      if (!take.round) return DM.Takes.sample(take, t);
+      const p = DM.Takes.sample(take, wrap(t, take.duration));
+      const n = Math.floor(t / take.duration);
+      return { root: [p.root[0] + n * take.step[0], p.root[1], p.root[2] + n * take.step[1]], rot: p.rot };
+    };
     const first = at(0);
     const turn = q.axisAngle([0, 1, 0], centre ? -heading(first) : 0);
     // The whole of it is moved and turned as one, so the feet do what they did.
@@ -68,14 +83,17 @@
     };
     // Its last beat turns into what the clip did just before the start, so going round is as smooth as the clip was.
     const lead = Math.min(1, beats / 4);
-    return (b) => {
+    const fn = (b) => {
       if (!repeats) return placed(Math.max(0, Math.min(beats, b)));
       const x = ((b % beats) + beats) % beats;
       const p = placed(x);
       if (x <= beats - lead) return p;
-      const k = (x - (beats - lead)) / lead;
-      return DM.Rig.blendPoses(p, placed(x - beats), k * k * (3 - 2 * k));
+      return DM.Rig.blendPoses(p, placed(x - beats), back(beats, x));
     };
+    const [a, z] = [placed(0), placed(beats)];
+    const turned = take.round ? take.turn : heading(z) - heading(a);
+    fn.travel = repeats ? { step: [z.root[0] - a.root[0], z.root[2] - a.root[2]], turn: Math.atan2(Math.sin(turned), Math.cos(turned)) } : null;
+    return fn;
   }
 
   const whole = (v) => Math.max(-32767, Math.min(32767, Math.round(v)));
@@ -104,7 +122,9 @@
         for (let k = 0; k < 4; k++) rot[(i * bones.length + j) * 4 + k] = whole(r[k] * TURN);
       });
     }
-    return { name, beats, hold: !repeats, source: take.source || 'live', bones, frames, root, rot };
+    const near = (v) => Math.round(v * 1e4) / 1e4;
+    const travel = fn.travel ? { step: fn.travel.step.map(near), turn: near(fn.travel.turn) } : {};
+    return { name, beats, hold: !repeats, source: take.source || 'live', bones, frames, root, rot, ...travel };
   }
 
   function frame(m, i) {
@@ -133,12 +153,67 @@
     const s = 3 + m.bones.length * 4;
     const poses = new Float32Array((steps + 1) * s);
     const duration = (m.beats * 60) / bpm;
+    const step = m.step || [0, 0];
     for (let i = 0; i <= steps; i++) {
       const p = frame(m, i % m.frames);
-      poses.set(p.root, i * s);
+      const k = m.hold ? 0 : back(m.beats, (i / steps) * m.beats);
+      poses.set([p.root[0] + step[0] * k, p.root[1], p.root[2] + step[1] * k], i * s);
       m.bones.forEach((bone, j) => poses.set(p.rot[bone], i * s + 3 + j * 4));
     }
-    return { id: null, name: m.name, source: m.source, bones: m.bones, times: Array.from({ length: steps + 1 }, (_, i) => (i / steps) * duration), poses, duration, round: !m.hold };
+    return { id: null, name: m.name, source: m.source, bones: m.bones, times: Array.from({ length: steps + 1 }, (_, i) => (i / steps) * duration), poses, duration, round: !m.hold, step, turn: m.turn || 0 };
+  }
+
+  // Which part of which clip was this? By the arms, legs and back, which are kept as they were filmed.
+  const LIMBS = ['spine', 'chest', 'upperArm.L', 'upperArm.R', 'lowerArm.L', 'lowerArm.R', 'upperLeg.L', 'upperLeg.R', 'lowerLeg.L', 'lowerLeg.R'];
+  function find(m, take) {
+    if (m.hold || take.times.length < 5) return null;
+    const off = (a, b) => LIMBS.reduce((sum, k) => sum + 1 - Math.abs((a[k] || [0, 0, 0, 1]).reduce((d, v, i) => d + v * (b[k] || [0, 0, 0, 1])[i], 0)), 0);
+    const at = (t) => DM.Takes.sample(take, t).rot;
+    const seen = Array.from(take.times, (t) => at(t));
+    // The places in the clip a frame could be from, the best first (a step danced again and again has several).
+    const where = (i) => {
+      const want = frame(m, i).rot;
+      const d = seen.map((r) => off(want, r));
+      const low = d.map((v, k) => [v, take.times[k]]).filter(([v], k) => v < 0.02 && v <= (d[k - 1] ?? 9) && v <= (d[k + 1] ?? 9));
+      // Not all from one moment, where the dancer holds still.
+      const out = [];
+      for (const [, t] of low.sort((x, y) => x[0] - y[0])) if (out.length < 40 && out.every((o) => Math.abs(o - t) > 0.06)) out.push(t);
+      return out;
+    };
+    // How well all of it fits, up to where its end turns into its start: the mean of what is off. Roughly first (`pose`: the nearest frame).
+    const FEW = 16;
+    const some = Array.from({ length: FEW }, (_, k) => Math.round((k / FEW) * 0.74 * m.frames)).map((i) => [i / m.frames, frame(m, i).rot]);
+    const fit = (start, long, pose) => {
+      if (start < -0.05 || start + long > take.duration + 0.1) return Infinity;
+      return some.reduce((sum, [f, rot]) => sum + off(rot, pose(start + f * long)), 0) / FEW;
+    };
+    const last = seen.length - 1;
+    const rough = (t) => seen[Math.max(0, Math.min(last, Math.round((t / take.duration) * last)))];
+    const mid = Math.floor(m.frames / 2);
+    const halves = where(mid);
+    const tries = [];
+    for (const t0 of where(0)) for (const t1 of halves) {
+      const long = ((t1 - t0) * m.frames) / mid;
+      const bpm = (m.beats * 60) / long;
+      if (bpm > 15 && bpm < 960) tries.push([fit(t0, long, rough), t0, long]);
+    }
+    let best = [Infinity, 0, 0];
+    for (const one of tries.sort((x, y) => x[0] - y[0]).slice(0, 4)) {
+      if (one[0] > 0.3) break;
+      let b = [fit(one[1], one[2], at), one[1], one[2]];
+      for (let by = 0.06; by > 0.0005; by *= 0.8) for (const [x, y] of [[by, 0], [-by, 0], [0, by], [0, -by], [by, -by], [-by, by]]) {
+        const d = fit(b[1] + x, b[2] + y, at);
+        if (d < b[0]) b = [d, b[1] + x, b[2] + y];
+      }
+      if (b[0] < best[0]) best = b;
+      if (best[0] < 1e-4) break;
+    }
+    const [miss, start, long] = best;
+    if (miss > 0.004) return null;
+    const bpm = (m.beats * 60) / long;
+    const a = frame(m, 0);
+    const centre = Math.abs(heading(a) - heading(DM.Takes.sample(take, start))) > 0.02 || Math.hypot(a.root[0], a.root[2]) < 0.005;
+    return { start: Math.max(0, start), bpm, beats: m.beats, repeats: true, centre, lock: false, grid: null, songBeat: 32, song: null };
   }
 
   // How fast the limbs turn and the body travels, 30 times a second, lightly smoothed.
@@ -194,5 +269,5 @@
     return best;
   }
 
-  DM.ClipMove = { ROOT, TURN, plan, bake, pose, activity, guess, heading, redo, source, again, asTake, wrap };
+  DM.ClipMove = { ROOT, TURN, plan, bake, pose, activity, guess, heading, redo, source, again, asTake, wrap, back, find };
 })();

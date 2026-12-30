@@ -18,7 +18,7 @@ Then look at, with real moves to work with: **big buttons for a chosen block** (
 ### Travel across the floor (agreed 30 Dec 2026, comes before the rest of stage 2)
 The whole plan, with the choices people get: `docs/PLAN.md` → *Travel across the floor*.
 1. *Travel lines: done in 0.59.0.* Perhaps also in *Make a move*, and a view from above.
-2. **Carry on from here:** each move, and each repeat, begins where the last one ended (position; position and direction; or its own place, chosen for each block).
+2. *Carry on from here: done in 0.60.0.* Still to come: seeing the travel in *Make a move*, where a repeating move still goes back to its start.
 3. **Floor marks:** a track that says where to be by which beat, how long it takes and how.
 4. **Several dancers,** each with marks of their own: formations. Not before 2 and 3 have been used for real.
 
@@ -58,6 +58,12 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.60.0 moves carry on:** (open the app twice after merging; wait a few seconds the first time, while older moves find their clips)
+  1. Open the routine with the salsa moves, tap its name, turn on *Moves carry on from each other*. Do the lines spread out from move to move? Are the slides gone?
+  2. Tap a block twice → *Where it starts*: try *Carry on, turned too* and *Its own place*.
+  3. A move repeated in a long block: does it go on from where it was each time?
+  4. Flip every other one: does the dancer stay inside the ring?
+  5. A routine left as it was plays as before.
 - **0.59.0 travel lines:** (open the app twice after merging)
   1. *Edit* a routine with moves that travel. Can you see which line belongs to which move? Tap a block: its line goes bright.
   2. Are the white dashes where you saw the big slides?

@@ -689,6 +689,12 @@
             DM.Sheet.setTitle(move ? move.name : 'Missing move', blockSub(block));
           })
         );
+        b.append(chips('Where it starts', [['carry', 'Carry on'], ['turn', 'Carry on, turned too'], ['own', 'Its own place']], DM.Routines.modeOf(routine, block), (v) => {
+          block.travel = v;
+          changed();
+        }));
+        const made = DM.Moves.isMade(block.moveId) && DM.Moves.get(block.moveId);
+        if (made && !made.hold && !made.travel) b.append(el('p', 'hint', 'This move goes back to its start each time round: the clip it was made from isn’t here. Make it again from its clip to let it travel.'));
         const unit = snap === 4 ? 'bar' : 'beat';
         const r = el('div', 'btn-row');
         r.append(
@@ -843,6 +849,14 @@
           }, routine.from ? 'reset' : 'trash')
         );
         b.append(r);
+        b.append(
+          toggle('Moves carry on from each other', !!routine.travel && routine.travel !== 'own', (on) => {
+            if (on) routine.travel = 'carry';
+            else delete routine.travel;
+            changed();
+          }),
+          el('p', 'hint', 'Each move starts where the last one ended, instead of going back to its own place.')
+        );
         b.append(
           chips('Music', [['', 'No music'], ...songs.map((s) => [s.id, s.name])], routine.songId || '', (v) => {
             DM.Project.setSong(v || null);

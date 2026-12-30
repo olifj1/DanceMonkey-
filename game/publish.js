@@ -138,6 +138,7 @@
     const known = named('light', setup.look);
     out.look = known ? setup.look : DM.Lights.FIRST;
     if (setup.changed || !known) out.lighting = setup.lighting;
+    if (dance.travel) out.travel = dance.travel;
     out.blocks = dance.blocks.map((b) => {
       const { alts, ...rest } = copy(b);
       const c = R.isTake(b) && clips.get(R.takeId(b));

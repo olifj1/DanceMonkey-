@@ -468,6 +468,21 @@ with sync_playwright() as p:
                 problems.append(f'{name}: timeline play not working: {pl}')
             if action == 'routines':
                 page.click('#tl-play')
+                # Moves carrying on from each other: off in a routine from before, turned on and off in its sheet; on in a new one.
+                carry = [page.evaluate("DM.Project.active().travel || null")]
+                page.click('#routine-name')
+                page.wait_for_timeout(400)
+                page.locator('#sheet-body label', has_text='Moves carry on').click()
+                page.wait_for_timeout(300)
+                page.screenshot(path=os.path.join(OUT, f'{name}-carry.png'))
+                carry.append(page.evaluate("DM.Project.active().travel || null"))
+                page.locator('#sheet-body label', has_text='Moves carry on').click()
+                carry.append(page.evaluate("DM.Project.active().travel || null"))
+                page.click('#sheet-close')
+                page.wait_for_timeout(400)
+                print(f'{name}: carrying on (before, on, off) ->', carry)
+                if carry != [None, 'carry', None]:
+                    problems.append(f'{name}: carrying on wrong: {carry}')
                 # Travel lines: one for each block, off and on (kept), and none when only watching.
                 lines = [page.evaluate("DM.TravelLines.shown() === DM.Project.active().blocks.length")]
                 for _ in range(2):
@@ -991,6 +1006,14 @@ with sync_playwright() as p:
             if edited != [True, True, [['Another', False], ['My robot', True]], True, [['Another', False], ['My robot', False]], True, [16, 8, 'My robot'], None, True, 2, False]:
                 problems.append(f'{name}: editing a move wrong: {edited}')
             page.evaluate("DM.MyMoves.remove(DM.MyMoves.list()[0].id)")
+            # One from before 0.60.0, not joined to a clip and not knowing how far it travels, finds both in the clips here.
+            page.evaluate('''async () => { const id = DM.MyMoves.list()[0].id, m = DM.MyMoves.record(id); delete m.step; delete m.turn; m.from = null;
+                await DM.DB.tx(['moves'], 'readwrite', (t) => void t.objectStore('moves').put(m)); }''')
+            page.reload()
+            learnt = page.evaluate("async () => { await DM.MyMoves.learnt; const m = DM.MyMoves.record(DM.MyMoves.list()[0].id); return [Array.isArray(m.step), !!m.from, !!DM.Moves.get(m.id).travel]; }")
+            print(f'{name}: an older move finds its clip ->', learnt)
+            if learnt != [True, True, True]:
+                problems.append(f'{name}: an older move did not find its clip: {learnt}')
             # The clip goes, the move stays; also after a reload.
             page.evaluate("async () => { for (const t of await DM.Takes.list()) await DM.Clips.remove(t.id); }")
             page.reload()

@@ -44,12 +44,13 @@
     const r = DM.Routines.create(dance.name, dance.songId);
     r.from = dance.id;
     r.look = dance.look; // the same stage
-    for (const k of ['blocks', ...DM.Cues.TRACKS, 'lighting', 'dancer']) if (dance[k]) r[k] = JSON.parse(JSON.stringify(dance[k]));
+    delete r.travel; // as the dance has it
+    for (const k of ['blocks', ...DM.Cues.TRACKS, 'lighting', 'dancer', 'travel']) if (dance[k]) r[k] = JSON.parse(JSON.stringify(dance[k]));
     DM.Routines.save();
     return r;
   }
 
-  const KEEP = ['blocks', ...DM.Cues.TRACKS, 'look', 'lighting', 'songId', 'name', 'dancer'];
+  const KEEP = ['blocks', ...DM.Cues.TRACKS, 'look', 'lighting', 'songId', 'name', 'dancer', 'travel'];
   const sign = (r, keep = KEEP) => JSON.stringify(keep.map((k) => (Array.isArray(r[k]) && !r[k].length ? null : r[k] || null)));
   async function untouched(dance) {
     if (dance.builtIn) return true;

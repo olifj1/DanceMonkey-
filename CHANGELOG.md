@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.60.0 — 30 December 2026 (moves carry on from each other)
+- **Moves carry on:** each move starts where the last one ended, and each repeat where the one before ended, so there is no slide back. On in new routines. In a routine you already have, tap its name and turn on *Moves carry on from each other*; until then it plays just as before.
+- **For each block, *Where it starts*:** *Carry on*, *Carry on, turned too* (it also faces the way the last one ended) or *Its own place* (as before).
+- **Moves know how far they travel.** Ones you made before find it in the clip they came from, if that's still here; the ones that weren't joined to their clip are joined to it as well.
+- The travel lines follow, and the dashes now show the pulls that are left: to a block that keeps its own place.
+
 ## 0.59.0 — 30 December 2026 (travel lines)
 - **While changing a routine, the floor shows where each move goes:** a line in the block's colour with a dot where it starts. The move you're on is bright, the others faint.
 - **White dashes** show where the dancer is pulled from the end of one move to the start of the next. **Red** is past the ring.

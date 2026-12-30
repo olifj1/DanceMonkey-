@@ -2,6 +2,7 @@
 // (content/moves.json, written by tools/bake_dance.py). Each holds its own copy of the movement: what happens to the clip
 // it was made from doesn't touch it. DM.Moves.get finds them all; routines use them like any other move.
 //
+//   await DM.MyMoves.learnt       older ones know how far they travel (see `learn`)
 //   await DM.MyMoves.ready        they are read (a routine's block with one that isn't yet plays as the bounce)
 //   DM.MyMoves.list()             [{ id 'move-…', name, beats, colour, hold, mine, app }]: the player's own first.
 //                                 mine: kept on this phone; app: it came with the app too, so there is one to go back to
@@ -31,13 +32,14 @@
   };
   const from64 = (t) => new Int16Array(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)).buffer);
   const FIELDS = ['id', 'name', 'beats', 'hold', 'colour', 'source', 'bones', 'frames'];
-  const asJson = (m) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, m[k]])), root: as64(m.root), rot: as64(m.rot) });
+  const asJson = (m) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, m[k]])), ...(m.step ? { step: m.step, turn: m.turn || 0 } : {}), root: as64(m.root), rot: as64(m.rot) });
   const read = (j) => ({ ...j, root: from64(j.root), rot: from64(j.rot) });
 
   // As DM.Moves wants them.
-  const asMove = (m) => ({ id: m.id, name: m.name, beats: m.beats, colour: m.colour, hold: m.hold, make: (b) => Object.assign(DM.ClipMove.pose(m, b), { air: 0, absolute: true }) });
+  const asMove = (m) => ({ id: m.id, name: m.name, beats: m.beats, colour: m.colour, hold: m.hold, travel: m.step ? { step: m.step, turn: m.turn || 0 } : null, make: (b) => Object.assign(DM.ClipMove.pose(m, b), { air: 0, absolute: true }) });
   function tell() {
     DM.Moves.setMade([...app, ...mine].map(asMove)); // the player's own version wins
+    if (DM.Routines) DM.Routines.stale();
     emit();
   }
 
@@ -56,7 +58,41 @@
   const put = (m) => tx(['moves'], 'readwrite', (t) => void t.objectStore('moves').put(m));
   const users = (id) => DM.Routines.list().filter((r) => r.blocks.some((b) => b.moveId === id));
 
+  // Moves from before 0.60.0 don't know how far they travel (`step` missing). Their clip does: the one they are joined to, or
+  // the one they turn out to be from. The dancing stays as it was, unless it was made when travel was still evened out
+  // (before 0.55.0). null: not found, and not looked for again.
+  async function learn() {
+    await ready;
+    const old = mine.filter((m) => !m.hold && m.step === undefined);
+    if (!old.length) return;
+    const clips = await DM.Takes.list();
+    const left = new Set(old);
+    for (const c of clips) {
+      const mayBe = [...left].filter((m) => !m.from || m.from.clip === c.id);
+      if (!mayBe.length) continue;
+      const take = await DM.Takes.get(c.id).catch(() => null);
+      if (!take) continue;
+      for (const m of mayBe) {
+        const how = m.from ? DM.ClipMove.again(m.from, take) : DM.ClipMove.find(m, take);
+        if (!how) continue;
+        const again = DM.ClipMove.bake(take, how, m.name);
+        const same = again.frames === m.frames && again.root.every((v, i) => Math.abs(v - m.root[i]) < 300);
+        Object.assign(m, same ? { step: again.step, turn: again.turn } : again, { from: m.from || DM.ClipMove.source(take, how) });
+        left.delete(m);
+        await put(m);
+      }
+      await new Promise((r) => setTimeout(r)); // the screen goes first
+    }
+    for (const m of left) {
+      m.step = null;
+      await put(m);
+    }
+    tell();
+  }
+  const learnt = new Promise((r) => setTimeout(r, 1500)).then(learn).catch((err) => console.warn('Moves', err));
+
   DM.MyMoves = {
+    learnt,
     ready,
     list: () => [
       ...mine.map((m) => ({ m, mine: true, app: !!built(m.id) })),

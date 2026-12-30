@@ -168,6 +168,14 @@
       },
       render(b) {
         const player = el('div', 'take-player');
+        // Mocap files can say the wrong speed: what looks right here can be made the clip's own.
+        const keep = t.source === 'bvh' && !t.songId ? button('', 'btn wide', () => redo(t, { speed: (t.speed || 1) * App.state.speed })) : null;
+        const showKeep = () => {
+          if (!keep) return;
+          keep.hidden = App.state.speed === 1;
+          DM.UI.setText(keep, `Always play this clip at ${App.state.speed === 0.5 ? '½' : '¾'} speed`);
+        };
+        showKeep();
         const line = el('div', 'take-line');
         line.append(playBtn, scrub);
         player.append(line, clock);
@@ -175,13 +183,18 @@
         b.append(
           DM.UI.seg([[0.5, '½ speed'], [0.75, '¾ speed'], [1, 'Full speed']], App.state.speed, (val) => {
             App.setSpeed(Number(val));
+            showKeep();
             if (DM.Music) DM.Music.setRate(App.state.speed);
           }, 'Speed'),
+          ...(keep ? [keep] : []),
           toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
         );
         b.append(button('Make a move', 'btn primary wide', () => DM.MoveMaker.open(t), 'scissors'));
         if (App.alone()) b.append(button('Make a routine with it', 'btn wide', () => newDance(t), 'plus'));
         else b.append(button('Add to my routine', 'btn wide', () => addToRoutine(t), 'plus'));
+        b.append(section('Moving around the stage'),
+          DM.UI.chips(null, [[1, 'As filmed'], [0.35, 'A little'], [0, 'On the spot']], t.roam ?? 1, (val) => redo(t, { roam: Number(val) })));
+        if ((t.speed || 1) !== 1) b.append(section('Its speed'), el('p', 'hint', `Kept at ${Math.round(t.speed * 100)}% of the speed it came at.`), button('Back to how it came', 'btn wide', () => redo(t, { speed: 1 }), 'refresh'));
         b.append(section('This clip'));
         const r = el('div', 'btn-row');
         r.style.marginTop = '0';
@@ -242,6 +255,22 @@
     });
     tick();
     if (autoplay) playTake();
+  }
+
+  // Change the clip itself. It changes wherever it's used; moves already made from it don't.
+  async function redo(t, how) {
+    const take = await DM.Takes.get(t.id);
+    if (!take) return;
+    const done = DM.ClipMove.redo(take, how);
+    await DM.Takes.save(done);
+    DM.Routines.redoneTake(done, done.duration / take.duration);
+    Object.assign(t, { speed: done.speed, roam: done.roam, duration: done.duration });
+    if (how.speed) {
+      DM.Sheet.close();
+      App.setSpeed(1);
+      await takeSheet(t, true);
+    } else if (watching && watching.take === t) App.state.clip = done;
+    App.emit('takes');
   }
 
   function videoSheet(v) {

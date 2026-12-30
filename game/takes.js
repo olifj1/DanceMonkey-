@@ -10,7 +10,8 @@
 //     times     Float32Array, seconds from the start, one per frame
 //     poses     Float32Array, per frame: root x, y, z then x, y, z, w per bone
 //     landmarks Float32Array, per frame: 33 × (x, y, z, visibility), MediaPipe axes, unsmoothed
-//     duration  seconds }
+//     duration  seconds,
+//     speed     how fast it was kept, against how it came (1 if missing); roam, path: see `redo` in game/clip-move.js }
 // 'takeInfo' holds the small fields only, for quick listing.
 //
 // Takes made from a video ('source' 'video') also have videoId: the filmed
@@ -36,6 +37,8 @@
     projectId: take.projectId || null,
     clip: take.clip || null,
     head: take.head || 1,
+    speed: take.speed || 1,
+    roam: take.roam ?? 1,
   });
 
   const Takes = {

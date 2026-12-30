@@ -708,6 +708,9 @@ button.row:active { background: var(--surface-3); }
 .maker-line .btn.primary:not(.round) { flex: 1; margin: 0; }
 #sheet-body .tap-row { margin-top: 10px; }
 .tap-row { display: flex; gap: 8px; align-items: stretch; }
+.maker-speed { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
+.maker-speed .btn { flex: 1; min-width: 0; margin: 0; padding: 0 8px; }
+.maker-speed .big-number { min-width: 84px; font-size: 30px; text-align: center; }
 .tap-pad {
   flex: 1;
   min-height: 64px;

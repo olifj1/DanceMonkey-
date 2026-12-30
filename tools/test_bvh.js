@@ -33,9 +33,13 @@ const bvh = DM.BVH.parse(fs.readFileSync(file, 'utf8'));
 check(bvh.frameCount > 0 && bvh.joints.length > 10, 'parsed');
 const take = DM.BVH.toTake(bvh, skel, path.basename(file, '.bvh'));
 const ms = Date.now() - t0;
+const each = DM.BVH.frameTime(bvh, path.basename(file, '.bvh'));
 console.log(`${path.basename(file)}: ${bvh.joints.length} joints, ${bvh.frameCount} frames at ${Math.round(1 / bvh.frameTime)} fps -> take of ${take.times.length} frames, ${take.duration.toFixed(1)} s, in ${ms} ms`);
 
-check(take.times.length >= bvh.frameCount / Math.round(1 / bvh.frameTime / 30) - 1, 'about 30 frames a second');
+check(take.times.length >= bvh.frameCount / Math.round(1 / each / 30) - 1, 'about 30 frames a second');
+// Subjects 60 and 61 say 120 frames a second but were captured at 60; other names and rates are left alone.
+check(['60_01', '61_04', '61_04 2', 'cmu_60_01_start'].every((n) => DM.BVH.frameTime({ frameTime: 1 / 120 }, n) === 1 / 60), 'the real speed of files that say the wrong one');
+check(['62_01', '160_01', '61_041', 'dance', ''].every((n) => DM.BVH.frameTime({ frameTime: 1 / 120 }, n) === 1 / 120) && DM.BVH.frameTime({ frameTime: 1 / 60 }, '61_04') === 1 / 60, 'other files as they say');
 check(take.poses.every(Number.isFinite), 'no broken numbers in poses');
 check(take.landmarks.every(Number.isFinite), 'no broken numbers in body points');
 
@@ -47,7 +51,7 @@ const pairs = [
   ['upperLeg.L', 'hipL', 'kneeL'], ['lowerLeg.L', 'kneeL', 'ankleL'],
   ['upperLeg.R', 'hipR', 'kneeR'], ['lowerLeg.R', 'kneeR', 'ankleR'],
 ];
-const step = Math.max(1, Math.round(1 / bvh.frameTime / 30));
+const step = Math.max(1, Math.round(1 / each / 30));
 let worst = 0;
 let maxTravel = 0;
 for (let k = 0; k < take.times.length; k++) {

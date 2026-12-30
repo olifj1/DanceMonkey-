@@ -12,7 +12,11 @@
   const LENGTHS = [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars'], [32, '8 bars']];
   const DRAFT = 'move-draft';
   const SIDE = 0.1; // of the strip, each side of the move
-  const clampBpm = (v) => Math.max(40, Math.min(240, v));
+  const SPEEDS = [[0.5, '½×'], [0.75, '¾×'], [1, '1×'], [1.5, '1½×'], [2, '2×']];
+  const songBpm = () => (m.song ? m.song.bpm : 120);
+  // The dancer's speed against the clip's own: the bigger the faster (the clip's tempo, `bpm`, goes the other way).
+  const speed = () => songBpm() / m.bpm;
+  const clampBpm = (v) => Math.max(songBpm() / 4, Math.min(songBpm() * 4, v));
 
   let m = null; // what is being made, while the sheet is open
 
@@ -34,13 +38,26 @@
     draw();
   }
   // Another tempo, around the middle of what is showing.
-  function setBpm(bpm) {
+  // The clip has to be long enough: fewer beats then, or (while pinching) no further.
+  function setBpm(bpm, pinching) {
     const mid = m.start + seconds() / 2;
     m.bpm = clampBpm(bpm);
+    const beats = m.beats;
+    if (pinching) m.bpm = Math.max(m.bpm, (m.beats * 60) / m.take.duration);
+    else while (m.beats > 2 && seconds() > m.take.duration + 0.05) m.beats /= 2;
     m.start = mid - seconds() / 2;
     settle();
     changed();
     showTempo();
+    if (!pinching) showLength();
+    if (m.beats !== beats) {
+      placeMusic();
+      if (m.playing) play();
+    }
+  }
+  function setSpeed(v) {
+    m.known = '';
+    setBpm(songBpm() / v);
   }
 
   // ---- Trying it: the dancer does it round and round, to a song -------------------------
@@ -283,7 +300,7 @@
         m.known = '';
         m.lock = false;
         m.showLock();
-        setBpm(Math.round(from.bpm * (Math.max(20, Math.abs(a.x - b.x)) / from.apart) * 10) / 10);
+        setBpm(Math.round(from.bpm * (Math.max(20, Math.abs(a.x - b.x)) / from.apart) * 10) / 10, true);
       } else if (from.whole) jump(a.x);
       else {
         m.start = from.start - (a.x - from.x) / shape().pps;
@@ -292,6 +309,7 @@
       }
     });
     for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
+      if (fingers.size === 2) showLength();
       fingers.delete(e.pointerId);
       begin();
     });
@@ -300,10 +318,23 @@
   // ---- The sheet ----------------------------------------------------------------------
   function showTempo() {
     if (!m.tempoEl) return;
-    DM.UI.setText(m.tempoEl, String(Math.round(m.bpm * 10) / 10));
-    const times = m.song ? m.song.bpm / m.bpm : 1;
-    const speed = Math.abs(times - 1) < 0.02 ? 'the speed it was filmed' : `${times.toFixed(times < 1.095 && times > 0.905 ? 2 : 1)} times the speed it was filmed`;
-    DM.UI.setText(m.tempoHint, `${m.known} ${m.song ? `With “${m.song.name}” it goes at ${speed}.` : ''}`.trim());
+    const v = speed();
+    DM.UI.setText(m.tempoEl, `${Number(v.toFixed(2))}×`);
+    DM.UI.setText(m.tempoHint, `${m.known} The dancing in the clip is at ${Math.round(m.bpm * 10) / 10} beats a minute${m.song ? `, “${m.song.name}” at ${Math.round(m.song.bpm * 10) / 10}` : ''}.`.trim());
+    m.speeds.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', Math.abs(Number(c.dataset.v) - v) < 0.005));
+  }
+  // The lengths the clip has room for at this speed.
+  function showLength() {
+    if (!m.lengthEl) return;
+    const next = chips('Length', LENGTHS.filter(([n]) => n === m.beats || (n * 60) / m.bpm <= m.take.duration + 0.05), m.beats, (v) => {
+      m.beats = Number(v);
+      placeMusic();
+      settle();
+      changed();
+      if (m.playing) play(); // the music goes round the new length
+    });
+    m.lengthEl.replaceWith(next);
+    m.lengthEl = next;
   }
 
   async function open(info) {
@@ -322,12 +353,15 @@
     m = {
       take, activity, song, songs, songBeat: 0,
       bpm: filmedTo ? filmedTo.bpm : DM.ClipMove.guess(activity),
-      known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: check it by playing, or tap along.',
+      known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: if the steps miss the beat, tap along.',
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
       lock: !!filmedTo,
       start: 0, beats: 8, repeats: true, front: take.source === 'bvh',
+      roam: take.source === 'bvh' && (take.roam ?? 1) === 1 ? 0.35 : 1, // mocap is often danced all over a big room
       playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
     };
+    // A guess can be half or double: the one nearest the clip's own speed.
+    if (!filmedTo) m.bpm = [m.bpm / 2, m.bpm, m.bpm * 2].sort((a, b) => Math.abs(Math.log(songBpm() / a)) - Math.abs(Math.log(songBpm() / b)))[0];
     // The longest up to two bars that the clip has room for.
     const fits = LENGTHS.filter(([n]) => (n * 60) / m.bpm <= take.duration + 0.05).map(([n]) => n);
     m.beats = fits.includes(8) ? 8 : fits[fits.length - 1] || 2;
@@ -393,13 +427,9 @@
     const line = el('div', 'maker-line');
     line.append(m.playBtn, button('Save as a move', 'btn primary', save, 'check'));
     b.append(m.canvas, line, el('p', 'hint', 'Drag to slide the clip under the beats. Pinch to stretch it.'));
-    b.append(chips('Length', LENGTHS.filter(([n]) => n === m.beats || (n * 60) / m.bpm <= m.take.duration + 0.05), m.beats, (v) => {
-      m.beats = Number(v);
-      placeMusic();
-      settle();
-      changed();
-      if (m.playing) play(); // the music goes round the new length
-    }));
+    m.lengthEl = el('div');
+    b.append(m.lengthEl);
+    showLength();
     m.lockEl = toggle('Slide by whole beats', m.lock, (on) => {
       m.lock = on;
       settle();
@@ -408,21 +438,30 @@
     b.append(m.lockEl);
     m.showLock();
 
-    b.append(section('Its tempo'));
-    const big = el('div', 'big-number');
-    m.tempoEl = el('span');
-    big.append(m.tempoEl, el('small', null, 'beats a minute'));
+    b.append(section('Speed of the dancer'));
+    const line2 = el('div', 'maker-speed');
+    m.tempoEl = el('span', 'big-number');
+    m.tempoEl.id = 'maker-speed';
+    const by = (d) => () => setSpeed(Math.max(0.25, Math.min(4, Math.round((speed() + d) * 100) / 100)));
+    line2.append(button('Slower', 'btn', by(-0.02)), m.tempoEl, button('Faster', 'btn', by(0.02)));
+    m.speeds = chips(null, SPEEDS, 0, (v) => setSpeed(Number(v)));
+    b.append(line2, m.speeds, el('p', 'hint', '1× is the speed of the clip.'));
+
+    b.append(section('Moving around the stage'),
+      chips(null, [[1, 'As in the clip'], [0.35, 'A little'], [0, 'On the spot']], m.roam, (v) => {
+        m.roam = Number(v);
+        changed();
+      }),
+      toggle('Start facing the front', m.front, (on) => {
+        m.front = on;
+        changed();
+      }));
+
+    b.append(section('Match the beat'));
     m.tempoHint = el('p', 'hint');
-    const nudge = el('div', 'chips');
-    const to = (fn) => () => {
-      m.known = '';
-      setBpm(Math.round(fn(m.bpm) * 10) / 10);
-    };
-    for (const d of [-1, -0.1, 0.1, 1]) nudge.append(button(`${d > 0 ? '+' : '−'}${Math.abs(d)}`, 'chip', to((v) => v + d)));
-    nudge.append(button('½×', 'chip', to((v) => v / 2)), button('2×', 'chip', to((v) => v * 2)));
     const taps = el('div', 'tap-row');
     taps.append(m.pad);
-    b.append(big, m.tempoHint, nudge, taps);
+    b.append(m.tempoHint, taps);
     showTempo();
 
     b.append(section('More'),
@@ -430,15 +469,11 @@
         m.repeats = on;
         changed();
       }),
-      el('p', 'hint', 'Turn this off for an ending: it’s danced once and holds its last pose.'),
-      toggle('Start facing the front', m.front, (on) => {
-        m.front = on;
-        changed();
-      }));
+      el('p', 'hint', 'Turn this off for an ending: it’s danced once and holds its last pose.'));
     if (m.songs.length > 1) b.append(chips('Try it with', m.songs.map((s) => [s.id, s.name]), m.song && m.song.id, (id) => {
       m.song = m.songs.find((s) => s.id === id);
       placeMusic();
-      showTempo();
+      setBpm(m.bpm);
       play();
     }));
     requestAnimationFrame(draw);
@@ -459,7 +494,7 @@
 
   async function save() {
     const { take } = m;
-    const how = { start: m.start, bpm: m.bpm, beats: m.beats, repeats: m.repeats, front: m.front };
+    const how = { start: m.start, bpm: m.bpm, beats: m.beats, repeats: m.repeats, front: m.front, roam: m.roam };
     const name = await DM.Ask.name({ title: 'Name your move', value: take.name });
     if (!name) return;
     let id;

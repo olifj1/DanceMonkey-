@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.53.0** (see `CHANGELOG.md`).
+Current version: **0.54.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -104,7 +104,7 @@ Current version: **0.53.0** (see `CHANGELOG.md`).
 | `game/music.js` | `DM.Music`: one `<audio>` player (`load`, `play`, `pause`, `seek`, `time`, `setRate`, `setLoop`), and a part repeated exactly (`setRange`, `looping`); event `blocked` |
 | `game/loop-sound.js` | `DM.LoopSound`: a part of a song made ready to repeat: `cut` (to the sample, no click), `stretch` (slower, pitch kept) |
 | `game/moves.js` | `DM.Moves`: the test moves (made in code), `pose(move, b)` (feet on the floor + `air`), `raw`, `grounded`, posing `helpers` |
-| `game/clip-move.js` | `DM.ClipMove`: the sums of making a move from a clip (`plan`, `bake`, `pose`, `activity`, `guess`) |
+| `game/clip-move.js` | `DM.ClipMove`: the sums of making a move from a clip (`plan`, `bake`, `pose`, `activity`, `guess`), and changing a clip's own speed or travel (`redo`) |
 | `game/my-moves.js` | `DM.MyMoves`: the player's own moves and the published ones (`ready`, `list`, `add`, `rename`, `remove`, `uses`, `json`); event `moves` |
 | `game/zip.js` | `DM.Zip`: zip files made and read (`make`, `open`) |
 | `game/backup.js` | `DM.Backup`: everything saved in one file (`make`, `read`, `restore`, `merge`); **a new storage key or store that holds work goes in `KEYS` / `STORES`** |
@@ -319,6 +319,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   joint's turn; index and little finger either side of the hand, on its thumb's side, so palms turn; whole fingers via `bend` when the file has three joints each) and go through `Retargeter`, then root x/z travel is added, centred on the clip's average.
   Resampled to 30 fps. Takes keep `source: 'bvh'`, `sourceFile`, `sourceFps`. No smoothing (mocap is clean).
   The file picker has no `accept` filter because iPhone greys out .bvh files it doesn't recognise.
+- **Wrong speeds:** some CMU files say 120 fps but were captured at 60. `REALLY_60` in `game/bvh.js` lists the subjects checked on the library's own pages (its frame rate column), matched by file name. Add others only once checked.
 - **Mocap licences:** CMU (`mocap.cs.cmu.edu`) is free for research and commercial use. Bandai Namco's set
   (CC BY-NC-ND), Motorica and the Cyprus dance DB are non-commercial: fine to try, never ship. AIST++ needs its
   terms checked before shipping. Built-in content must only use data we may ship.
@@ -448,7 +449,9 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Moves made from clips** (the owner: a saved move is a new thing, not linked to its clip): `ClipMove.plan(take, { start, bpm, beats, repeats, front })` dances straight from the clip while choosing; `bake` copies it (30 a
   second, Int16) into a record with the id `move-…`, kept in the IndexedDB store `moves` and, published, in `content/moves.json`. `DM.Moves.get` finds them; `DM.Moves.list()` is only the ones made in
   code (the demo routine is built from it: don't add to it). They are read a moment after the page opens (`MyMoves.ready`): `tidy` keeps their blocks meanwhile. Their poses are `absolute` (already on the floor).
+  `roam` (0 to 1) is how much travel is kept: what goes is the path averaged over about a beat, so the sway stays. The same for a clip itself: `ClipMove.redo` (`take.path` keeps the original; blocks' `takeFrom` follow a new speed, `Routines.redoneTake`).
   A repeating one has its wander taken out evenly, is centred, and its last beat (or quarter) turns into what the clip did just before the start.
+- **Speed on screen is always the dancer's** (0.54.0, the owner found the clip's tempo confusing): bigger is faster, song's bpm ÷ the clip's `bpm`.
 - **Make a move** (`editors/move-maker.js`): the beats stay put and the clip moves under them: drag = `start`, pinch = `bpm`. `grid` is the time of a beat in the clip, known from its song or from tapping; `lock` slides by whole
   beats. The dancer does `move-draft` round and round to the song through `Music.setRange`. The tempo is guessed from the movement if it isn't known.
 - **Routines** (`game/routines.js`): `{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }`, positions in beats

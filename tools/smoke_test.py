@@ -1012,6 +1012,46 @@ with sync_playwright() as p:
             if edited != [True, True, [['Another', False], ['My robot', True]], True, [['Another', False], ['My robot', False]], True, [16, 8, 'My robot'], None, True, 2, False]:
                 problems.append(f'{name}: editing a move wrong: {edited}')
             page.evaluate("DM.MyMoves.remove(DM.MyMoves.list()[0].id)")
+            # Its path: the end dragged across the floor, saved with it, danced in the routine, and back to as filmed.
+            open_edit()
+            page.click('#maker-play')
+            page.wait_for_timeout(300)
+            spot = "(i) => DM.PathTool.onScreen(DM.PathTool.things().find((t) => t.id === i).at)"
+            view = "JSON.stringify([DM.App.camera.yaw, DM.App.camera.pitch, DM.App.camera.dist])"
+            page.evaluate("DM.App.camera.pitch = 1.2") # looking down, as when placing dots
+            page.wait_for_timeout(600)
+            before = page.evaluate(view)
+            x, y = page.evaluate(spot, 4)
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + 120, y + 10, steps=6)
+            page.mouse.up()
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-path.png'))
+            path = [page.evaluate("DM.PathTool.chosen()"), page.evaluate(view) == before, page.evaluate("DM.MoveMaker.state().playing"),
+                    page.evaluate("(() => { const p = DM.MoveMaker.state().path.points; return p[4].d[0] > 0.1 && Math.abs(p[2].d[0] - p[4].d[0] / 2) < 1e-6; })()")]
+            # A dot taken away, and a tap on the line there gives another.
+            x, y = page.evaluate(spot, 2)
+            page.mouse.click(x, y)
+            page.get_by_role('button', name='Remove this dot').click()
+            path.append(page.evaluate("DM.MoveMaker.state().path.points.length"))
+            page.mouse.click(x, y)
+            path.append(page.evaluate("[DM.MoveMaker.state().path.points.length, DM.PathTool.chosen()]"))
+            page.get_by_role('button', name='Save', exact=True).click()
+            page.locator('.ask').get_by_role('button', name='Change').click()
+            page.wait_for_timeout(500)
+            there = "(() => { const m = DM.MyMoves.list()[0]; const t = DM.Moves.get(m.id).travel; return [!!DM.MyMoves.record(m.id).path, Math.hypot(...t.step) > 0.1, !!DM.MyMoves.json(m.id).path]; })()"
+            path.append(page.evaluate(there))
+            open_edit()
+            path.append(page.evaluate("DM.MoveMaker.state().path.points.at(-1).d[0] > 0.1"))
+            page.get_by_role('button', name='Back to as filmed').click()
+            page.get_by_role('button', name='Save', exact=True).click()
+            page.locator('.ask').get_by_role('button', name='Change').click()
+            page.wait_for_timeout(500)
+            path.append(page.evaluate(there))
+            print(f'{name}: its path ->', path)
+            if path != [4, True, False, True, 4, [5, 2], [True, True, True], True, [False, False, False]]:
+                problems.append(f'{name}: changing a path wrong: {path}')
             # One from before 0.60.0, not joined to a clip and not knowing how far it travels, finds both in the clips here.
             page.evaluate('''async () => { const id = DM.MyMoves.list()[0].id, m = DM.MyMoves.record(id); delete m.step; delete m.turn; m.from = null;
                 await DM.DB.tx(['moves'], 'readwrite', (t) => void t.objectStore('moves').put(m)); }''')

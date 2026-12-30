@@ -40,17 +40,30 @@
   }
   // A pose of the move where it really goes: a repeating one comes back to its start in its last beat, but what it travels
   // is kept with it (DM.ClipMove.plan), and in a routine the next time round goes on from there.
-  function travelled(b) {
-    const p = m.plan(b);
-    if (!m.plan.travel) return p;
-    const k = DM.ClipMove.back(m.beats, b);
-    const [x, z] = m.plan.travel.step;
-    return { root: [p.root[0] + x * k, p.root[1], p.root[2] + z * k], rot: p.rot };
+  const travelled = (b) => m.shaped.real(b);
+  // Its path: as filmed, or changed on the floor (game/path-shape.js). `under` is what that needs of the dancing.
+  const pathOf = () => (m.path && (DM.PathShape.changed(m.path) || m.path.along) ? JSON.parse(JSON.stringify(m.path)) : null);
+  function reshape(under = null) {
+    const { travel } = m.plan;
+    const as = (shape, base) => DM.PathShape.loop({ pose: m.plan, beats: m.beats, hold: !m.repeats, step: travel && travel.step, turn: travel ? travel.turn : 0 }, shape, base);
+    m.shaped = as(m.path, under);
+    const changedIt = !!pathOf();
+    DM.TravelLines.move({ colour: '#38bdf8', beats: m.beats, at: m.shaped.line, even: true, was: changedIt ? m.shaped.base.path : null });
+    if (m.pathBtns) m.pathBtns();
+  }
+  // The dancer at a point of the path, still.
+  function lookAt(b) {
+    stopTapping();
+    if (m.playing) pause();
+    showStart();
+    App.state.beat = m.songBeat + Math.min(m.beats - 0.001, m.shaped.beatAt(b));
   }
   function changed() {
     m.plan = DM.ClipMove.plan(m.take, m);
-    // Where it goes, on the floor.
-    DM.TravelLines.move({ colour: '#38bdf8', beats: m.beats, at: (b) => ((r) => [r[0], r[2]])(travelled(Math.min(b, m.beats - 1e-3)).root) });
+    // Another length: its points stay where they are along it.
+    if (m.pathBeats !== m.beats) for (const list of [m.path.points, m.path.turns, m.path.speeds]) for (const p of list || []) p.b *= m.beats / m.pathBeats;
+    m.pathBeats = m.beats;
+    reshape();
     DM.UI.setText(m.startEl, `${m.start.toFixed(2)} s`);
     draw();
   }
@@ -397,7 +410,7 @@
       known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: if the steps miss the beat, tap along.',
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
       lock: !!filmedTo,
-      start: 0, beats: 8, repeats: true, centre: false,
+      start: 0, beats: 8, repeats: true, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
       playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
     };
     // A guess can be half or double: the one nearest the clip's own speed.
@@ -424,6 +437,12 @@
       Object.assign(m, DM.ClipMove.again(from, take), { known: '' });
       if (was) m.song = was;
     }
+    // The path it was given, if it was.
+    const kept = moveId && DM.MyMoves.record(moveId);
+    if (kept && kept.path) m.path = JSON.parse(JSON.stringify(kept.path));
+    m.pathBeats = kept ? kept.beats : m.beats;
+    if (!kept) m.path = DM.PathShape.fresh(m.beats);
+    else if (!kept.path) m.path = DM.PathShape.fresh(kept.beats);
     placeMusic();
     settle();
 
@@ -460,6 +479,26 @@
       onClose: close,
       render,
     });
+    DM.PathTool.edit({
+      shape: () => m.path,
+      get beats() {
+        return m.beats;
+      },
+      colour: '#38bdf8',
+      filmed: (b) => m.shaped.base.path(b),
+      line: (b) => m.shaped.line(b),
+      path: (b) => m.shaped.path(b),
+      fixed: (i) => i === 0,
+      change() {
+        reshape(m.shaped.base);
+        const p = m.path.points[DM.PathTool.chosen()];
+        if (p) lookAt(p.b);
+      },
+      chose(i, b) {
+        if (i >= 0) lookAt(b);
+        if (m.pathBtns) m.pathBtns();
+      },
+    });
     draw();
     tick();
     play();
@@ -471,6 +510,38 @@
     if (!(m.take.song && m.take.song.id === m.song.id)) m.songBeat = 32;
     const last = Math.floor((((m.song.duration || 60) - m.song.offset) * m.song.bpm) / 60) - m.beats;
     m.songBeat = Math.max(0, Math.min(m.songBeat, Math.floor(last / 4) * 4));
+  }
+
+  // Where it goes: changed on the floor itself (editors/path-tool.js); here is what goes with it.
+  function renderPath(b) {
+    const box = el('div');
+    b.append(section('Path'), el('p', 'hint', 'Drag the big dots on the floor to change where the move goes. Tap one for its handles, or tap the line for another dot.'), box);
+    m.pathBtns = () => {
+      const i = DM.PathTool.chosen();
+      const key = `${i > 0 && i < m.path.points.length - 1} ${!!pathOf()}`;
+      if (box.dataset.key === key) return;
+      box.dataset.key = key;
+      const r = el('div', 'btn-row');
+      if (i > 0 && i < m.path.points.length - 1) r.append(button('Remove this dot', 'btn', () => DM.PathTool.remove(), 'trash'));
+      if (pathOf()) r.append(button('Back to as filmed', 'btn', () => {
+        m.path = { ...DM.PathShape.fresh(m.beats), feet: m.path.feet };
+        DM.PathTool.choose(-1);
+        reshape(m.shaped.base);
+        DM.Sheet.render();
+      }, 'refresh'));
+      box.replaceChildren(...(r.children.length ? [r] : []));
+    };
+    m.pathBtns();
+    b.append(
+      toggle('Turn with the path', !!m.path.along, (on) => {
+        m.path.along = on;
+        reshape(m.shaped.base);
+      }),
+      toggle('Keep the feet on the floor', m.path.feet !== false, (on) => {
+        m.path.feet = on ? undefined : false;
+        reshape(m.shaped.base);
+      })
+    );
   }
 
   function render(b) {
@@ -493,6 +564,7 @@
     showCentre();
     b.append(section('Start frame'), el('p', 'hint', 'Pause to see it.'), start, centre,
       el('p', 'hint', 'The line on the floor is where the move goes. There’s a dot every half beat: the further apart, the faster.'));
+    renderPath(b);
     m.lengthEl = el('div');
     b.append(m.lengthEl);
     showLength();
@@ -550,6 +622,7 @@
     DM.Music.setRange();
     m = null;
     DM.TravelLines.move(null);
+    DM.PathTool.edit(null);
     DM.Moves.setDraft(null);
     App.state.routine = null;
     App.state.clip = null;
@@ -561,7 +634,8 @@
   function ready() {
     const { take } = m;
     const how = { ...m };
-    return () => ({ ...DM.ClipMove.bake(take, how, ''), from: how.record ? null : DM.ClipMove.source(take, how) });
+    const path = pathOf();
+    return () => ({ ...DM.ClipMove.bake(take, how, ''), ...(path ? { path } : {}), from: how.record ? null : DM.ClipMove.source(take, how) });
   }
   async function keep(fn) {
     try {

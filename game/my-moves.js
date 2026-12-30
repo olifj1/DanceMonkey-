@@ -32,11 +32,23 @@
   };
   const from64 = (t) => new Int16Array(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)).buffer);
   const FIELDS = ['id', 'name', 'beats', 'hold', 'colour', 'source', 'bones', 'frames'];
-  const asJson = (m) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, m[k]])), ...(m.step ? { step: m.step, turn: m.turn || 0 } : {}), root: as64(m.root), rot: as64(m.rot) });
+  const asJson = (m) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, m[k]])), ...(m.step ? { step: m.step, turn: m.turn || 0 } : {}), ...(m.path ? { path: m.path } : {}), root: as64(m.root), rot: as64(m.rot) });
   const read = (j) => ({ ...j, root: from64(j.root), rot: from64(j.rot) });
 
-  // As DM.Moves wants them.
-  const asMove = (m) => ({ id: m.id, name: m.name, beats: m.beats, colour: m.colour, hold: m.hold, travel: m.step ? { step: m.step, turn: m.turn || 0 } : null, make: (b) => Object.assign(DM.ClipMove.pose(m, b), { air: 0, absolute: true }) });
+  // As DM.Moves wants them. One whose path was changed (`path`, game/path-shape.js) keeps the dancing as it was filmed and
+  // is bent when it's danced.
+  function bent(m) {
+    let made = null;
+    const it = () => made || (made = DM.PathShape.loop({ pose: (b) => DM.ClipMove.pose(m, b), beats: m.beats, hold: m.hold, step: m.step, turn: m.turn }, m.path));
+    return {
+      id: m.id, name: m.name, beats: m.beats, colour: m.colour, hold: m.hold,
+      get travel() {
+        return m.hold ? null : { step: it().step, turn: it().turn };
+      },
+      make: (b) => Object.assign(it().pose(b), { air: 0, absolute: true }),
+    };
+  }
+  const asMove = (m) => (m.path ? bent(m) : { id: m.id, name: m.name, beats: m.beats, colour: m.colour, hold: m.hold, travel: m.step ? { step: m.step, turn: m.turn || 0 } : null, make: (b) => Object.assign(DM.ClipMove.pose(m, b), { air: 0, absolute: true }) });
   function tell() {
     DM.Moves.setMade([...app, ...mine].map(asMove)); // the player's own version wins
     if (DM.Routines) DM.Routines.stale();

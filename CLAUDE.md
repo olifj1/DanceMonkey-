@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.61.0** (see `CHANGELOG.md`).
+Current version: **0.62.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -124,6 +124,8 @@ Current version: **0.61.0** (see `CHANGELOG.md`).
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`) |
 | `editors/move-picker.js` | `DM.MovePicker`: moves (and clips) to watch her do: `tiles`, `play`, `stop`, the *Try some moves* sheet |
+| `game/path-shape.js` | `DM.PathShape`: a changed path's sums: points, curves, turning along, rotation and speed, planted feet (`loop`, `build`, `fresh`, `follow`) |
+| `editors/path-tool.js` | `DM.PathTool`: dots and handles dragged on the dance floor (`edit(source)`), for a move or a routine |
 | `editors/move-maker.js` | `DM.MoveMaker`: the *Make a move* sheet (`open(take info)`) |
 | `editors/light-cards.js` | `DM.LightCards`: lights as pictures (`grid`), their ⋯ menu, and saving one under a name |
 | `editors/shot-cards.js` | `DM.ShotCards`: cameras as pictures, their menu, saving the view on the screen |
@@ -168,6 +170,7 @@ Current version: **0.61.0** (see `CHANGELOG.md`).
 | `tools/test_beat.js` | Beat finding on made-up drum tracks (and optionally a real file), tap tempo, beat positions |
 | `tools/test_clip_move.js` | Moves made from clips: the right part and speed, smooth going round, kept the same, in a routine, the tempo guess |
 | `tools/test_travel_lines.js` | Travel lines: where blocks go, the pulls between them, what's past the ring |
+| `tools/test_path_shape.js` | Changed paths on real mocap (or a file given): planted feet, no jumps, going round, turning, rotation, speed |
 | `tools/test_carry_on.js` | Moves carrying on from each other (real mocap): no jumps, travel as filmed, turns, flips, gaps, old routines the same; finding an older move's clip |
 | `tools/test_cues.js` | Placing blocks on the lights and camera tracks, how lights blend, what each camera sees |
 | `tools/test_moves.js` | Test moves and routines: valid poses, feet on the floor, clean loops, no jumps, smooth joins, editing |
@@ -486,6 +489,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Carrying on** (0.60.0): `routine.travel` / `block.travel` = `'carry'` | `'turn'` | `'own'` (missing: `'own'`, for routines from before; `Routines.create` sets `'carry'`). `Routines.places` works out where each block starts,
   kept until something changes (call `Routines.stale()` when a move or clip does). A made move's frames come back to its start in the last beat; `step` / `turn` say how far once through really goes, and
   `inPlace` adds that back (`ClipMove.back`). Previews (`beats: 1e9`) have no `travel`, so they stay put. `MyMoves.learn` gives older moves their `step`, from their clip or by finding it (`ClipMove.find`).
+- **A changed path** (`move.path`, 0.62.0): the record keeps the frames as filmed; `PathShape.loop` bends them as they're danced, so nothing is lost. The path is a *difference* (`d`, metres) from the filmed one, so the sway stays.
+  `free` points aren't held, they go along with the others. Feet: `FootLock.contacts` says when one is down; it stays where it is half way through that, and `reach` bends the leg. Fades out by the ends, so joins are as they were. While dots are placed the view keeps still (`state.holdView`).
 - **Cameras** (`routine.cams`, `game/shots.js`): a shot's `view` is measured from the dancer. `DM.Cam.drive` sets the camera every frame while Dance cam is on and the dance has some;
   `App.frontView` is the view for the gaps.
 - **Tracks beside the moves** (`routine.lights`, `routine.cams`): blocks of saved lights and cameras. Placing one cuts back what it covers (moves push along instead); moving moves doesn't move lights, which
@@ -577,7 +582,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
   block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and that a phone with *Shapes* chosen gets the dancer. The `dressing` page checks colours and a piece from the dance list, the cards redrawn, and both kept. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js`, `node tools/test_clip_move.js` (after `clip-move.js` or `my-moves.js`), `node tools/test_loop_sound.js` (after `loop-sound.js`), `node tools/test_travel_lines.js` and `node tools/test_carry_on.js` (after `travel-lines.js`, `clip-move.js` or how blocks join) and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js`, `node tools/test_clip_move.js` (after `clip-move.js` or `my-moves.js`), `node tools/test_loop_sound.js` (after `loop-sound.js`), `node tools/test_travel_lines.js` and `node tools/test_carry_on.js` and `node tools/test_path_shape.js` (after `travel-lines.js`, `clip-move.js` or how blocks join) and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

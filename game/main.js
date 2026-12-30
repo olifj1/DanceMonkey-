@@ -551,9 +551,9 @@
     // The camera keeps the dancer in view as they move about the stage.
     const lightingOpen = dancesLights();
     const hips = mats[skel.index.hips];
-    if (DM.Cam && DM.Cam.drive([hips[12], hips[14]], dt)) {
+    if (!state.holdView && DM.Cam && DM.Cam.drive([hips[12], hips[14]], dt)) {
       // a saved camera has the view (game/cam.js)
-    } else if (!lightingOpen && !camera.goal) {
+    } else if (!lightingOpen && !camera.goal && !state.holdView) {
       camera.follow(hips[12], hips[14], dt);
     }
 

@@ -14,15 +14,17 @@
   // ---- The sums ----------------------------------------------------------------------
   const kept = new Map(); // a block's own path, by what makes it (dragging it along the song doesn't change it)
   const forget = () => kept.clear();
-  function own(block) {
-    const key = [block.moveId, block.beats, !!block.mirror, block.takeFrom || 0, block.bpm || 0].join('|');
+  function own(routine, i) {
+    const block = routine.blocks[i];
+    const { mode, from, yaw } = (DM.Routines.places(routine) || [])[i] || {};
+    const key = [block.moveId, block.beats, !!block.mirror, block.takeFrom || 0, block.bpm || 0, mode, from, yaw].join('|');
     let path = kept.get(key);
     if (path) return path;
     const n = Math.max(1, Math.round(block.beats * STEP));
     const raw = [];
-    for (let i = 0; i <= n; i++) {
+    for (let k = 0; k <= n; k++) {
       // Just short of the end, where a repeating move would be back at its start.
-      const { root } = DM.Routines.poseOf(block, block.beat + Math.min((i / n) * block.beats, block.beats - 1e-3));
+      const { root } = DM.Routines.placed(routine, i, block.beat + Math.min((k / n) * block.beats, block.beats - 1e-3));
       raw.push([root[0], root[2]]);
     }
     const most = Math.round(EVEN * STEP);
@@ -44,17 +46,19 @@
     let end = [0, 0]; // where the dancer is: the middle, to begin with and in gaps
     let beat = 0;
     const pull = (to) => (Math.hypot(to[0] - end[0], to[1] - end[1]) > NEAR ? end : null);
-    for (const block of routine.blocks) {
+    const waits = routine.travel && routine.travel !== 'own'; // in gaps: where the last one ended, not the middle
+    routine.blocks.forEach((block, i) => {
       const info = DM.Routines.info(block);
-      const line = own(block);
-      const gap = block.beat > beat + 1e-6;
+      const line = own(routine, i);
+      const gap = !waits && block.beat > beat + 1e-6;
       if (gap && out.length) out[out.length - 1].back = pull([0, 0]) && end;
       if (gap) end = [0, 0];
+      if (waits && !out.length) end = line[0];
       out.push({ block, colour: info ? info.colour : '#6b7280', start: line[0], from: pull(line[0]), back: null, line: line.map((at) => ({ at, out: Math.hypot(at[0], at[1]) > limit })) });
       end = line[line.length - 1];
       beat = block.beat + block.beats;
-    }
-    if (out.length) out[out.length - 1].back = pull([0, 0]) && end; // after the last one, back to the middle
+    });
+    if (out.length && !waits) out[out.length - 1].back = pull([0, 0]) && end; // after the last one, back to the middle
     return out;
   }
   const furthest = (routine) => paths(routine).reduce((m, p) => Math.max(m, ...p.line.map(({ at }) => Math.hypot(at[0], at[1]))), 0);

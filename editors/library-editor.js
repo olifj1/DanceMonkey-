@@ -188,9 +188,10 @@
         const on = mine.find((m) => m.id === DM.MovePicker.playing());
         if (on) {
           const more = el('div', 'btn-row lights-top');
-          more.append(button(on.name, 'btn', () => DM.MovePicker.menu(on.id), 'more'));
+          more.append(button('Edit', 'btn primary', () => DM.MovePicker.edit(on.id), 'sliders'), button(on.name, 'btn', () => DM.MovePicker.menu(on.id), 'more'));
           body.append(more);
-        } else if (!mine.length) body.append(el('p', 'hint', 'Make your own from a clip: open one in Clips, then “Make a move”.'));
+        } else if (mine.length) body.append(el('p', 'hint', 'Tap one of your moves to watch it, or to edit it.'));
+        else body.append(el('p', 'hint', 'Make your own from a clip: open one in Clips, then “Make a move”.'));
         body.append(DM.MovePicker.tiles(DM.MovePicker.playing(), (m) => {
           DM.MovePicker.play(m.id);
           const top = body.scrollTop;

@@ -99,6 +99,17 @@ const slower = C.redo(src, { speed: 0.5 });
 const twice = C.again(from, slower);
 check('the same move from a clip since kept at half speed', twice.grid === 1.2 && [0, 2.5, 5].every((b) => apart(C.plan(src, left)(b), C.plan(slower, twice)(b)) < 1e-3));
 
+// Its clip gone: the kept move is a clip of its own.
+const alone = C.asTake(kept, 120);
+const whole = { start: 0, bpm: 120, beats: 8, repeats: true };
+const worstOf = (f, g) => Math.max(...Array.from({ length: 80 }, (_, i) => apart(f(i / 10), g(i / 10))));
+check('a move from itself is the same move', Math.abs(alone.duration - 4) < 1e-9 && worstOf(C.plan(alone, whole), (b) => C.pose(kept, b)) < 0.01);
+check('and again once kept', worstOf((b) => C.pose(C.bake(alone, whole, 'Again'), b), (b) => C.pose(kept, b)) < 0.12);
+const later = C.plan(alone, { ...whole, start: 1.5, centre: true });
+check('it can begin anywhere in it, in the middle, and still goes round', worstOf((b) => ({ root: [0, 0, 0], rot: { head: later(b).rot.head } }), (b) => ({ root: [0, 0, 0], rot: { head: C.pose(kept, b + 3).rot.head } })) < 0.01 && Math.hypot(later(0).root[0], later(0).root[2]) < 1e-6 && apart(later(7.999), later(0)) < 0.02);
+const alone2 = C.asTake(end, 120);
+check('an ending too', !alone2.round && worstOf(C.plan(alone2, { ...whole, repeats: false }), (b) => C.pose(end, b)) < 0.01);
+
 const a = C.activity(clip());
 check('how much it moves, from 0 to 1', a.data.length === 360 && Math.max(...a.data) === 1 && Math.min(...a.data) >= 0);
 const g = C.guess(a);

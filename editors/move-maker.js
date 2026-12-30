@@ -1,5 +1,6 @@
 // Making a move from a clip: the sheet *Make a move*, opened from a clip or from the one just filmed.
 //   DM.MoveMaker.open(take info, move id?)     with a move made from that clip: opened as it was left, to change it
+//   DM.MoveMaker.open(null, move id)           the same when that clip is gone: the move itself is what there is to work with
 // The strip shows how much the body moves along the clip, under the beats of the move. The beats stay put: drag to slide
 // the clip under them, pinch to stretch it, and what is between the first and the last beat is the move (so lining up,
 // trimming and tempo are one thing). Under it the whole clip, small: tap or drag there to go somewhere else in it.
@@ -26,6 +27,10 @@
   function settle() {
     const spb = 60 / m.bpm;
     if (m.lock && m.grid !== null) m.start = m.grid + Math.round((m.start - m.grid) / spb) * spb;
+    if (m.take.round) {
+      m.start = DM.ClipMove.wrap(m.start + 1e-6, m.take.duration) - 1e-6;
+      return;
+    }
     const most = Math.max(0, m.take.duration - seconds());
     // Whole beats back inside the clip.
     if (m.lock && m.grid !== null) {
@@ -215,22 +220,24 @@
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#60a5fa';
     const { data, perSecond } = m.activity;
     const long = m.take.duration;
+    const round = m.take.round; // past its end it goes on from its start
     const wave = (from, step, left, right, top, height) => {
       const mid = top + height / 2;
       for (let x = Math.floor(left); x < right; x += 3) {
         const a = Math.floor((from + (x - left) * step) * perSecond);
         const b = Math.max(a + 1, Math.floor((from + (x + 3 - left) * step) * perSecond));
-        if (b <= 0 || a >= data.length) continue;
+        if (!round && (b <= 0 || a >= data.length)) continue;
         let v = 0;
-        for (let i = Math.max(0, a); i < Math.min(data.length, b); i++) v = Math.max(v, data[i]);
+        if (round) for (let i = a; i < b; i++) v = Math.max(v, data[DM.ClipMove.wrap(i, data.length)]);
+        else for (let i = Math.max(0, a); i < Math.min(data.length, b); i++) v = Math.max(v, data[i]);
         const y = Math.max(1, v * (height / 2 - 3));
         g.fillRect(x, mid - y, 2, y * 2);
       }
     };
     // The clip, and the move in it.
     g.fillStyle = 'rgba(255,255,255,0.07)';
-    const c0 = Math.max(0, x0 - m.start * pps);
-    const c1 = Math.min(w, x0 + (long - m.start) * pps);
+    const c0 = round ? 0 : Math.max(0, x0 - m.start * pps);
+    const c1 = round ? w : Math.min(w, x0 + (long - m.start) * pps);
     g.fillRect(c0, RULER, Math.max(0, c1 - c0), bottom - RULER);
     g.fillStyle = `color-mix(in srgb, ${accent} 26%, transparent)`;
     g.fillRect(x0, RULER, x1 - x0, bottom - RULER);
@@ -358,7 +365,12 @@
 
   async function open(info, moveId) {
     if (DM.CaptureEditor) DM.CaptureEditor.stopCamera();
-    const [take, songs] = await Promise.all([DM.Takes.get(info.id), DM.Songs.list().catch(() => [])]);
+    const record = info ? null : DM.MyMoves.record(moveId);
+    if (!info && !record) return;
+    const songs = await DM.Songs.list().catch(() => []);
+    const project = App.alone() ? null : await DM.Project.song().catch(() => null);
+    const usual = project || songs[0] || null;
+    const take = record ? DM.ClipMove.asTake(record, usual ? usual.bpm : 120) : await DM.Takes.get(info.id);
     if (!take || !(take.duration > 0.5)) {
       DM.Ask.card({ title: 'This clip is too short', text: 'A move needs at least half a second.', yes: 'OK', no: 'Close' });
       return;
@@ -367,10 +379,9 @@
     if (DM.MovePicker) DM.MovePicker.stop();
     const activity = DM.ClipMove.activity(take);
     const filmedTo = take.song && songs.find((s) => s.id === take.song.id);
-    const project = App.alone() ? null : await DM.Project.song().catch(() => null);
-    const song = filmedTo || project || songs[0] || null;
+    const song = filmedTo || usual;
     m = {
-      take, activity, song, songs, songBeat: 0,
+      take, activity, song, songs, record, songBeat: 0,
       bpm: filmedTo ? filmedTo.bpm : DM.ClipMove.guess(activity),
       known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: if the steps miss the beat, tap along.',
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
@@ -394,10 +405,12 @@
       m.start = Math.max(0, go / activity.perSecond);
     }
     // A move made from it before: just as it was left.
-    const from = moveId && DM.MyMoves.from(moveId);
+    if (moveId) m.edits = { id: moveId, name: DM.Moves.get(moveId).name };
+    if (record) Object.assign(m, { bpm: songBpm(), grid: 0, lock: false, start: 0, beats: record.beats, repeats: !record.hold });
+    const from = info && moveId && DM.MyMoves.from(moveId);
     if (from) {
       const was = songs.find((s) => s.id === from.song);
-      Object.assign(m, DM.ClipMove.again(from, take), { edits: { id: moveId, name: DM.Moves.get(moveId).name }, known: '' });
+      Object.assign(m, DM.ClipMove.again(from, take), { known: '' });
       if (was) m.song = was;
     }
     placeMusic();
@@ -430,8 +443,8 @@
 
     DM.Sheet.open({
       id: 'make-move',
-      title: from ? 'Edit the move' : 'Make a move',
-      sub: from ? m.edits.name : take.name,
+      title: m.edits ? 'Edit the move' : 'Make a move',
+      sub: m.edits ? m.edits.name : take.name,
       icon: 'scissors',
       onClose: close,
       render,
@@ -452,7 +465,7 @@
   function render(b) {
     const line = el('div', 'maker-line');
     line.append(m.playBtn, button(m.edits ? 'Save' : 'Save as a move', 'btn primary', m.edits ? saveEdit : save, 'check'));
-    b.append(m.canvas, line, el('p', 'hint', 'Drag to slide the clip under the beats. Pinch to stretch it.'));
+    b.append(m.canvas, line, el('p', 'hint', m.record ? 'This move isn’t joined to a clip, so you have just what’s in the move. Drag to choose where it starts.' : 'Drag to slide the clip under the beats. Pinch to stretch it.'));
     const start = el('div', 'maker-speed');
     start.append(iconButton('prev', 'One frame earlier', () => step(-1), 'btn'), m.startEl, iconButton('next', 'One frame later', () => step(1), 'btn'));
     const centre = button('Put in the middle, facing front', 'btn wide', () => {
@@ -486,13 +499,12 @@
     const by = (d) => () => setSpeed(Math.max(0.25, Math.min(4, Math.round((speed() + d) * 100) / 100)));
     line2.append(button('Slower', 'btn', by(-0.02)), m.tempoEl, button('Faster', 'btn', by(0.02)));
     m.speeds = chips(null, SPEEDS, 0, (v) => setSpeed(Number(v)));
-    b.append(line2, m.speeds, el('p', 'hint', '1× is the speed of the clip.'));
+    b.append(line2, m.speeds, el('p', 'hint', m.record ? '1× is as fast as the move is now.' : '1× is the speed of the clip.'));
 
-    b.append(section('Match the beat'));
     m.tempoHint = el('p', 'hint');
     const taps = el('div', 'tap-row');
     taps.append(m.pad);
-    b.append(m.tempoHint, taps);
+    if (!m.record) b.append(section('Match the beat'), m.tempoHint, taps); // a move is on the beat already
     showTempo();
 
     b.append(section('More'),
@@ -502,7 +514,16 @@
       }),
       el('p', 'hint', 'Turn this off for an ending: it’s danced once and holds its last pose.'));
     if (m.songs.length > 1) b.append(chips('Try it with', m.songs.map((s) => [s.id, s.name]), m.song && m.song.id, (id) => {
+      const was = songBpm();
       m.song = m.songs.find((s) => s.id === id);
+      if (m.record) {
+        // A move goes as fast as its song.
+        const k = songBpm() / was;
+        m.take = DM.ClipMove.asTake(m.record, songBpm());
+        m.activity = DM.ClipMove.activity(m.take);
+        m.start /= k;
+        m.bpm *= k;
+      }
       placeMusic();
       setBpm(m.bpm);
       play();
@@ -527,7 +548,7 @@
   function ready() {
     const { take } = m;
     const how = { ...m };
-    return () => ({ ...DM.ClipMove.bake(take, how, ''), from: DM.ClipMove.source(take, how) });
+    return () => ({ ...DM.ClipMove.bake(take, how, ''), from: how.record ? null : DM.ClipMove.source(take, how) });
   }
   async function keep(fn) {
     try {

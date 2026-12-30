@@ -51,8 +51,11 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.57.0 editing older moves:** (open the app twice after merging)
+  1. *Library* → *Moves* → tap one you made before → *Edit*. Slide it to choose where it starts, then *Put in the middle, facing front*, *Save* → *Change*.
+  2. Is it right in a routine that uses it?
 - **0.56.0 editing a move:** (open the app twice after merging)
-  1. Make a new move from a clip and add it to a routine. *Library* → *Moves* → tap it → its name at the top → *Edit*. Is it all as you left it?
+  1. Make a new move from a clip and add it to a routine. *Library* → *Moves* → tap it → *Edit*. Is it all as you left it?
   2. Change the start, *Save* → *Change*. Has it changed in the routine?
   3. *Edit* again → *Save* → *Save as a new move*: are both there?
 - **0.55.0 where a move starts:** (open the app twice after merging)

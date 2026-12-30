@@ -8,6 +8,7 @@
 //   await DM.MyMoves.add(move)    keep one (from DM.ClipMove.bake); returns its id
 //   await DM.MyMoves.replace(id, move)   the same move danced another way: its name, colour and place in routines stay
 //   DM.MyMoves.from(id)           where it was made from (DM.ClipMove.source), or null: made before 0.56.0, or came with the app
+//   DM.MyMoves.record(id)         the player's own, as it's kept
 //   await DM.MyMoves.rename(id, name), remove(id) (also out of the routines, unless the app has one of the same id)
 //   DM.MyMoves.uses(id)           the names of the routines it is in ('' if none)
 //   DM.MyMoves.json(id), read(j)  as text for a file (game/publish.js), and back;  inApp(id): as it is in the app, or null
@@ -78,6 +79,7 @@
       mine[i] = m;
       tell();
     },
+    record: (id) => own(id) || null,
     from: (id) => (own(id) && own(id).from) || null,
     async rename(id, name) {
       const m = own(id);

@@ -495,6 +495,9 @@
     raf = requestAnimationFrame(tick);
     if (!routine || !timeEl) return;
     DM.TravelLines.show(editing && lines && !preview ? routine : null, selected && track === 'moves' ? selected : moveAt(App.state.beat));
+    // Its dots, to drag: of the move chosen, or while paused the one at the playhead.
+    const held = editing && lines && !preview && track === 'moves' && !going() ? selected || moveAt(App.state.beat) : null;
+    if (editing || DM.RoutinePath.state()) DM.RoutinePath.show(routine, held, pathHooks);
     // Looping: back to the start of the range at its end.
     // The music goes round by itself, exactly (DM.Music.setRange); without music, or until that is ready, go back here.
     loopMusic();
@@ -523,11 +526,35 @@
     flow.frame();
   }
 
+  let footFor = '';
+  const pathHooks = {
+    seek,
+    pause: () => going() && pause(),
+    changed: () => changed(),
+    chose() {
+      const d = DM.RoutinePath.dot();
+      const now = d ? `dot ${d.placed}` : '';
+      if (now !== footFor) renderFoot();
+    },
+  };
+
   // ---- The body: the timeline, and under it the routine's name and Add move ------
   const foot = el('div', 'tl-foot');
   function renderFoot() {
     foot.replaceChildren();
     if (!routine) return;
+    // A dot on the floor is chosen.
+    const dot = editing && DM.RoutinePath.dot();
+    footFor = dot ? `dot ${dot.placed}` : '';
+    if (dot) {
+      const back = button('Put this dot back', 'btn routine-name', () => DM.RoutinePath.putBack(), 'refresh');
+      back.id = 'dot-back';
+      back.disabled = !dot.placed;
+      const ok = button('Done', 'btn primary', () => DM.PathTool.choose(-1), 'check');
+      ok.id = 'dot-done';
+      foot.append(back, ok);
+      return;
+    }
     if (selected && blocks().includes(selected)) {
       const move = infoOf(selected);
       const edit = button(`Edit ${move ? move.name : 'block'}`, 'btn routine-name', () => open(selected), 'more');
@@ -630,6 +657,7 @@
   function leave() {
     active = false;
     DM.TravelLines.show(null);
+    DM.RoutinePath.show(null, null);
     size();
     pause();
     if (DM.Music) DM.Music.setRange();
@@ -692,7 +720,9 @@
         b.append(chips('Where it starts', [['carry', 'Carry on'], ['turn', 'Carry on, turned too'], ['own', 'Its own place']], DM.Routines.modeOf(routine, block), (v) => {
           block.travel = v;
           changed();
+          DM.Sheet.render();
         }));
+        DM.RoutinePath.section(b, routine, block, changed);
         const made = DM.Moves.isMade(block.moveId) && DM.Moves.get(block.moveId);
         if (made && !made.hold && !made.travel) b.append(el('p', 'hint', 'This move goes back to its start each time round: the clip it was made from isn’t here. Make it again from its clip to let it travel.'));
         const unit = snap === 4 ? 'bar' : 'beat';

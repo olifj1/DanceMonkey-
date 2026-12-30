@@ -61,7 +61,7 @@ Object.assign(DM, {
 });
 const dance = {
   id: 'routine-7', name: 'Kitchen dance', songId: 'builtin.seize-the-day', look: 'light-1', dancer: { id: 'outfit-1' },
-  blocks: [{ moveId: 'test.sway', beat: 0, beats: 8, mirror: false }, { moveId: 'take:take-1', beat: 8, beats: 4, takeFrom: 3, bpm: 120, alts: ['take-0'] }, { moveId: 'move-a1', beat: 12, beats: 8, mirror: true }],
+  blocks: [{ moveId: 'test.sway', beat: 0, beats: 8, mirror: false, path: { along: true, points: [{ k: 1, at: [0.5, 0.2] }] } }, { moveId: 'take:take-1', beat: 8, beats: 4, takeFrom: 3, bpm: 120, alts: ['take-0'] }, { moveId: 'move-a1', beat: 12, beats: 8, mirror: true }],
   lights: [{ id: 'light-1', beat: 0, beats: 4, fade: 1 }, { id: 'neon', beat: 4, beats: 4, fade: 0 }],
   cams: [{ id: 'shot-1', beat: 0, beats: 4, fade: 0 }, { id: 'close', beat: 4, beats: 4, fade: 0 }],
 };
@@ -153,6 +153,9 @@ const dance = {
   const same = bake(less);
   check('a clip that is in the app already needn’t come again', same.ok && clips().length === 1);
   less.dances[0].blocks.splice(1, 1);
+  const astray = JSON.parse(JSON.stringify(less));
+  astray.dances[0].blocks[0].path.points[0].at = ['x', 1];
+  check('a path that makes no sense is refused', !bake(astray).ok);
   r = bake(less);
   list = read();
   check('published again: changed in its place, the old clip gone', r.ok && list.length === before.length + 1 && list[list.length - 1].blocks.length === 2 && !clips().length);

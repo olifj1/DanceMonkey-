@@ -1,9 +1,11 @@
 // Changing a path on the dance floor: points on a line that are dragged about, the handles of the chosen one, and a tap on
 // the line for another. For a move being made (editors/move-maker.js) and a routine (editors/routine-editor.js).
 //   DM.PathTool.edit(source)   (null: put away) source:
-//      shape()              the shape (game/path-shape.js) with its points, or null; changed in place
+//      shape()              its points may be free or loose (an end nobody moved): both go when it's moved
+//                           the shape (game/path-shape.js) with its points, or null; changed in place
 //      beats, colour        how long it is, and the line's colour
 //      filmed(b), line(b)   where the path was, and is, at beat b (standard metres on the stage)
+//      holds                a new dot is held where it is at once (else it goes along until it's moved)
 //      fixed(i)             a point that stays where it is (it can still be chosen, for its handle)
 //      change(done)         something was changed; done: the finger is off
 //      chose(i, b)          a point was chosen (-1: none)
@@ -129,6 +131,7 @@
       if (held.fixed) return;
       p.d = plus(to, src.filmed(p.b), -1);
       delete p.free;
+      delete p.loose;
       S.follow(points());
       src.change(false);
     } else {
@@ -139,6 +142,7 @@
       const pull = Math.max(0, long - STUB) / long / reach(chosen);
       p.s = plus(v.map((x) => x * pull), wayThere(p.b), -1);
       delete p.free;
+      delete p.loose;
       S.follow(points());
       src.change(false);
     }
@@ -176,7 +180,7 @@
       return;
     }
     const i = l.findIndex((p) => p.b > b);
-    l.splice(i, 0, { b, d: S.curve(S.held(l), b), free: true });
+    l.splice(i, 0, { b, d: S.curve(S.held(l), b), ...(src.holds ? {} : { free: true }) });
     choose(i);
     src.change(true);
   }

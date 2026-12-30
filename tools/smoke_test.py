@@ -83,6 +83,8 @@ PAGES = [
     ('clips', 'play.html?mode=make', 'clips', (844, 390)),
     ('make-move', 'play.html?mode=play', 'make-move', (390, 844)),
     ('make-move-landscape', 'play.html?mode=play', 'make-move', (844, 390)),
+    ('routine-path', 'play.html?mode=play', 'routine-path', (390, 844)),
+    ('routine-path-landscape', 'play.html?mode=play', 'routine-path', (844, 390)),
     ('capture-alone', 'play.html?mode=dance', 'capture-alone', (390, 844)),
     ('capture-alone-landscape', 'play.html?mode=dance', 'capture-alone', (844, 390)),
     ('clip-record', 'play.html?mode=make', 'clip-record', (390, 844)),
@@ -848,6 +850,63 @@ with sync_playwright() as p:
                   and sheet[0] == 'Clip two' and sheet[1] == 2 and watch[0] and '"from":8' in watch[1] and watch[2])
             if not ok:
                 problems.append(f'{name}: clips wrong: {res} {sheet} {watch}')
+        if action == 'routine-path':
+            # Where the moves of a routine go, changed on the floor: an end dragged, kept there when the one before is moved, a dot
+            # tapped onto the line, put back, the block's page, and all of it there after a reload.
+            page.wait_for_timeout(1000)
+            page.evaluate('''() => { const r = DM.Routines.create('Path', 'builtin.seize-the-day');
+                r.blocks = [0, 8, 16].map((beat, i) => ({ moveId: i === 1 ? 'test.step-touch' : 'test.robot', beat, beats: 8, mirror: false }));
+                if (!DM.Moves.get('test.step-touch')) r.blocks[1].moveId = 'test.robot';
+                DM.Routines.save(); DM.Routines.setCurrent(r.id); DM.App.emit('project'); DM.Deck.open('routines'); }''')
+            page.wait_for_timeout(1500)
+            page.evaluate("DM.RoutineEditor.setEditing(true)")
+            page.evaluate("DM.App.camera.pitch = 1.2")
+            page.wait_for_timeout(700)
+            here = "(i) => { const t = DM.PathTool.things().filter((x) => x.kind === 'point'); return DM.PathTool.onScreen(t[i < 0 ? t.length + i : i].at); }"
+            blocks = "DM.Routines.current().blocks.map((b) => (b.path && b.path.points || []).map((p) => p.k))"
+            def pull(i, dx, dy):
+                x, y = page.evaluate(here, i)
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move(x + dx, y + dy, steps=6)
+                page.mouse.up()
+                page.wait_for_timeout(350)
+            pull(-1, 110, 10)
+            path = [page.evaluate(blocks), page.evaluate("Math.abs(DM.App.state.beat - 7.999) < 0.01")]
+            page.screenshot(path=os.path.join(OUT, f'{name}-end.png'))
+            page.click('#dot-done')
+            # The next one, from there to somewhere else.
+            page.evaluate("DM.Music.seek(DM.Beat ? 0.491 + 10 * 0.5 : 5), (DM.App.state.beat = 10)")
+            page.wait_for_timeout(500)
+            path.append(page.evaluate("DM.RoutinePath.state().block === DM.Routines.current().blocks[1]"))
+            pull(-1, -40, -70)
+            spot = "DM.Routines.current().blocks[1].path.points.at(-1).at"
+            there = page.evaluate(spot)
+            pull(0, 20, 20)
+            path += [page.evaluate(blocks), page.evaluate(spot) == there]
+            page.screenshot(path=os.path.join(OUT, f'{name}-next.png'))
+            pull(2, -50, 0)
+            path.append(page.evaluate(blocks)[1])
+            page.click('#dot-back')
+            path.append(page.evaluate(blocks)[1])
+            page.evaluate("DM.RoutineEditor.openBlock(DM.Routines.current().blocks[1])")
+            page.wait_for_timeout(500)
+            page.locator('.switch, .toggle', has_text='Turn with the path').first.scroll_into_view_if_needed()
+            page.wait_for_timeout(200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-page.png'))
+            page.get_by_text('Turn with the path').click()
+            page.wait_for_timeout(300)
+            path.append(page.evaluate("DM.Routines.current().blocks[1].path.along"))
+            page.click('#sheet-close')
+            page.reload()
+            page.wait_for_timeout(2000)
+            path.append(page.evaluate(blocks))
+            path.append(page.evaluate(f"(() => {{ const r = DM.Routines.current(), p = DM.Routines.sample(r, 15.999), a = {spot}; return Math.hypot(p.root[0] - a[0], p.root[2] - a[1]) < 0.12; }})()"))
+            page.evaluate("DM.BlockPath.clear(DM.Routines.current().blocks[1])")
+            path.append(page.evaluate(blocks)[1])
+            print(f'{name}: paths in a routine ->', path)
+            if path != [[[1], [], []], True, True, [[1], [1], []], True, [0.5, 1], [1], True, [[1], [1], []], True, []]:
+                problems.append(f'{name}: paths in a routine wrong: {path}')
         if action == 'make-move':
             # A mocap clip and one filmed to the song, made into moves: slid, stretched, tapped, tried to the music, kept,
             # put in a routine, there after a reload, and still dancing with the clip deleted.

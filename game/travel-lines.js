@@ -42,20 +42,30 @@
   function own(routine, i) {
     const block = routine.blocks[i];
     const { mode, from, yaw } = (DM.Routines.places(routine) || [])[i] || {};
-    const key = [block.moveId, block.beats, !!block.mirror, block.takeFrom || 0, block.bpm || 0, mode, from, yaw].join('|');
+    // Kept as it is from its own start, so moving what comes before it is no work.
+    const { shaped } = (DM.Routines.places(routine) || [])[i] || {};
+    const key = shaped ? shaped.key : [block.moveId, block.beats, !!block.mirror, block.takeFrom || 0, block.bpm || 0, mode].join('|');
+    const free = mode && mode !== 'own';
+    const { swung } = DM.PathShape;
+    const there = (p) => (free ? p.map((at) => ((v) => [from[0] + v[0], from[1] + v[1]])(swung(at, yaw))) : p);
     let path = kept.get(key);
-    if (path) return path;
+    if (path) return there(path);
     const n = Math.max(1, Math.round(block.beats * STEP));
     const raw = [];
     for (let k = 0; k <= n; k++) {
       // Just short of the end, where a repeating move would be back at its start.
-      const { root } = DM.Routines.placed(routine, i, block.beat + Math.min((k / n) * block.beats, block.beats - 1e-3));
-      raw.push([root[0], root[2]]);
+      const b = (k / n) * block.beats;
+      if (shaped) {
+        raw.push(shaped.line(b));
+        continue;
+      }
+      const { root } = DM.Routines.placed(routine, i, block.beat + Math.min(b, block.beats - 1e-3));
+      raw.push(free ? swung([root[0] - from[0], root[2] - from[1]], -yaw) : [root[0], root[2]]);
     }
-    path = calm(raw);
+    path = shaped ? raw : calm(raw);
     if (kept.size > 400) forget();
     kept.set(key, path);
-    return path;
+    return there(path);
   }
   function paths(routine, limit = Infinity) {
     const out = [];
@@ -190,6 +200,7 @@
       single = m;
       stale = true;
     },
+    refresh: () => (stale = true), // a path was changed
     shown: () => ((routine || single) && made ? made.list.length : 0),
   };
   if (!DM.App) return;

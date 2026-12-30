@@ -164,6 +164,23 @@ def check_move(m):
     return only(m, 'id', 'name', 'beats', 'hold', 'colour', 'source', 'bones', 'frames', *(('step', 'turn') if step else ()), 'path', 'root', 'rot')
 
 
+def check_block_path(p, what):
+    # A block's own way over the floor (game/block-path.js): dots as parts of the block, and places on the stage.
+    need(isinstance(p, dict), f"{what}: a path in it can't be read")
+    out = {k: p[k] for k in ('along', 'feet') if isinstance(p.get(k), bool)}
+    pair = lambda v: isinstance(v, list) and len(v) == 2 and all(number(x, -100, 100) for x in v)
+    one = lambda v: number(v, -100, 100)
+    for k, field, fine in (('points', 'at', pair), ('turns', 'v', one), ('speeds', 'v', one)):
+        rows = p.get(k)
+        if rows is None:
+            continue
+        need(isinstance(rows, list) and len(rows) < 200, f"{what}: a path in it can't be read")
+        for r in rows:
+            need(isinstance(r, dict) and number(r.get('k'), 0, 1) and fine(r.get(field)) and (r.get('s') is None or fine(r['s'])), f'{what}: a point of a path in it is wrong')
+        out[k] = [{n: r[n] for n in ('k', field, 's') if r.get(n) is not None} for r in rows]
+    return out
+
+
 def check_dance(d, clips, songs, pieces, here, moves):
     need(isinstance(d, dict), "a dance can't be read")
     check_name(d.get('name'), 'a dance')
@@ -176,6 +193,8 @@ def check_dance(d, clips, songs, pieces, here, moves):
     need(d.get('travel') in TRAVEL and all(isinstance(b, dict) and b.get('travel') in TRAVEL for b in blocks), f'{what}: its travel is wrong')
     for b in blocks:
         need(isinstance(b, dict) and isinstance(b.get('moveId'), str) and number(b.get('beat'), 0, 1e5) and number(b.get('beats'), 0, 1e5), f'{what}: a move in it is wrong')
+        if b.get('path') is not None:
+            b['path'] = check_block_path(b['path'], what)
         if b['moveId'].startswith('take:'):
             need(b['moveId'][5:] in clips or b['moveId'][5:] in here, f'{what}: one of its clips is missing')
         if b['moveId'].startswith('move-'):

@@ -192,8 +192,7 @@
         b.append(button('Make a move', 'btn primary wide', () => DM.MoveMaker.open(t), 'scissors'));
         if (App.alone()) b.append(button('Make a routine with it', 'btn wide', () => newDance(t), 'plus'));
         else b.append(button('Add to my routine', 'btn wide', () => addToRoutine(t), 'plus'));
-        b.append(section('Moving around the stage'),
-          DM.UI.chips(null, [[1, 'As filmed'], [0.35, 'A little'], [0, 'On the spot']], t.roam ?? 1, (val) => redo(t, { roam: Number(val) })));
+        if ((t.roam ?? 1) !== 1) b.append(section('Its movement'), el('p', 'hint', 'This clip was kept nearer the middle, which makes the feet slide.'), button('Back to how it was filmed', 'btn wide', () => redo(t, { asFilmed: true }), 'refresh'));
         if ((t.speed || 1) !== 1) b.append(section('Its speed'), el('p', 'hint', `Kept at ${Math.round(t.speed * 100)}% of the speed it came at.`), button('Back to how it came', 'btn wide', () => redo(t, { speed: 1 }), 'refresh'));
         b.append(section('This clip'));
         const r = el('div', 'btn-row');
@@ -264,12 +263,10 @@
     const done = DM.ClipMove.redo(take, how);
     await DM.Takes.save(done);
     DM.Routines.redoneTake(done, done.duration / take.duration);
-    Object.assign(t, { speed: done.speed, roam: done.roam, duration: done.duration });
-    if (how.speed) {
-      DM.Sheet.close();
-      App.setSpeed(1);
-      await takeSheet(t, true);
-    } else if (watching && watching.take === t) App.state.clip = done;
+    Object.assign(t, { speed: done.speed, roam: done.roam ?? 1, duration: done.duration });
+    DM.Sheet.close();
+    App.setSpeed(1);
+    await takeSheet(t, true);
     App.emit('takes');
   }
 

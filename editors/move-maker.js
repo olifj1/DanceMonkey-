@@ -35,6 +35,7 @@
   }
   function changed() {
     m.plan = DM.ClipMove.plan(m.take, m);
+    DM.UI.setText(m.startEl, `${m.start.toFixed(2)} s`);
     draw();
   }
   // Another tempo, around the middle of what is showing.
@@ -99,6 +100,24 @@
     DM.Music.pause();
     App.state.playing = false;
     showPlay();
+    showStart();
+  }
+  // Paused: the dancer holds the frame the move starts on, also while the clip is slid along.
+  function showStart() {
+    draft();
+    App.setPose('dance');
+    App.state.playing = false;
+    App.state.beat = m.songBeat;
+  }
+  // The start, a frame of the clip at a time.
+  function step(by) {
+    stopTapping();
+    pause();
+    m.lock = false;
+    m.showLock();
+    m.start = (Math.round(m.start * 30) + by) / 30;
+    settle();
+    changed();
   }
   function showPlay() {
     const icon = m.playing ? 'pause' : 'play';
@@ -356,8 +375,7 @@
       known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: if the steps miss the beat, tap along.',
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
       lock: !!filmedTo,
-      start: 0, beats: 8, repeats: true, front: take.source === 'bvh',
-      roam: take.source === 'bvh' && (take.roam ?? 1) === 1 ? 0.35 : 1, // mocap is often danced all over a big room
+      start: 0, beats: 8, repeats: true, centre: false,
       playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
     };
     // A guess can be half or double: the one nearest the clip's own speed.
@@ -385,6 +403,7 @@
     touch(canvas);
     m.playBtn = iconButton('play', 'Play', () => (m.playing ? pause() : play()), 'btn round primary');
     m.playBtn.id = 'maker-play';
+    m.startEl = el('span', 'maker-start');
     m.pad = el('button', 'tap-pad', 'Tap along');
     m.pad.type = 'button';
     m.pad.addEventListener('pointerdown', (e) => {
@@ -427,6 +446,21 @@
     const line = el('div', 'maker-line');
     line.append(m.playBtn, button('Save as a move', 'btn primary', save, 'check'));
     b.append(m.canvas, line, el('p', 'hint', 'Drag to slide the clip under the beats. Pinch to stretch it.'));
+    const start = el('div', 'maker-speed');
+    start.append(iconButton('prev', 'One frame earlier', () => step(-1), 'btn'), m.startEl, iconButton('next', 'One frame later', () => step(1), 'btn'));
+    const centre = button('Put in the middle, facing front', 'btn wide', () => {
+      m.centre = !m.centre;
+      showCentre();
+      changed();
+    });
+    centre.id = 'maker-centre';
+    const showCentre = () => {
+      centre.classList.toggle('on', m.centre);
+      centre.setAttribute('aria-pressed', m.centre);
+      centre.replaceChildren(DM.Icons.el(m.centre ? 'check' : 'target', 18), el('span', null, m.centre ? 'In the middle, facing front' : 'Put in the middle, facing front'));
+    };
+    showCentre();
+    b.append(section('Start frame'), el('p', 'hint', 'Pause to see it.'), start, centre);
     m.lengthEl = el('div');
     b.append(m.lengthEl);
     showLength();
@@ -446,16 +480,6 @@
     line2.append(button('Slower', 'btn', by(-0.02)), m.tempoEl, button('Faster', 'btn', by(0.02)));
     m.speeds = chips(null, SPEEDS, 0, (v) => setSpeed(Number(v)));
     b.append(line2, m.speeds, el('p', 'hint', '1× is the speed of the clip.'));
-
-    b.append(section('Moving around the stage'),
-      chips(null, [[1, 'As in the clip'], [0.35, 'A little'], [0, 'On the spot']], m.roam, (v) => {
-        m.roam = Number(v);
-        changed();
-      }),
-      toggle('Start facing the front', m.front, (on) => {
-        m.front = on;
-        changed();
-      }));
 
     b.append(section('Match the beat'));
     m.tempoHint = el('p', 'hint');
@@ -494,7 +518,7 @@
 
   async function save() {
     const { take } = m;
-    const how = { start: m.start, bpm: m.bpm, beats: m.beats, repeats: m.repeats, front: m.front, roam: m.roam };
+    const how = { start: m.start, bpm: m.bpm, beats: m.beats, repeats: m.repeats, centre: m.centre };
     const name = await DM.Ask.name({ title: 'Name your move', value: take.name });
     if (!name) return;
     let id;

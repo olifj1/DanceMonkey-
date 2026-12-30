@@ -196,7 +196,7 @@ with sync_playwright() as p:
             if state != ['make', 'bvh', True, True]:
                 problems.append(f'{name}: imported take did not dance: {state}')
             # Its file says 120 frames a second but it was captured at 60: imported at its real speed. Then kept slower,
-            # with a block that uses it still beginning at the same pose; put on the spot; and put back.
+            # with a block that uses it still beginning at the same pose; and put back.
             now = "(async () => { const t = (await DM.Takes.list())[0], b = DM.Project.active().blocks.find((x) => x.moveId === 'take:' + t.id); return [+t.duration.toFixed(1), t.speed, t.roam, +DM.App.state.clip.duration.toFixed(1), DM.App.state.speed, b.takeFrom]; })()"
             page.evaluate('''async () => { const t = (await DM.Takes.list())[0];
                 DM.Routines.placeTake(DM.Project.active(), await DM.Takes.get(t.id), 8, 12, { bpm: 120, takeFrom: 2 }); }''')
@@ -208,20 +208,13 @@ with sync_playwright() as p:
             keep.click()
             page.wait_for_timeout(900)
             kept.append(page.evaluate(now))
-            page.locator('#sheet-body .chip', has_text='On the spot').click()
-            page.wait_for_timeout(500)
             page.screenshot(path=os.path.join(OUT, f'{name}-kept.png'))
-            wide = "(() => { const c = DM.App.state.clip, x = []; for (let t = 0; t < c.duration; t += 0.1) x.push(DM.Takes.sample(c, t).root[0]); return Math.max(...x) - Math.min(...x); })()"
-            spot = page.evaluate(wide)
-            page.locator('#sheet-body .chip', has_text='As filmed').click()
-            page.wait_for_timeout(500)
-            spot = spot < page.evaluate(wide) * 0.6
             page.locator('#sheet-body').get_by_role('button', name='Back to how it came').click()
             page.wait_for_timeout(900)
             kept.append(page.evaluate(now))
-            print(f'{name}: real speed, kept at half, on the spot, back ->', kept, hidden, spot)
-            if kept != [[8, 1, 1, 8, 1, 2], [15.9, 0.5, 1, 15.9, 1, 4], [8, 1, 1, 8, 1, 2]] or hidden or not spot:
-                problems.append(f'{name}: changing a clip wrong: {kept} {hidden} {spot}')
+            print(f'{name}: real speed, kept at half, back ->', kept, hidden)
+            if kept != [[8, 1, 1, 8, 1, 2], [15.9, 0.5, 1, 15.9, 1, 4], [8, 1, 1, 8, 1, 2]] or hidden:
+                problems.append(f'{name}: changing a clip wrong: {kept} {hidden}')
         if action == 'puppet':
             # Straight into the one game. Frames are pushed by hand: the dancer copies them like a mirror, and the
             # middle of the stage is set once all of you has been seen for a moment. Then the camera won't start
@@ -832,7 +825,9 @@ with sync_playwright() as p:
             page.wait_for_timeout(1000)
             page.evaluate('''async () => {
                 const rec = (name, more) => { const r = new DM.Takes.Recorder(DM.App.skel, { source: more.source });
-                    for (let i = 0; i <= 300; i++) r.add(i / 30, DM.Moves.pose(DM.Moves.get('test.robot'), ((i / 30) * more.bpm) / 60), []);
+                    for (let i = 0; i <= 300; i++) { const p = DM.Moves.pose(DM.Moves.get('test.robot'), ((i / 30) * more.bpm) / 60);
+                        if (more.source === 'bvh') { p.root[0] += 0.9; p.rot.hips = DM.Math.q.mul(DM.Math.q.axisAngle([0, 1, 0], 1.6), p.rot.hips || [0, 0, 0, 1]); }
+                        r.add(i / 30, p, []); }
                     return Object.assign(r.toTake(name), more.song ? { song: more.song } : {}); };
                 await DM.Takes.save(rec('Mocap', { source: 'bvh', bpm: 100 }));
                 await DM.Takes.save(rec('Filmed', { source: 'live', bpm: 120, song: { id: 'builtin.seize-the-day', start: 8.2 } }));
@@ -846,7 +841,7 @@ with sync_playwright() as p:
             page.wait_for_function("DM.MoveMaker.state() && DM.Music.looping()", timeout=20000)
             page.wait_for_timeout(800)
             page.screenshot(path=os.path.join(OUT, f'{name}-open.png'))
-            made = [page.evaluate("[DM.MoveMaker.state().bpm, DM.MoveMaker.state().beats, DM.MoveMaker.state().lock, DM.MoveMaker.state().front]")]
+            made = [page.evaluate("[DM.MoveMaker.state().bpm, DM.MoveMaker.state().beats, DM.MoveMaker.state().lock, DM.MoveMaker.state().centre]")]
             box = page.locator('#clip-strip').bounding_box()
             y = box['y'] + 50
             at = "DM.MoveMaker.state().start"
@@ -859,6 +854,28 @@ with sync_playwright() as p:
             page.mouse.click(box['x'] + box['width'] * 0.7, box['y'] + box['height'] - 10)
             jumped = page.evaluate(at)
             made.append([slid > before + 0.3, jumped > slid + 0.5, page.evaluate("DM.Music.playing()")])
+            # Paused, the dancer holds the first frame, while the start moves a frame at a time; one button puts that frame in the
+            # middle, facing the front (this clip is danced off to one side, turned to the right).
+            page.click('#maker-play')
+            hold = "(() => { const m = DM.MoveMaker.state(), p = DM.Routines.sample(DM.App.state.routine, DM.App.state.beat), c = DM.Takes.sample(m.take, m.start); return [m.playing, DM.App.state.playing, +Math.hypot(p.root[0], p.root[2]).toFixed(2), +DM.ClipMove.heading(p).toFixed(1), JSON.stringify(p.rot['upperArm.L']) === JSON.stringify(c.rot['upperArm.L'])]; })()"
+            page.wait_for_timeout(300)
+            held = [page.evaluate(hold)]
+            before = page.evaluate(at)
+            page.get_by_label('One frame later').scroll_into_view_if_needed()
+            page.wait_for_timeout(400)
+            page.screenshot(path=os.path.join(OUT, f'{name}-start.png'))
+            page.get_by_label('One frame later').click()
+            page.get_by_label('One frame later').click()
+            stepped = round((page.evaluate(at) - before) * 30)
+            page.click('#maker-centre')
+            page.wait_for_timeout(700)
+            page.screenshot(path=os.path.join(OUT, f'{name}-centred.png'))
+            held.append(page.evaluate(hold))
+            print(f'{name}: the start frame, and centred ->', held, stepped)
+            if held[0][:2] != [False, False] or not 0.7 < held[0][2] < 1.1 or abs(held[0][3] - 1.6) > 0.3 or not held[0][4] or held[1] != [False, False, 0, 0, True] or stepped not in (1, 2):
+                problems.append(f'{name}: the start of a move wrong: {held} {stepped}')
+            page.click('#maker-play')
+            page.wait_for_timeout(300)
             # Two fingers.
             page.evaluate('''() => { const c = document.getElementById('clip-strip'), r = c.getBoundingClientRect();
                 const f = (type, id, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x, clientY: r.top + 50, bubbles: true }));
@@ -868,16 +885,14 @@ with sync_playwright() as p:
             speeds = page.locator('#sheet-body .maker-speed + .field .chip')
             speeds.filter(has_text='½×').first.click()
             said = [page.locator('#maker-speed').inner_text(), page.evaluate("DM.MoveMaker.state().bpm")]
-            page.locator('.maker-speed').scroll_into_view_if_needed()
+            page.locator('.maker-speed').last.scroll_into_view_if_needed()
             page.screenshot(path=os.path.join(OUT, f'{name}-speed.png'))
-            page.locator('.maker-speed').get_by_role('button', name='Faster').click()
+            page.locator('.maker-speed').last.get_by_role('button', name='Faster').click()
             said.append(page.locator('#maker-speed').inner_text())
             speeds.filter(has_text='2×').last.click()
-            said += [page.locator('#maker-speed').inner_text(), page.evaluate("DM.MoveMaker.state().bpm"), page.evaluate("DM.MoveMaker.state().roam")]
-            page.locator('#sheet-body .chip', has_text='On the spot').click()
-            said.append(page.evaluate("DM.MoveMaker.state().roam"))
-            print(f'{name}: speed and moving around ->', said)
-            if said != ['0.5×', 240, '0.52×', '2×', 60, 0.35, 0]:
+            said += [page.locator('#maker-speed').inner_text(), page.evaluate("DM.MoveMaker.state().bpm")]
+            print(f'{name}: speed ->', said)
+            if said != ['0.5×', 240, '0.52×', '2×', 60]:
                 problems.append(f'{name}: the speed of a move wrong: {said}')
             # Tapping along: on the beats of the clip (100 a minute, from its start).
             pad = page.locator('#sheet-body .tap-pad')
@@ -937,7 +952,7 @@ with sync_playwright() as p:
             made.append([page.evaluate(block), page.locator('.tile', has_text='My robot').count()])
             print(f'{name}: a clip made into a move ->', made)
             guess = made[0][0]
-            if not (min(abs(guess - k) for k in (50, 100, 200)) < 4) or made[0][1:] != [8, False, True] or made[1] != [True, True, True] or abs(made[2] - guess * 1.2) > 0.3 \
+            if not (min(abs(guess - k) for k in (50, 100, 200)) < 4) or made[0][1:] != [8, False, False] or made[1] != [True, True, True] or abs(made[2] - guess * 1.2) > 0.3 \
                     or abs(made[3][0] - 100) > 0.3 or made[3][1:] != [True, True] or made[4] != [4, True, 32] or made[5] != [[16, 8, 'My robot'], 1, [True, None, False]] \
                     or made[6] != [120, True, 16, 0] or made[7] != [None, None, False] or made[8] != [[16, 8, 'My robot'], True, ['My robot'], 1] or made[9] != [None, 0]:
                 problems.append(f'{name}: making a move wrong: {made}')

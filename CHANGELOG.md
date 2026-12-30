@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.55.0 — 30 December 2026 (choose where a move starts)
+- **Make a move has a *Start frame*:** pause, and the dancer holds the frame the move starts on. Drag the clip, or go a frame at a time.
+- **Put in the middle, facing front:** one button moves and turns the whole move so it starts in the middle of the stage, facing the audience, however the clip was filmed. From there it moves exactly as it was filmed. The clip isn't changed.
+- **Moves travel as they were filmed.** A repeating one that ends somewhere else comes back to its start during its last beat; before, that was spread over all of it, which slid the feet.
+- ***Moving around the stage*** (*A little*, *On the spot*) is gone. A clip it was used on has a button to put it back.
+
 ## 0.54.0 — 30 December 2026 (mocap at its real speed, and in the middle)
 - **Salsa clips at double speed:** the files for subjects 60 and 61 of the CMU library say 120 frames a second, but were captured at 60. They are now imported at their real speed.
 - **Any other mocap clip that's too fast:** on its page choose ½ or ¾ speed, then *Always play this clip at ½ speed*. It changes wherever the clip is used, and can be put back.

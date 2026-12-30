@@ -11,6 +11,7 @@
 //   DM.ClipMove.activity(take)         → { perSecond, data (0 to 1) }: how much the body moves, along the clip
 //   DM.ClipMove.guess(activity)        → a tempo the movement seems to repeat at: only a place to start from
 //   DM.ClipMove.source(take, how) → where a move came from, to keep with it;  again(source, take) → `how` again
+//   DM.ClipMove.asTake(move, bpm) → a kept move as a clip, to change it when its own clip is gone
 //   DM.ClipMove.redo(take, { speed, asFilmed }) → the clip itself at another speed than it came at, or put back where it went
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -51,9 +52,11 @@
     return out;
   }
 
+  const wrap = (t, long) => ((t % long) + long) % long;
+
   function plan(take, { start, bpm, beats, repeats = true, centre = false }) {
     const spb = 60 / bpm;
-    const at = (b) => DM.Takes.sample(take, start + b * spb);
+    const at = (b) => DM.Takes.sample(take, take.round ? wrap(start + b * spb, take.duration) : start + b * spb);
     const first = at(0);
     const turn = q.axisAngle([0, 1, 0], centre ? -heading(first) : 0);
     // The whole of it is moved and turned as one, so the feet do what they did.
@@ -123,6 +126,21 @@
     return DM.Rig.blendPoses(frame(m, i), frame(m, next), x - i);
   }
 
+  // A kept move as a clip, `bpm` beats a minute, so one whose own clip is gone can still be changed. `round`: it goes on
+  // past its end from its start, so it can begin anywhere in it.
+  function asTake(m, bpm) {
+    const steps = m.hold ? m.frames - 1 : m.frames;
+    const s = 3 + m.bones.length * 4;
+    const poses = new Float32Array((steps + 1) * s);
+    const duration = (m.beats * 60) / bpm;
+    for (let i = 0; i <= steps; i++) {
+      const p = frame(m, i % m.frames);
+      poses.set(p.root, i * s);
+      m.bones.forEach((bone, j) => poses.set(p.rot[bone], i * s + 3 + j * 4));
+    }
+    return { id: null, name: m.name, source: m.source, bones: m.bones, times: Array.from({ length: steps + 1 }, (_, i) => (i / steps) * duration), poses, duration, round: !m.hold };
+  }
+
   // How fast the limbs turn and the body travels, 30 times a second, lightly smoothed.
   function activity(take) {
     const n = Math.max(1, Math.ceil(take.duration * FPS));
@@ -176,5 +194,5 @@
     return best;
   }
 
-  DM.ClipMove = { ROOT, TURN, plan, bake, pose, activity, guess, heading, redo, source, again };
+  DM.ClipMove = { ROOT, TURN, plan, bake, pose, activity, guess, heading, redo, source, again, asTake, wrap };
 })();

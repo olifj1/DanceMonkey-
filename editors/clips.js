@@ -210,7 +210,7 @@
           button('Delete', 'btn danger', async () => {
             const used = DM.Routines.usesTake(t.id);
             const made = DM.MyMoves.list().some((m) => (DM.MyMoves.from(m.id) || {}).clip === t.id);
-            if (!(await DM.Ask.sure(`Delete “${t.name}”?`, { text: `${used ? `It’s in ${used}, and will be taken out. ` : ''}${made ? 'Moves made from it stay, but you won’t be able to edit them. ' : ''}This can’t be undone.`, yes: 'Delete' }))) return;
+            if (!(await DM.Ask.sure(`Delete “${t.name}”?`, { text: `${used ? `It’s in ${used}, and will be taken out. ` : ''}${made ? 'Moves made from it stay, but editing them will only have what’s in the move to work with. ' : ''}This can’t be undone.`, yes: 'Delete' }))) return;
             DM.Sheet.close();
             await remove(t.id);
           }, 'trash')

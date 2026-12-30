@@ -24,8 +24,12 @@ Then look at, with real moves to work with: **big buttons for a chosen block** (
 
 ### Stage 5: real content
 1. **The two-phone test** (below), and fixes from it.
-2. **Three to five real routines,** with songs we may ship.
-3. **Song sections** (intro, chorus) and looping one to practise, once there are full-length routines.
+2. **A small web page for the second phone** (the owner, 30 Dec 2026; after the two-phone test has worked): the QR code opens a cut-down page in the phone's browser instead of the whole app, so only the
+   main phone needs the app, which may be sold later. It only links, finds the calibration sheet, films when told to and sends the video; it's of no use without an app to link to. Now the link opens all of
+   `play.html`. Mostly separating what exists (`link`, `link-files`, `duo`, `qr-scan`, `calibrate`, the camera's half of `pair-editor`): about 40 KB instead of 250 KB and the media. Needs: a version check when they link
+   (a bought app may be older than the page), a try on Android, an ending that says where to get the app. There is still a scan each way; doing without the second needs a small online service (a running cost).
+3. **Three to five real routines,** with songs we may ship.
+4. **Song sections** (intro, chorus) and looping one to practise, once there are full-length routines.
 
 ## Not now
 Thought about on 29 Dec 2026 and put aside. Ask the owner before starting any of these.

@@ -1,6 +1,7 @@
 // The stage: a round cyclorama (a floor that curves smoothly up into a wall
 // all the way round, so there is never a corner or an edge behind the dancer)
-// and a lamp for each spotlight, hung from a pole.
+// and a lamp for each spotlight, hung from a pole. On the floor: a glowing ring, a faint grid out to it and a mark in
+// the middle, so it's plain where the dancer is and how far they go. All in the ring's colour.
 (function () {
   const DM = (window.DM = window.DM || {});
   const { v3, q, m4 } = DM.Math;
@@ -34,6 +35,8 @@
     // The accent detail: a thin glowing ring on the floor in the screen's colour.
     this.ring = renderer.upload(ringMesh(RING.r, RING.w));
     this.ringColour = DM.Renderer.hex('#ff5c8a');
+    this.grid = renderer.upload(gridMesh());
+    this.mark = renderer.upload(markMesh());
   }
 
   const RING = { r: 1.75, w: 0.035 };
@@ -41,6 +44,41 @@
     const prof = [];
     for (const rr of [r - w, r + w]) prof.push({ r: rr, y: 0.004, nr: 0, ny: 1 });
     return S.lathe(prof, 96);
+  }
+
+  // Flat strips on the floor: [x0, z0, x1, z1].
+  function strips(list, y) {
+    const mesh = { positions: [], normals: [], indices: [] };
+    for (const [x0, z0, x1, z1] of list) {
+      const n = mesh.positions.length / 3;
+      mesh.positions.push(x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0);
+      for (let i = 0; i < 4; i++) mesh.normals.push(0, 1, 0);
+      mesh.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    }
+    return mesh;
+  }
+  const GRID = { squares: 5, w: 0.004, alpha: 0.2 }; // squares from the middle to the ring; half a line's width
+  const MARK = { r: 0.1, arm: 0.17, w: 0.007, alpha: 0.6 };
+  function gridMesh() {
+    const list = [];
+    const end = RING.r - RING.w;
+    for (let i = 1 - GRID.squares; i < GRID.squares; i++) {
+      const at = (i / GRID.squares) * RING.r;
+      const far = Math.sqrt(end * end - at * at);
+      list.push([at - GRID.w, -far, at + GRID.w, far], [-far, at - GRID.w, far, at + GRID.w]);
+    }
+    return strips(list, 0.002);
+  }
+  // A small circle with a cross through it.
+  function markMesh() {
+    const { r, arm, w } = MARK;
+    const mesh = strips([[-arm, -w, arm, w], [-w, -arm, w, arm]], 0.003);
+    const circle = S.lathe([r - w, r + w].map((rr) => ({ r: rr, y: 0.003, nr: 0, ny: 1 })), 40);
+    const n = mesh.positions.length / 3;
+    mesh.positions.push(...circle.positions);
+    mesh.normals.push(...circle.normals);
+    for (const i of circle.indices) mesh.indices.push(i + n);
+    return mesh;
   }
 
   Stage.prototype.setAccent = function (hex) {
@@ -78,6 +116,9 @@
   Stage.prototype.draw = function (selectedId, pulse = 0) {
     const r = this.renderer;
     r.draw(this.cyc, m4.ident(), this.backdrop);
+    // Where lines cross, the depth test keeps the second from being drawn over the first, so they stay as faint.
+    r.draw(this.mark, m4.ident(), this.ringColour, { unlit: true, receive: false, alpha: MARK.alpha });
+    r.draw(this.grid, m4.ident(), this.ringColour, { unlit: true, receive: false, alpha: GRID.alpha });
     r.draw(this.ring, m4.ident(), this.ringColour, { unlit: true, receive: false });
     for (const l of this.lamps) {
       const highlight = l.id === selectedId ? 0.25 + 0.3 * pulse : 0;

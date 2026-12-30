@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.57.0** (see `CHANGELOG.md`).
+Current version: **0.58.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -252,6 +252,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 ## Stage and lighting
 - **Cyclorama** (`game/stage.js`, `CYC`): a lathe — floor radius 4.2 m, a 1.6 m curve, wall up to 8 m. The camera
   stays inside it (`maxDist` 5.2, pitch never below the floor).
+- **The floor** (`game/stage.js`): the ring, a faint grid out to it (`GRID`, 35 cm squares) and a mark in the middle (`MARK`), all in the ring's colour, on every screen. The owner wants the grid *subtle*.
 - **Lights** (`game/lighting-data.js`): fill light (`ambient` × `ambientColour`) plus up to two spotlights
   (`Renderer.MAX_LIGHTS`). Left / right are as the audience sees the stage (the dancer's right). Beam = degrees
   from the centre to the edge (the editor shows the full width); soft edge blends the outer part of the beam.

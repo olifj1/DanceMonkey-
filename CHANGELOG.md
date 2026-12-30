@@ -3,6 +3,9 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.58.0 — 30 December 2026 (a grid on the floor)
+- **The floor has a mark in the middle and a faint grid out to the ring**, in the ring's colour, so it's plain where the dancer is and how far a move goes. The same everywhere.
+
 ## 0.57.0 — 30 December 2026 (every move can be edited)
 - ***Edit* is in view:** in the Library, tap one of your moves and *Edit* is at the top.
 - **Older moves too:** a move made before 0.56.0, or whose clip has been deleted, opens in the same view with what's in the move itself. Play it to music, choose where it starts, put it in the middle facing the front, shorten it or change its speed.

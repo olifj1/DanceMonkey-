@@ -51,6 +51,7 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.58.0 a grid on the floor:** is it faint enough while watching a routine, and clear enough in *Make a move*? Do the thin lines flicker when the camera moves?
 - **0.57.0 editing older moves:** (open the app twice after merging)
   1. *Library* → *Moves* → tap one you made before → *Edit*. Slide it to choose where it starts, then *Put in the middle, facing front*, *Save* → *Change*.
   2. Is it right in a routine that uses it?

@@ -330,6 +330,7 @@
     redoneTake,
     takeCache,
     at,
+    poseOf: blockRaw, // a block's own pose at a beat of the song, without what comes before it
     sample,
     length,
   };

@@ -15,6 +15,13 @@ Stage 1, names and tidying, is done in 0.50.0.
 Then look at, with real moves to work with: **big buttons for a chosen block** (longer, shorter, flip, swap, delete) in place of its page of settings, and **a hand shape for a move**
 (fist, point, open, peace), since filming can't see fingers.
 
+### Travel across the floor (agreed 30 Dec 2026, comes before the rest of stage 2)
+The whole plan, with the choices people get: `docs/PLAN.md` → *Travel across the floor*.
+1. *Travel lines: done in 0.59.0.* Perhaps also in *Make a move*, and a view from above.
+2. **Carry on from here:** each move, and each repeat, begins where the last one ended (position; position and direction; or its own place, chosen for each block).
+3. **Floor marks:** a track that says where to be by which beat, how long it takes and how.
+4. **Several dancers,** each with marks of their own: formations. Not before 2 and 3 have been used for real.
+
 ### Stage 3: a livelier dancer
 - **Idle** beside *Stand* and *T-pose* on the Dancer screen: breathing, shifting weight, a wave, a peace sign, now and then a move. (A pout needs a face that moves: see *Not now*.)
 
@@ -51,6 +58,11 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.59.0 travel lines:** (open the app twice after merging)
+  1. *Edit* a routine with moves that travel. Can you see which line belongs to which move? Tap a block: its line goes bright.
+  2. Are the white dashes where you saw the big slides?
+  3. The footprints button turns the lines off and on. Are they gone when only watching?
+  4. Is it still smooth with a long routine?
 - **0.58.0 a grid on the floor:** is it faint enough while watching a routine, and clear enough in *Make a move*? Do the thin lines flicker when the camera moves?
 - **0.57.0 editing older moves:** (open the app twice after merging)
   1. *Library* → *Moves* → tap one you made before → *Edit*. Slide it to choose where it starts, then *Put in the middle, facing front*, *Save* → *Change*.

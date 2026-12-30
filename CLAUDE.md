@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.58.0** (see `CHANGELOG.md`).
+Current version: **0.59.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -114,6 +114,7 @@ Current version: **0.58.0** (see `CHANGELOG.md`).
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
 | `game/cam.js` | `DM.Cam`: *Dance cam* / *Free cam* and their button (`isFree`, `dance`, `button`) |
+| `game/travel-lines.js` | `DM.TravelLines`: where each block takes the dancer (`paths`), drawn on the floor while a routine is changed (`show`) |
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
@@ -166,6 +167,7 @@ Current version: **0.58.0** (see `CHANGELOG.md`).
 | `tools/test_loop_sound.js` | A repeated part on made-up sound: length, no clicks going round, pitch and beats when slowed |
 | `tools/test_beat.js` | Beat finding on made-up drum tracks (and optionally a real file), tap tempo, beat positions |
 | `tools/test_clip_move.js` | Moves made from clips: the right part and speed, smooth going round, kept the same, in a routine, the tempo guess |
+| `tools/test_travel_lines.js` | Travel lines: where blocks go, the pulls between them, what's past the ring |
 | `tools/test_cues.js` | Placing blocks on the lights and camera tracks, how lights blend, what each camera sees |
 | `tools/test_moves.js` | Test moves and routines: valid poses, feet on the floor, clean loops, no jumps, smooth joins, editing |
 | `tools/test_qr.js` | QR codes: grid round trips (all levels, sizes, masks), Reed–Solomon, made-up camera pictures |
@@ -478,6 +480,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `routine` sheet (rename, copy, delete, music, practice speed and mirror); a hold on it renames. The screen runs the music itself (no loop) and its own animation frame loop, which
   writes labels only when they change and redraws the canvas only when its signature changes. Tray moves preview by
   swapping `state.routine` for a one-block routine. `DM.RoutineEditor` exposes the timeline for the smoke test.
+- **Travel** (`docs/PLAN.md` → *Travel across the floor*): what the body does and where the dancer is are two things; the plan goes lines → carry on → floor marks → several dancers. `TravelLines.paths` uses each
+  block's own path (`Routines.poseOf`) and must change along with how `sample` joins moves.
 - **Cameras** (`routine.cams`, `game/shots.js`): a shot's `view` is measured from the dancer. `DM.Cam.drive` sets the camera every frame while Dance cam is on and the dance has some;
   `App.frontView` is the view for the gaps.
 - **Tracks beside the moves** (`routine.lights`, `routine.cams`): blocks of saved lights and cameras. Placing one cuts back what it covers (moves push along instead); moving moves doesn't move lights, which
@@ -569,7 +573,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
   block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and that a phone with *Shapes* chosen gets the dancer. The `dressing` page checks colours and a piece from the dance list, the cards redrawn, and both kept. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js`, `node tools/test_clip_move.js` (after `clip-move.js` or `my-moves.js`), `node tools/test_loop_sound.js` (after `loop-sound.js`) and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_beat.js`, `node tools/test_clip_move.js` (after `clip-move.js` or `my-moves.js`), `node tools/test_loop_sound.js` (after `loop-sound.js`), `node tools/test_travel_lines.js` (after `travel-lines.js` or how blocks join) and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

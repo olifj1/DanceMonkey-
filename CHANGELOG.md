@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.59.0 — 30 December 2026 (travel lines)
+- **While changing a routine, the floor shows where each move goes:** a line in the block's colour with a dot where it starts. The move you're on is bright, the others faint.
+- **White dashes** show where the dancer is pulled from the end of one move to the start of the next. **Red** is past the ring.
+- The footprints button turns them off and on.
+- The plan for travel (carrying on from move to move, marks on the floor, several dancers) is in `docs/PLAN.md`.
+
 ## 0.58.0 — 30 December 2026 (a grid on the floor)
 - **The floor has a mark in the middle and a faint grid out to the ring**, in the ring's colour, so it's plain where the dancer is and how far a move goes. The same everywhere.
 

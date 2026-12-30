@@ -704,6 +704,9 @@ button.row:active { background: var(--surface-3); }
 .big-number small { font-size: 14px; font-weight: 600; color: var(--text-2); margin-left: 4px; }
 /* Make a move: the clip under the beats of the move. */
 .clip-strip { display: block; width: 100%; height: 112px; touch-action: none; border-radius: 12px; }
+#maker-tracks, #block-tracks { margin-bottom: 10px; }
+.curve-track .btn-row { margin-top: 8px; }
+.curve-track .btn-row:empty { display: none; }
 .maker-line { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .maker-line .btn.primary:not(.round) { flex: 1; margin: 0; }
 #sheet-body .tap-row { margin-top: 10px; }

@@ -10,6 +10,7 @@
 //      change(done)         something was changed; done: the finger is off
 //      chose(i, b)          a point was chosen (-1: none)
 //      spots()              other things to drag: [{ id, at: [x, z], colour }];  move(id, [x, z]), pick(id)
+//      facing(b)            which way the dancer faces at a point's beat (none or null: no arrow);  turn(b, by, done): turned by the arrow
 //   DM.PathTool.chosen()    the point chosen, or -1;  choose(i);  remove() it;  busy(): something is being dragged
 (function () {
   const DM = window.DM;
@@ -18,6 +19,8 @@
   const S = DM.PathShape;
   const canvas = App.renderer.canvas;
   const FINGER = 26; // pixels
+  const ARROW = 0.46; // metres from the point to the arrow's head
+  const AMBER = '#fbbf24';
   const STUB = 0.16; // metres: a handle is at least this far from its point, or it couldn't be taken hold of
 
   let src = null;
@@ -52,9 +55,17 @@
     if (chosen > 0) out.push({ id: 'in', at: plus(at, way, -(STUB + long)), root: at });
     return out;
   }
+  function arrow() {
+    const p = points()[chosen];
+    const a = p && src.facing ? src.facing(p.b) : null;
+    if (a === null) return [];
+    const at = placeOf(p);
+    return [{ id: 'arrow', kind: 'arrow', root: at, angle: a, at: plus(at, [Math.sin(a), Math.cos(a)], ARROW), r: 0.05, colour: AMBER }];
+  }
   function things() {
     if (!src) return [];
     return [
+      ...arrow(),
       ...handles().map((h) => ({ ...h, r: 0.028, kind: 'handle' })),
       ...points().map((p, i) => ({ id: i, at: placeOf(p), r: i === chosen ? 0.058 : 0.042, kind: 'point', on: i === chosen, fixed: src.fixed && src.fixed(i) })),
       ...((src.spots && src.spots()) || []).map((s) => ({ r: 0.055, kind: 'spot', ...s })),
@@ -124,6 +135,15 @@
     const to = plus(held.at, plus(now, held.finger, -1));
     if (!held.moved && Math.hypot(...plus(to, held.at, -1)) < 0.012) return;
     held.moved = true;
+    if (held.kind === 'arrow') {
+      const angle = Math.atan2(now[0] - held.root[0], now[1] - held.root[1]);
+      if (held.last === undefined) held.last = Math.atan2(held.finger[0] - held.root[0], held.finger[1] - held.root[1]);
+      let by = angle - held.last;
+      by -= Math.round(by / (2 * Math.PI)) * 2 * Math.PI;
+      held.last = angle;
+      src.turn(points()[chosen].b, by, false);
+      return;
+    }
     if (Math.hypot(to[0], to[1]) > 4) return; // the wall
     if (held.kind === 'spot') src.move(held.id, to);
     else if (held.kind === 'point') {
@@ -150,8 +170,12 @@
   const end = (e) => {
     if (held && e.pointerId === held.pointer) {
       e.stopImmediatePropagation();
-      const { moved } = held;
+      const { moved, kind } = held;
       held = null;
+      if (kind === 'arrow') {
+        if (moved && src) src.turn(points()[chosen].b, 0, true);
+        return;
+      }
       if (moved && src) src.change(true);
       return;
     }
@@ -205,19 +229,24 @@
         round.indices.push(0, 1 + i, 1 + ((i + 1) % 28));
       }
       const bar = { positions: [0, 0, -0.5, 0, 0, 0.5, 1, 0, 0.5, 1, 0, -0.5], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 2, 0, 2, 3] };
-      discs = { round: renderer.upload(round), bar: renderer.upload(bar) };
+      const head = { positions: [1.2, 0, 0, -0.6, 0, 1, -0.6, 0, -1], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 2] };
+      discs = { head: renderer.upload(head), round: renderer.upload(round), bar: renderer.upload(bar) };
     }
     const [sx, sz] = sides();
     const flat = { unlit: true, receive: false, doubleSided: true };
     const disc = ([x, z], r, y, colour, alpha = 1) => renderer.draw(discs.round, new Float32Array([r, 0, 0, 0, 0, 1, 0, 0, 0, 0, r, 0, x * sx, y, z * sz, 1]), DM.Renderer.hex(colour), { ...flat, alpha });
     for (const t of things()) {
       const colour = t.colour || src.colour;
-      if (t.kind === 'handle') {
+      if (t.kind === 'arrow' || t.kind === 'handle') {
         const [a, b] = [[t.root[0] * sx, t.root[1] * sz], [t.at[0] * sx, t.at[1] * sz]];
         const d = plus(b, a, -1);
-        const w = 0.009 / (Math.hypot(d[0], d[1]) || 1);
-        renderer.draw(discs.bar, new Float32Array([d[0], 0, d[1], 0, 0, 1, 0, 0, -d[1] * w, 0, d[0] * w, 0, a[0], 0.0115, a[1], 1]), [1, 1, 1], { ...flat, alpha: 0.8 });
-        disc(t.at, t.r, 0.0125, '#ffffff');
+        const w = (t.kind === 'arrow' ? 0.022 : 0.009) / (Math.hypot(d[0], d[1]) || 1);
+        renderer.draw(discs.bar, new Float32Array([d[0], 0, d[1], 0, 0, 1, 0, 0, -d[1] * w, 0, d[0] * w, 0, a[0], 0.0115, a[1], 1]), t.kind === 'arrow' ? DM.Renderer.hex(AMBER) : [1, 1, 1], { ...flat, alpha: 0.8 });
+        if (t.kind === 'arrow') {
+          // Its head: a triangle with its point past where it's held.
+          const u = plus(b, a, -1).map((v) => (v / (Math.hypot(d[0], d[1]) || 1)) * 0.075);
+          renderer.draw(discs.head, new Float32Array([u[0], 0, u[1], 0, 0, 1, 0, 0, -u[1], 0, u[0], 0, b[0], 0.0125, b[1], 1]), DM.Renderer.hex(AMBER), flat);
+        } else disc(t.at, t.r, 0.0125, '#ffffff');
       } else {
         disc(t.at, t.r, 0.0125, '#ffffff');
         disc(t.at, t.r * (t.on ? 0.62 : 0.7), 0.0135, t.on ? '#111827' : colour);

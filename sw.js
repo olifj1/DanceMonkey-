@@ -114,6 +114,7 @@ const CORE_SHELL = [
   './editors/dressing.js',
   './editors/avatar-editor.js',
   './editors/clips.js',
+  './editors/curve-track.js',
   './editors/path-tool.js',
   './editors/move-maker.js',
   './game/clip-move.js',

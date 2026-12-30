@@ -71,6 +71,7 @@
       line,
       path: (b) => (made ? put(made.path(b)) : filmed(b)),
       beatAt: (b) => (made ? made.beatAt(b) : b),
+      facing: (b) => (made ? made.facing(b) : DM.ClipMove.heading(base.pose(Math.min(beats - 1e-3, b)))) + yaw,
       startMoves: startMoves(routine, i),
       along: !!path.along,
     };
@@ -88,6 +89,12 @@
   function set(block, more) {
     block.path = { ...block.path, ...more };
     tidy(block);
+  }
+  // A rotation or speed track: in beats here, as parts of the block when kept.
+  const track = (block, kind) => ((l) => (l ? l.map((p) => ({ b: p.k * block.beats, v: p.v, ...(p.s ? { s: p.s / block.beats } : {}) })) : null))(block.path && block.path[kind]);
+  function setTrack(block, kind, list) {
+    const n = (v) => Math.round(v * 1e5) / 1e5;
+    set(block, { [kind]: (list || []).map((p) => ({ k: n(p.b / block.beats), v: n(p.v), ...(p.s ? { s: n(p.s * block.beats) } : {}) })) });
   }
   function mark(block, point) {
     const list = ((block.path && block.path.points) || []).filter((p) => Math.abs(p.k - point.k) > 1e-6);
@@ -121,5 +128,5 @@
     }
   }
 
-  DM.BlockPath = { shape, model, keep, letGo, can, set, bends, changed: (block) => bends(block.path), clear: (block) => delete block.path };
+  DM.BlockPath = { shape, model, keep, letGo, track, setTrack, can, set, bends, changed: (block) => bends(block.path), clear: (block) => delete block.path };
 })();

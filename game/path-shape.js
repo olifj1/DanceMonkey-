@@ -282,7 +282,9 @@
       for (let i = 0; i < 30; i++) when((a + z) / 2) < t ? (a = (a + z) / 2) : (z = (a + z) / 2);
       return (a + z) / 2;
     };
-    return { pose, line, path: line0, beatAt, yaw, filmed: under.path, step: add(line(beats), line(0), -1), turn };
+    // Which way the dancer faces at a beat.
+    const facing = (b) => DM.ClipMove.heading(under.pose(Math.max(0, Math.min(beats - 1e-3, b)))) + yaw(b);
+    return { pose, line, path: line0, facing, beatAt, yaw, filmed: under.path, step: add(line(beats), line(0), -1), turn };
   }
 
   function loop(move, shape, under = null) {
@@ -304,6 +306,7 @@
       line: s.line,
       path: s.path, // the line by its points' beats, whatever the speed
       beatAt: s.beatAt,
+      facing: s.facing,
       yaw: s.yaw,
       base: from,
       pose: (b) => {

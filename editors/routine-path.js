@@ -1,7 +1,7 @@
 // Where the moves of a routine go, changed on the dance floor while the routine is changed: the dots of the move being looked
 // at (editors/path-tool.js), kept in its block (game/block-path.js). The move itself, and other routines, stay as they are.
 //   DM.RoutinePath.show(routine, block, hooks)   every frame (block null: none). hooks: { seek(beat), pause(), changed(), chose() }
-//   DM.RoutinePath.section(body, routine, block, changed)   what goes with it, in the block's page
+//   DM.RoutinePath.section(body, routine, block, hooks)   what goes with it, in the block's page
 //   DM.RoutinePath.dot()   the dot chosen: { placed } or null;   putBack() lets it go
 (function () {
   const DM = window.DM;
@@ -57,6 +57,14 @@
         path: (b) => mine.model.path(b),
         fixed: (n) => n === 0 && !mine.model.startMoves,
         change,
+        facing: (b) => mine.model.facing(mine.model.beatAt(b)),
+        turn(b, by, done) {
+          P.setTrack(mine.block, 'turns', DM.CurveTrack.nudge(P.track(mine.block, 'turns'), mine.block.beats, mine.model.beatAt(b), by));
+          fresh();
+          DM.TravelLines.refresh();
+          look();
+          if (done) hooks.changed();
+        },
         holds: true,
         chose(n) {
           if (n >= 0) {
@@ -68,6 +76,7 @@
       };
       on.key = '';
     }
+    if (backRow && backRow.block === block && backRow.r.hidden === P.changed(block)) backRow.r.hidden = !P.changed(block);
     // Something else changed it: another length, a move before it, another flip.
     const place = DM.Routines.places(routine)[i];
     const key = `${place.from}|${place.yaw}|${block.beats}|${block.moveId}|${!!block.mirror}|${place.shaped ? place.shaped.key : ''}|${JSON.stringify(block.path || 0)}`;
@@ -97,7 +106,10 @@
     on.hooks.chose();
   }
 
-  function part(body, routine, block, changed) {
+  let backRow = null;
+  let open = 'turns';
+  function part(body, routine, block, hooks) {
+    const { changed } = hooks;
     body.append(section('Path'));
     if (!P.can(routine, routine.blocks.indexOf(block))) {
       body.append(el('p', 'hint', 'To change where this move goes, let it carry on from the one before (above).'));
@@ -105,7 +117,7 @@
     }
     const path = block.path || {};
     body.append(
-      el('p', 'hint', 'Drag the big dots on the floor. A dot you place stays there; the rest goes along. It’s just for this routine.'),
+      el('p', 'hint', 'Drag the big dots on the floor. A dot you place stays there; the rest goes along. The arrow at the chosen one turns the dancer. It’s just for this routine.'),
       toggle('Turn with the path', !!path.along, (v) => {
         P.set(block, { along: v });
         changed();
@@ -115,8 +127,33 @@
         changed();
       })
     );
-    if (P.changed(block)) {
+    // Turning and speed along it, one at a time.
+    const slot = el('div', 'maker-slot');
+    const hint = el('p', 'hint');
+    const showTrack = (kind) => {
+      open = kind;
+      hint.textContent = DM.CurveTrack.KINDS[kind].hint;
+      slot.replaceChildren(DM.CurveTrack.make({
+        kind,
+        beats: () => block.beats,
+        list: () => P.track(block, kind),
+        set(list, done) {
+          P.setTrack(block, kind, list);
+          DM.TravelLines.refresh();
+          if (done) changed();
+        },
+        head: () => ((b) => (b >= 0 && b <= block.beats ? b : null))(App.state.beat - block.beat),
+        look: (b) => !App.state.playing && hooks.seek(block.beat + Math.min(block.beats - 0.001, b)),
+      }).el);
+    };
+    const tabs = DM.UI.seg([['turns', 'Rotation'], ['speeds', 'Speed']], open, showTrack, 'Track');
+    tabs.id = 'block-tracks';
+    body.append(tabs, slot, hint);
+    showTrack(open);
+    {
       const r = el('div', 'btn-row');
+      r.hidden = !P.changed(block);
+      backRow = { r, block }; // shown as soon as there is something to go back from
       r.append(button('Back to how the move goes', 'btn', () => {
         P.clear(block);
         DM.PathTool.choose(-1);

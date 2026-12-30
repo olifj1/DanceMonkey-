@@ -17,10 +17,11 @@ Then look at, with real moves to work with: **big buttons for a chosen block** (
 
 ### Travel across the floor (agreed 30 Dec 2026, comes before the rest of stage 2)
 The whole plan, with the choices people get: `docs/PLAN.md` → *Travel across the floor*.
-1. *Travel lines: done in 0.59.0.* Perhaps also in *Make a move*, and a view from above.
-2. *Carry on from here: done in 0.60.0.* Still to come: seeing the travel in *Make a move*, where a repeating move still goes back to its start.
-3. **Floor marks:** a track that says where to be by which beat, how long it takes and how.
-4. **Several dancers,** each with marks of their own: formations. Not before 2 and 3 have been used for real.
+1. *Travel lines: done in 0.59.0. Carry on from here: done in 0.60.0. The line and its dots in Make a move: done in 0.61.0.*
+2. **The path of a move changed on the floor:** points and handles; *turn with the path*; a first foot planting. Try it on the salsa clips before going on: it says how far a path can be bent.
+3. **The same in a routine,** over the moves' own paths. (Instead of floor marks.)
+4. **Rotation, then speed:** tracks with a flat line, points and handles, one at a time in one slot; an arrow on the floor for rotation.
+5. **Several dancers,** each with a path of their own.
 
 ### Stage 3: a livelier dancer
 - **Idle** beside *Stand* and *T-pose* on the Dancer screen: breathing, shifting weight, a wave, a peace sign, now and then a move. (A pout needs a face that moves: see *Not now*.)
@@ -58,6 +59,10 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.61.0 the line in Make a move:** (open the app twice after merging)
+  1. *Edit* a salsa move. Is the line where the dancer goes? Drag the clip: does the line follow smoothly?
+  2. Are the dots clear, further apart where the dancer is faster?
+  3. The dancer now goes to the end of the line, then starts again from the dot. Is that jump clear, or annoying?
 - **0.60.0 moves carry on:** (open the app twice after merging; wait a few seconds the first time, while older moves find their clips)
   1. Open the routine with the salsa moves, tap its name, turn on *Moves carry on from each other*. Do the lines spread out from move to move? Are the slides gone?
   2. Tap a block twice → *Where it starts*: try *Carry on, turned too* and *Its own place*.

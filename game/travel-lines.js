@@ -4,6 +4,9 @@
 //   DM.TravelLines.show(routine, block)   every frame while they're wanted (null: none); block: the bright one
 //   DM.TravelLines.paths(routine, limit)  the sums: [{ block, colour, line: [{ at: [x, z], out }], start, from }]
 //        in the standard dancer's metres; from: where the dancer is pulled from (null: already there)
+//   DM.TravelLines.move(move)             one move on its own instead, while it's being made (null: none): { at: (b) => [x, z], beats, colour }.
+//        Along it are dots, one each half beat (bigger on the beat): further apart is faster
+//   DM.TravelLines.line(move, limit)      its sums: { colour, line, start, dots: [{ at, beat }] }
 //   DM.TravelLines.furthest(routine)      how far from the middle it goes, in metres
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -14,6 +17,26 @@
   // ---- The sums ----------------------------------------------------------------------
   const kept = new Map(); // a block's own path, by what makes it (dragging it along the song doesn't change it)
   const forget = () => kept.clear();
+  function calm(raw) {
+    const most = Math.round(EVEN * STEP);
+    return raw.map((_, i) => {
+      const w = Math.min(most, i, raw.length - 1 - i);
+      const at = [0, 0];
+      for (let k = i - w; k <= i + w; k++) {
+        at[0] += raw[k][0] / (2 * w + 1);
+        at[1] += raw[k][1] / (2 * w + 1);
+      }
+      return at;
+    });
+  }
+  const beyond = (path, limit) => path.map((at) => ({ at, out: Math.hypot(at[0], at[1]) > limit }));
+  function line(move, limit = Infinity) {
+    const n = Math.max(1, Math.round(move.beats * STEP));
+    const path = calm(Array.from({ length: n + 1 }, (_, k) => move.at((k / n) * move.beats)));
+    const dots = [];
+    for (let k = STEP / 2; k <= n; k += STEP / 2) dots.push({ at: path[k], beat: k % STEP === 0 });
+    return { colour: move.colour, start: path[0], from: null, back: null, line: beyond(path, limit), dots };
+  }
   function own(routine, i) {
     const block = routine.blocks[i];
     const { mode, from, yaw } = (DM.Routines.places(routine) || [])[i] || {};
@@ -27,16 +50,7 @@
       const { root } = DM.Routines.placed(routine, i, block.beat + Math.min((k / n) * block.beats, block.beats - 1e-3));
       raw.push([root[0], root[2]]);
     }
-    const most = Math.round(EVEN * STEP);
-    path = raw.map((_, i) => {
-      const w = Math.min(most, i, n - i);
-      const at = [0, 0];
-      for (let k = i - w; k <= i + w; k++) {
-        at[0] += raw[k][0] / (2 * w + 1);
-        at[1] += raw[k][1] / (2 * w + 1);
-      }
-      return at;
-    });
+    path = calm(raw);
     if (kept.size > 400) forget();
     kept.set(key, path);
     return path;
@@ -54,7 +68,7 @@
       if (gap && out.length) out[out.length - 1].back = pull([0, 0]) && end;
       if (gap) end = [0, 0];
       if (waits && !out.length) end = line[0];
-      out.push({ block, colour: info ? info.colour : '#6b7280', start: line[0], from: pull(line[0]), back: null, line: line.map((at) => ({ at, out: Math.hypot(at[0], at[1]) > limit })) });
+      out.push({ block, colour: info ? info.colour : '#6b7280', start: line[0], from: pull(line[0]), back: null, line: beyond(line, limit) });
       end = line[line.length - 1];
       beat = block.beat + block.beats;
     });
@@ -116,12 +130,14 @@
       strip(p.line[from].out ? outside : inside, p.line.slice(from, i + 1).map((v) => v.at), LINE, y);
       from = i;
     }
+    for (const d of p.dots || []) dot(pulls, d.at, d.beat ? 0.021 : 0.013, y + 0.001);
     if (p.from) dashes(pulls, p.from, p.start, y + 0.0005);
     if (p.back) dashes(pulls, p.back, [0, 0], y + 0.0005);
     return [[inside, p.colour], [outside, RED], [pulls, PULL]].filter(([m]) => m.indices.length);
   }
 
   let routine = null;
+  let single = null; // one move, being made
   let bright = null;
   let made = null; // { stride, list: [{ block, parts: [{ gpu, colour, pull }] }] }
   let stale = true;
@@ -130,7 +146,7 @@
     made = null;
   }
   function draw(renderer) {
-    if (!routine) {
+    if (!routine && !single) {
       if (made) clear(renderer);
       return;
     }
@@ -139,9 +155,10 @@
     if (stale || !made || made.stride !== stride) {
       clear(renderer);
       stale = false;
+      const limit = DM.Stage.RING.r / stride;
       made = {
         stride,
-        list: paths(routine, DM.Stage.RING.r / stride).map((p) => ({
+        list: (single ? [line(single, limit)] : paths(routine, limit)).map((p) => ({
           block: p.block,
           parts: meshes(p, 0.006).map(([mesh, colour]) => ({ gpu: renderer.upload(mesh), colour: DM.Renderer.hex(colour), pull: colour === PULL })),
         })),
@@ -150,7 +167,7 @@
     // Side to side the other way when all of it is mirrored; the bright one a hair above the rest.
     const side = App.state.mirror ? -stride : stride;
     for (const it of made.list) {
-      const on = it.block === bright;
+      const on = !!single || it.block === bright;
       const model = new Float32Array([side, 0, 0, 0, 0, 1, 0, 0, 0, 0, stride, 0, 0, on ? 0.003 : 0, 0, 1]);
       for (const part of it.parts) renderer.draw(part.gpu, model, part.colour, { unlit: true, receive: false, doubleSided: true, alpha: (on ? 1 : 0.35) * (part.pull ? 0.75 : 1) });
     }
@@ -158,6 +175,7 @@
 
   DM.TravelLines = {
     paths,
+    line,
     furthest,
     forget,
     show(r, block = null) {
@@ -165,7 +183,11 @@
       routine = r;
       bright = block;
     },
-    shown: () => (routine && made ? made.list.length : 0),
+    move(m) {
+      single = m;
+      stale = true;
+    },
+    shown: () => ((routine || single) && made ? made.list.length : 0),
   };
   if (!DM.App) return;
   DM.App.addLayer({ draw });

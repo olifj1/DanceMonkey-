@@ -374,11 +374,23 @@ ArrangeUs) have places and paths along the music, but no moves. We join the two.
    - *Its own place*: as before.
    The body still blends over half a beat. The return stays in a move's last beat, and the move also keeps how far one time round really goes (`step`, `turn`): adding that back gives the travel as filmed, so moves already made and routines
    that don't carry on are untouched. Older moves find their clip and learn it from there (`MyMoves` → `learn`). Routines from before keep the old way until it's changed, so nothing already made moves.
-3. **Floor marks.** A track beside the moves, like lights and cameras: *be here by this beat*. The middle, or anywhere (dragged on the floor). For each: how long it takes to get there, and how (even; gentle
-   start and stop; early; late). A free curve only if those aren't enough. Between marks the travel is as danced, plus an even share of what's needed to arrive.
-   - Any correction slides the feet. Hide it: move mostly while a foot is off the floor (`FootLock.contacts` knows), and spread it over bars.
-   - Flipping a travelling move brings it back without any sliding: suggest it when a line leaves the ring.
-4. **Several dancers.** Each has its own moves (or shares them) and its own marks; a formation is everyone's marks at one beat. Lines show paths that cross at the same time.
+3. **A path that can be changed** (discussed 30 Dec 2026; replaces the floor marks, which are just points with a beat). All of it in the scene on the dance floor and on tracks, in one slot; never a screen of its own.
+   The path comes first; rotation and speed are fine tuning (the owner).
+   - **Path:** points on the line, dragged on the floor, with Bézier handles to bend it.
+   - **Rotation:** a track with a flat line (as filmed); points up and down turn the dancer left or right, with handles to ease. A point can be tapped on the floor too, and its arrow turned: the same points.
+   - **Speed:** the same kind of track: up is faster, down slower. Seen on the line as dots, one each half beat: further apart is faster. The end is still reached on the last beat, so the rest gives way
+     (kept in balance by itself). Only the travel changes speed; the dancing stays on the beat.
+   - **One slot, one track at a time:** buttons change what's in it (*Clip*, *Speed*, *Rotation*).
+   - The travel as filmed is always kept underneath (*back to as filmed*), and so is the sway of the dancing: the line is without it.
+   - **Feet** decide how far this can go. A bent path, another speed or a turn slides them. Foot planting: a foot that is down stays where it is and the leg reaches for it. Good for small and
+     middling changes, not for huge ones. *Turn with the path* helps too: a bent walk with the dancer turning along it keeps its steps.
+   Steps:
+   a. **The line and its dots in *Make a move*** (0.61.0).
+   b. **The path of a move changed on the floor,** *turn with the path*, and a first foot planting, tried on the salsa clips.
+   c. **The same in a routine,** over the moves' own paths and only for that routine: drag the dots where moves join, bend what's between. A travel track beside lights and cameras.
+   d. **Rotation, then speed.**
+   Flipping a travelling move still brings it back without any sliding: suggest it when a line leaves the ring.
+4. **Several dancers.** Each has its own moves (or shares them) and a path of their own; a formation is where everyone is at one beat. Lines show paths that cross at the same time.
 
 ## Interface (agreed 12 Dec 2026, built in 0.10.0, reworked in 0.11.0)
 One layout for every screen: the dancer keeps the same share of the screen (top in portrait, left in landscape), and the

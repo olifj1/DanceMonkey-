@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.56.0 — 30 December 2026 (moves can be edited)
+- **Edit a move:** a move remembers the clip it was made from and how it was set. In the Library, tap the move, then its name, then *Edit*: *Make a move* opens as you left it.
+- **Saving asks:** change this move (it changes in every routine that uses it) or save a new one.
+- The move is still a thing of its own: changing or deleting the clip doesn't touch it. With the clip gone it can't be edited. Moves made before this version can't be either: they didn't keep where they came from.
+
 ## 0.55.0 — 30 December 2026 (choose where a move starts)
 - **Make a move has a *Start frame*:** pause, and the dancer holds the frame the move starts on. Drag the clip, or go a frame at a time.
 - **Put in the middle, facing front:** one button moves and turns the whole move so it starts in the middle of the stage, facing the audience, however the clip was filmed. From there it moves exactly as it was filmed. The clip isn't changed.

@@ -89,6 +89,16 @@ for (let i = 0, s = 3 + walk.bones.length * 4; i < walk.times.length; i++) for (
 const back54 = C.redo(kept54, { asFilmed: true });
 check('a clip kept nearer the middle by 0.54.0 can be put back', back54.roam === 1 && !back54.path && back54.poses.every((v, i) => v === walk.poses[i]));
 
+// Opened again as it was left, also when the clip's own speed was changed since.
+const src = { ...clip(1.8, 0.2), id: 'take-x' };
+const left = { start: 2.4, bpm: BPM, beats: 8, repeats: true, centre: true, lock: true, grid: 0.6, songBeat: 32, song: { id: 's' } };
+const from = JSON.parse(JSON.stringify(C.source(src, left)));
+const back2 = C.again(from, src);
+check('where a move came from, and back', from.clip === 'take-x' && from.song === 's' && Object.keys(back2).every((k) => back2[k] === left[k]));
+const slower = C.redo(src, { speed: 0.5 });
+const twice = C.again(from, slower);
+check('the same move from a clip since kept at half speed', twice.grid === 1.2 && [0, 2.5, 5].every((b) => apart(C.plan(src, left)(b), C.plan(slower, twice)(b)) < 1e-3));
+
 const a = C.activity(clip());
 check('how much it moves, from 0 to 1', a.data.length === 360 && Math.max(...a.data) === 1 && Math.min(...a.data) >= 0);
 const g = C.guess(a);

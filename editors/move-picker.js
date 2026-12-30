@@ -1,7 +1,7 @@
 // Moves to watch the dancer do: tiles of the player's own moves (game/my-moves.js) and the presets, and clips under them. Used by the
 // Library (Moves), by the Avatar screen (try moves while dressing her) and by the Routine's Add a move.
 //   DM.MovePicker.tiles(onId, pick)     the moves as tiles; pick(move). A press and hold on one of the player's own: menu(id)
-//   DM.MovePicker.menu(id)              rename or delete it
+//   DM.MovePicker.menu(id)              edit (if its clip is still here), rename or delete it
 //   DM.MovePicker.play(id)              she does it over and over: a move's id, or 'take:<clip id>'
 //   DM.MovePicker.stop()                back to standing
 //   DM.MovePicker.playing()             what she's doing, or null
@@ -41,12 +41,24 @@
     box.append(section('My moves'), grid(mine), section('Presets'), grid(came));
     return box;
   }
-  function menu(id) {
+  async function menu(id) {
     const m = DM.MyMoves.list().find((x) => x.id === id);
     if (!m || !m.mine) return;
+    const from = DM.MyMoves.from(id);
+    const clip = from && (await DM.Takes.list().catch(() => [])).find((t) => t.id === from.clip);
     DM.Ask.menu({
       title: m.name,
+      sub: clip ? `Made from the clip “${clip.name}”` : from ? 'The clip it was made from is gone, so it can’t be edited.' : '',
       items: [
+        ...(clip ? [['scissors', 'Edit', () => {
+          // From its place in the Library, wherever its tile was held.
+          if (!DM.Library.isOpen('moves')) {
+            DM.Sheet.close();
+            if (App.alone() && App.state.mode !== 'library') App.setMode('library');
+            DM.Library.open('moves');
+          }
+          DM.MoveMaker.open(clip, id);
+        }]] : []),
         ['pencil', 'Rename', async () => {
           const name = await DM.Ask.name({ title: 'Name your move', value: m.name });
           if (name) await DM.MyMoves.rename(id, name);

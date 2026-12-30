@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.54.0 — 30 December 2026 (mocap at its real speed, and in the middle)
+- **Salsa clips at double speed:** the files for subjects 60 and 61 of the CMU library say 120 frames a second, but were captured at 60. They are now imported at their real speed.
+- **Any other mocap clip that's too fast:** on its page choose ½ or ¾ speed, then *Always play this clip at ½ speed*. It changes wherever the clip is used, and can be put back.
+- **Make a move has a *Speed of the dancer*:** ½× is slower and 2× is faster, with *Slower* and *Faster* for small changes. (Before, ½× halved the clip's tempo, which made the dancer faster.)
+- **Moving around the stage:** *A little* or *On the spot* keeps a wandering clip in the middle, with the sway of the dancing left in. In *Make a move* (mocap starts at *A little*) and on every clip's page.
+
 ## 0.53.0 — 29 December 2026 (make your own moves)
 - **Make a move** from any clip, filmed or mocap: in the clip's page, and on the clip just filmed. The strip shows how much the body moves, under the beats: drag to slide the clip, pinch to stretch it, and
   choose how long it is. The dancer does it round and round to the song while you change it.

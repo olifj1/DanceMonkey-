@@ -65,6 +65,27 @@ const end = C.bake(side, { ...how, repeats: false }, 'End');
 check('an ending holds its last pose, and starts in the middle', apart(C.pose(end, 8), C.pose(end, 30)) < 1e-6 && Math.hypot(C.pose(end, 0).root[0], C.pose(end, 0).root[2]) < 0.001);
 check('past the end of the clip, it holds still rather than breaking', Number.isFinite(C.plan(side, { ...how, start: 11 })(7).root[0]));
 
+// Kept nearer the middle: a clip that walks out 1.5 m and back, swaying on every beat.
+const walk = clip(0, 0);
+const stride = 3 + walk.bones.length * 4;
+for (let i = 0; i < walk.times.length; i++) {
+  walk.poses[i * stride] = 1.5 * Math.sin((walk.times[i] / 6) * Math.PI) + 0.06 * Math.sin((walk.times[i] * BPM * 2 * Math.PI) / 60);
+  walk.poses[i * stride + 2] = 0;
+}
+const wide = (fn, n = 8) => {
+  const v = Array.from({ length: n * 20 }, (_, i) => fn(i / 20).root[0]);
+  return Math.max(...v) - Math.min(...v);
+};
+const widths = [1, 0.35, 0].map((roam) => wide(C.plan(walk, { ...how, start: 0, roam })));
+check('moving around: all of it, a little, on the spot (the sway is kept)', widths[0] > 1 && widths[1] < widths[0] * 0.5 && widths[2] < 0.2 && widths[2] > 0.08, widths.map((w) => w.toFixed(2)).join(', '));
+check('and still smooth going round', apart(C.plan(walk, { ...how, roam: 0 })(7.999), C.plan(walk, { ...how, roam: 0 })(0)) < 0.02);
+const calmClip = C.redo(walk, { roam: 0 });
+const inClip = (t) => wide((s) => DM.Takes.sample(t, s), 12);
+check('the clip itself, on the spot', inClip(walk) > 2.5 && inClip(calmClip) < 0.2, inClip(calmClip).toFixed(2));
+check('and put back exactly', C.redo(calmClip, { roam: 1 }).poses.every((v, i) => Math.abs(v - walk.poses[i]) < 1e-6));
+const slow = C.redo(walk, { speed: 0.5 });
+check('kept at half speed: twice as long, the same poses, and back', Math.abs(slow.duration - walk.duration * 2) < 1e-3 && apart(DM.Takes.sample(slow, 6), DM.Takes.sample(walk, 3)) < 1e-3 && Math.abs(C.redo(slow, { speed: 1 }).duration - walk.duration) < 1e-3);
+
 const a = C.activity(clip());
 check('how much it moves, from 0 to 1', a.data.length === 360 && Math.max(...a.data) === 1 && Math.min(...a.data) >= 0);
 const g = C.guess(a);

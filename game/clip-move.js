@@ -2,13 +2,16 @@
 // Only sums, no page: editors/move-maker.js is the screen, game/my-moves.js keeps the moves.
 //
 //   how: { start (seconds into the clip where beat 1 is), bpm (the tempo it was danced at), beats (its length),
-//          repeats (true: it goes round; false: an ending that holds its last pose), front (start facing the front) }
+//          repeats (true: it goes round; false: an ending that holds its last pose), front (start facing the front),
+//          roam (how much of its moving around the stage is kept: 1 all, 0 on the spot) }
 //   DM.ClipMove.plan(take, how)        → fn(b): the pose b beats in, straight from the clip (to try it while choosing)
 //   DM.ClipMove.bake(take, how, name)  → the move as it is kept, holding its own copy of the movement:
 //        { name, beats, hold, source, bones, frames, root (Int16, metres × ROOT), rot (Int16, turns × TURN) }
 //   DM.ClipMove.pose(move, b)          → the pose of a kept move
 //   DM.ClipMove.activity(take)         → { perSecond, data (0 to 1) }: how much the body moves, along the clip
 //   DM.ClipMove.guess(activity)        → a tempo the movement seems to repeat at: only a place to start from
+//   DM.ClipMove.redo(take, { speed, roam }) → the clip itself changed: slower or faster than it came, or kept nearer the
+//        middle. `take.path` keeps where it went at first, so it can always be put back.
 (function () {
   const DM = (window.DM = window.DM || {});
   const { q } = DM.Math;
@@ -22,9 +25,93 @@
     return Math.hypot(f[0], f[2]) < 0.2 ? 0 : Math.atan2(f[0], f[2]);
   }
 
-  function plan(take, { start, bpm, beats, repeats = true, front = false }) {
+  // Where it goes on the stage (x and z, a pair a frame), and that path without the sway of the dancing itself.
+  const pathOf = (take) => {
+    const s = 3 + take.bones.length * 4;
+    const out = new Float32Array(take.times.length * 2);
+    for (let i = 0; i < take.times.length; i++) {
+      out[i * 2] = take.poses[i * s];
+      out[i * 2 + 1] = take.poses[i * s + 2];
+    }
+    return out;
+  };
+  const SWAY = 0.3; // seconds each side: about a beat in all
+  function calm(times, path) {
+    const n = times.length;
+    const out = new Float32Array(n * 2);
+    let a = 0;
+    let b = 0;
+    let x = 0;
+    let z = 0;
+    for (let i = 0; i < n; i++) {
+      // As far back as forwards, so it starts and ends where the clip does.
+      const w = Math.min(SWAY, times[i] - times[0], times[n - 1] - times[i]) + 1e-4;
+      while (b < n && times[b] <= times[i] + w) {
+        x += path[b * 2];
+        z += path[b * 2 + 1];
+        b++;
+      }
+      while (b - 1 > i && times[b - 1] > times[i] + w) {
+        b--;
+        x -= path[b * 2];
+        z -= path[b * 2 + 1];
+      }
+      while (a < i && times[a] < times[i] - w) {
+        x -= path[a * 2];
+        z -= path[a * 2 + 1];
+        a++;
+      }
+      out[i * 2] = x / (b - a);
+      out[i * 2 + 1] = z / (b - a);
+    }
+    return out;
+  }
+  const calmed = new WeakMap(); // a clip's poses → its calm path
+  function calmAt(take, t) {
+    let c = calmed.get(take.poses);
+    if (!c) calmed.set(take.poses, (c = calm(take.times, pathOf(take))));
+    const T = take.times;
+    let lo = 0;
+    let hi = T.length - 1;
+    if (t <= T[0]) return [c[0], c[1]];
+    if (t >= T[hi]) return [c[hi * 2], c[hi * 2 + 1]];
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (T[mid] <= t) lo = mid;
+      else hi = mid;
+    }
+    const f = (t - T[lo]) / Math.max(1e-6, T[hi] - T[lo]);
+    return [0, 1].map((k) => c[lo * 2 + k] * (1 - f) + c[hi * 2 + k] * f);
+  }
+
+  function redo(take, { speed = take.speed || 1, roam = take.roam ?? 1 }) {
+    const out = Object.assign({}, take, { speed, roam });
+    const k = (take.speed || 1) / speed;
+    if (k !== 1) {
+      out.times = take.times.map((t) => t * k);
+      out.duration = take.duration * k;
+    }
+    if (roam !== (take.roam ?? 1)) {
+      out.path = take.path || pathOf(take);
+      out.poses = take.poses.slice();
+      const c = calm(out.times, out.path);
+      const s = 3 + take.bones.length * 4;
+      for (let i = 0; i < out.times.length; i++) {
+        out.poses[i * s] = out.path[i * 2] - (1 - roam) * c[i * 2];
+        out.poses[i * s + 2] = out.path[i * 2 + 1] - (1 - roam) * c[i * 2 + 1];
+      }
+    }
+    return out;
+  }
+
+  function plan(take, { start, bpm, beats, repeats = true, front = false, roam = 1 }) {
     const spb = 60 / bpm;
-    const at = (b) => DM.Takes.sample(take, start + b * spb);
+    const at = (b) => {
+      const p = DM.Takes.sample(take, start + b * spb);
+      if (roam === 1) return p;
+      const c = calmAt(take, start + b * spb);
+      return { root: [p.root[0] - (1 - roam) * c[0], p.root[1], p.root[2] - (1 - roam) * c[1]], rot: p.rot };
+    };
     const first = at(0);
     const last = at(beats);
     // Going round, it has to end where it began: what it wandered is taken out evenly along the way.
@@ -154,5 +241,5 @@
     return best;
   }
 
-  DM.ClipMove = { ROOT, TURN, plan, bake, pose, activity, guess, heading };
+  DM.ClipMove = { ROOT, TURN, plan, bake, pose, activity, guess, heading, redo };
 })();

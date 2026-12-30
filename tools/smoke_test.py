@@ -195,6 +195,33 @@ with sync_playwright() as p:
             print(f'{name}: dancing in its sheet (mode, source, playing, sheet) ->', state)
             if state != ['make', 'bvh', True, True]:
                 problems.append(f'{name}: imported take did not dance: {state}')
+            # Its file says 120 frames a second but it was captured at 60: imported at its real speed. Then kept slower,
+            # with a block that uses it still beginning at the same pose; put on the spot; and put back.
+            now = "(async () => { const t = (await DM.Takes.list())[0], b = DM.Project.active().blocks.find((x) => x.moveId === 'take:' + t.id); return [+t.duration.toFixed(1), t.speed, t.roam, +DM.App.state.clip.duration.toFixed(1), DM.App.state.speed, b.takeFrom]; })()"
+            page.evaluate('''async () => { const t = (await DM.Takes.list())[0];
+                DM.Routines.placeTake(DM.Project.active(), await DM.Takes.get(t.id), 8, 12, { bpm: 120, takeFrom: 2 }); }''')
+            kept = [page.evaluate(now)]
+            keep = page.locator('#sheet-body').get_by_role('button', name='Always play')
+            hidden = keep.count()
+            page.locator('#sheet-body .seg button', has_text='½ speed').click()
+            page.screenshot(path=os.path.join(OUT, f'{name}-keep.png'))
+            keep.click()
+            page.wait_for_timeout(900)
+            kept.append(page.evaluate(now))
+            page.locator('#sheet-body .chip', has_text='On the spot').click()
+            page.wait_for_timeout(500)
+            page.screenshot(path=os.path.join(OUT, f'{name}-kept.png'))
+            wide = "(() => { const c = DM.App.state.clip, x = []; for (let t = 0; t < c.duration; t += 0.1) x.push(DM.Takes.sample(c, t).root[0]); return Math.max(...x) - Math.min(...x); })()"
+            spot = page.evaluate(wide)
+            page.locator('#sheet-body .chip', has_text='As filmed').click()
+            page.wait_for_timeout(500)
+            spot = spot < page.evaluate(wide) * 0.6
+            page.locator('#sheet-body').get_by_role('button', name='Back to how it came').click()
+            page.wait_for_timeout(900)
+            kept.append(page.evaluate(now))
+            print(f'{name}: real speed, kept at half, on the spot, back ->', kept, hidden, spot)
+            if kept != [[8, 1, 1, 8, 1, 2], [15.9, 0.5, 1, 15.9, 1, 4], [8, 1, 1, 8, 1, 2]] or hidden or not spot:
+                problems.append(f'{name}: changing a clip wrong: {kept} {hidden} {spot}')
         if action == 'puppet':
             # Straight into the one game. Frames are pushed by hand: the dancer copies them like a mirror, and the
             # middle of the stage is set once all of you has been seen for a moment. Then the camera won't start
@@ -837,6 +864,21 @@ with sync_playwright() as p:
                 const f = (type, id, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x, clientY: r.top + 50, bubbles: true }));
                 f('pointerdown', 11, 100); f('pointerdown', 12, 200); f('pointermove', 12, 220); f('pointerup', 12, 220); f('pointerup', 11, 100); }''')
             made.append(page.evaluate("DM.MoveMaker.state().bpm"))
+            # The speed: bigger is faster, a little at a time, and never more beats than the clip has. Then on the spot.
+            speeds = page.locator('#sheet-body .maker-speed + .field .chip')
+            speeds.filter(has_text='½×').first.click()
+            said = [page.locator('#maker-speed').inner_text(), page.evaluate("DM.MoveMaker.state().bpm")]
+            page.locator('.maker-speed').scroll_into_view_if_needed()
+            page.screenshot(path=os.path.join(OUT, f'{name}-speed.png'))
+            page.locator('.maker-speed').get_by_role('button', name='Faster').click()
+            said.append(page.locator('#maker-speed').inner_text())
+            speeds.filter(has_text='2×').last.click()
+            said += [page.locator('#maker-speed').inner_text(), page.evaluate("DM.MoveMaker.state().bpm"), page.evaluate("DM.MoveMaker.state().roam")]
+            page.locator('#sheet-body .chip', has_text='On the spot').click()
+            said.append(page.evaluate("DM.MoveMaker.state().roam"))
+            print(f'{name}: speed and moving around ->', said)
+            if said != ['0.5×', 240, '0.52×', '2×', 60, 0.35, 0]:
+                problems.append(f'{name}: the speed of a move wrong: {said}')
             # Tapping along: on the beats of the clip (100 a minute, from its start).
             pad = page.locator('#sheet-body .tap-pad')
             pad.scroll_into_view_if_needed()

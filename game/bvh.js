@@ -195,7 +195,16 @@
   // ---- Conversion ---------------------------------------------------------
   const HEAD_PITCH = 0.3; // matches the camera retargeting: the nose sits below the ears
 
+  // Some files of the CMU library say 120 frames a second but were captured at 60 (its own pages say so), and would play
+  // at double speed. These are the subjects checked so far; for any other, a clip can be kept slower on its page.
+  const REALLY_60 = [60, 61];
+  function frameTime(bvh, name) {
+    const m = /(?:^|\D)(\d{2,3})_\d{2}(?!\d)/.exec(name || '');
+    return m && REALLY_60.includes(Number(m[1])) && Math.abs(1 / bvh.frameTime - 120) < 2 ? bvh.frameTime * 2 : bvh.frameTime;
+  }
+
   function toTake(bvh, skel, name, { fps = 30 } = {}) {
+    const each = frameTime(bvh, name);
     const J = findJoints(bvh);
     const LM = DM.Retarget.LM;
     const restPos = rest(bvh);
@@ -231,7 +240,7 @@
     const retargeter = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand());
     const more = ['L', 'R'].flatMap((s) => Object.keys(fingers[s] || {}).flatMap((f) => [`${f}1.${s}`, `${f}2.${s}`]));
     const recorder = new DM.Takes.Recorder(skel, { model: null, source: 'bvh', more });
-    const step = Math.max(1, Math.round(1 / bvh.frameTime / fps));
+    const step = Math.max(1, Math.round(1 / each / fps));
     const frames = [];
 
     for (let f = 0; f < bvh.frameCount; f += step) {
@@ -278,7 +287,7 @@
       if (!out) continue;
       for (const s of ['L', 'R']) if (fingers[s]) bend(out.rot, s, fingers[s], W, W[handOf(s)].rot, thumbSide[s], restPos);
       const mid = v3.scale(v3.add(P(J.hipL), P(J.hipR)), 0.5);
-      frames.push({ t: f * bvh.frameTime, pose: out, mid, pts });
+      frames.push({ t: f * each, pose: out, mid, pts });
     }
     if (frames.length < 2) throw new Error('The BVH file has too little motion to use.');
 
@@ -303,9 +312,9 @@
     }
     const take = recorder.toTake(name);
     take.sourceFile = name;
-    take.sourceFps = Math.round(1 / bvh.frameTime);
+    take.sourceFps = Math.round(1 / each);
     return take;
   }
 
-  DM.BVH = { parse, pose, rest, findJoints, toTake };
+  DM.BVH = { frameTime, parse, pose, rest, findJoints, toTake };
 })();

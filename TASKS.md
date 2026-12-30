@@ -24,8 +24,12 @@ Then look at, with real moves to work with: **big buttons for a chosen block** (
 
 ### Stage 5: real content
 1. **The two-phone test** (below), and fixes from it.
-2. **Three to five real routines,** with songs we may ship.
-3. **Song sections** (intro, chorus) and looping one to practise, once there are full-length routines.
+2. **A small web page for the second phone** (the owner, 30 Dec 2026; after the two-phone test has worked): the QR code opens a cut-down page in the phone's browser instead of the whole app, so only the
+   main phone needs the app, which may be sold later. It only links, finds the calibration sheet, films when told to and sends the video; it's of no use without an app to link to. Now the link opens all of
+   `play.html`. Mostly separating what exists (`link`, `link-files`, `duo`, `qr-scan`, `calibrate`, the camera's half of `pair-editor`): about 40 KB instead of 250 KB and the media. Needs: a version check when they link
+   (a bought app may be older than the page), a try on Android, an ending that says where to get the app. There is still a scan each way; doing without the second needs a small online service (a running cost).
+3. **Three to five real routines,** with songs we may ship.
+4. **Song sections** (intro, chorus) and looping one to practise, once there are full-length routines.
 
 ## Not now
 Thought about on 29 Dec 2026 and put aside. Ask the owner before starting any of these.
@@ -47,9 +51,14 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.54.0 mocap speed and moving around:** (open the app twice after merging)
+  1. *Library* → *Clips* → import 61_04 again: it should last about 31 seconds and look right at full speed. Or, on the clip you have: *½ speed* → *Always play this clip at ½ speed*.
+  2. On a clip that wanders: *Moving around the stage* → *A little*, *On the spot*. Do the feet slide too much? Is *A little* about right?
+  3. *Make a move*: is *Speed of the dancer* clear now? Is *Slower* / *Faster* a good size of step?
+  4. A clip already in a routine: change its speed, then play the routine. It should begin at the same pose, slower.
 - **0.53.0 make a move:** (open the app twice after merging; **make a backup first**: this adds a new place to keep things)
   1. *Library* → *Clips* → a clip filmed to a song → *Make a move*. Is it on the beat at once? Drag the strip: it slides by whole beats.
-  2. A mocap clip: is the guessed tempo right, or half or double (½×, 2×)? Pinch to stretch. Try *Tap along*: is it easy to tap in time?
+  2. A mocap clip: does the guessed speed look right? Pinch to stretch. Try *Tap along*: is it easy to tap in time?
   3. Does the end lead into the start smoothly? Do the feet slide much?
   4. *Save as a move*, then *Add it to my routine*. Play the routine: does it join well with the moves around it?
   5. *Capture* → film something → the scissors → *Make a move*.

@@ -242,6 +242,14 @@
     takeCache.delete(id);
     save();
   }
+  // A take was changed (`k` times slower): its blocks still begin at the same pose.
+  function redoneTake(take, k = 1) {
+    if (k !== 1) {
+      for (const r of load().routines) for (const b of r.blocks) if (isTake(b) && takeId(b) === take.id) b.takeFrom = (b.takeFrom || 0) * k;
+      save();
+    }
+    if (takeCache.has(take.id)) takeCache.set(take.id, take);
+  }
   // The names of the dances a take is in ('' if none).
   const usesTake = (id) => load().routines.filter((r) => r.blocks.some((b) => isTake(b) && takeId(b) === id)).map((r) => `“${r.name}”`).join(' and ');
   function insert(routine, block) {
@@ -319,6 +327,7 @@
     swapTake,
     dropTake,
     usesTake,
+    redoneTake,
     takeCache,
     at,
     sample,

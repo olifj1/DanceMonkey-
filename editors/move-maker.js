@@ -1,5 +1,5 @@
 // Making a move from a clip: the sheet *Make a move*, opened from a clip or from the one just filmed.
-//   DM.MoveMaker.open(take info)
+//   DM.MoveMaker.open(take info, move id?)     with a move made from that clip: opened as it was left, to change it
 // The strip shows how much the body moves along the clip, under the beats of the move. The beats stay put: drag to slide
 // the clip under them, pinch to stretch it, and what is between the first and the last beat is the move (so lining up,
 // trimming and tempo are one thing). Under it the whole clip, small: tap or drag there to go somewhere else in it.
@@ -356,7 +356,7 @@
     m.lengthEl = next;
   }
 
-  async function open(info) {
+  async function open(info, moveId) {
     if (DM.CaptureEditor) DM.CaptureEditor.stopCamera();
     const [take, songs] = await Promise.all([DM.Takes.get(info.id), DM.Songs.list().catch(() => [])]);
     if (!take || !(take.duration > 0.5)) {
@@ -393,6 +393,13 @@
       const go = activity.data.findIndex((v) => v > 0.25); // where the dancing begins
       m.start = Math.max(0, go / activity.perSecond);
     }
+    // A move made from it before: just as it was left.
+    const from = moveId && DM.MyMoves.from(moveId);
+    if (from) {
+      const was = songs.find((s) => s.id === from.song);
+      Object.assign(m, DM.ClipMove.again(from, take), { edits: { id: moveId, name: DM.Moves.get(moveId).name }, known: '' });
+      if (was) m.song = was;
+    }
     placeMusic();
     settle();
 
@@ -423,8 +430,8 @@
 
     DM.Sheet.open({
       id: 'make-move',
-      title: 'Make a move',
-      sub: take.name,
+      title: from ? 'Edit the move' : 'Make a move',
+      sub: from ? m.edits.name : take.name,
       icon: 'scissors',
       onClose: close,
       render,
@@ -444,7 +451,7 @@
 
   function render(b) {
     const line = el('div', 'maker-line');
-    line.append(m.playBtn, button('Save as a move', 'btn primary', save, 'check'));
+    line.append(m.playBtn, button(m.edits ? 'Save' : 'Save as a move', 'btn primary', m.edits ? saveEdit : save, 'check'));
     b.append(m.canvas, line, el('p', 'hint', 'Drag to slide the clip under the beats. Pinch to stretch it.'));
     const start = el('div', 'maker-speed');
     start.append(iconButton('prev', 'One frame earlier', () => step(-1), 'btn'), m.startEl, iconButton('next', 'One frame later', () => step(1), 'btn'));
@@ -516,19 +523,46 @@
     App.setPose('stand');
   }
 
-  async function save() {
+  // What is on the sheet now, to be kept as a move.
+  function ready() {
     const { take } = m;
-    const how = { start: m.start, bpm: m.bpm, beats: m.beats, repeats: m.repeats, centre: m.centre };
-    const name = await DM.Ask.name({ title: 'Name your move', value: take.name });
-    if (!name) return;
-    let id;
+    const how = { ...m };
+    return () => ({ ...DM.ClipMove.bake(take, how, ''), from: DM.ClipMove.source(take, how) });
+  }
+  async function keep(fn) {
     try {
-      id = await DM.MyMoves.add(DM.ClipMove.bake(take, how, name));
+      return (await fn()) || true;
     } catch (err) {
       console.warn(err);
       DM.Ask.card({ title: 'It couldn’t be saved', text: 'There may not be enough room on this phone.', yes: 'OK', no: 'Close' });
-      return;
+      return null;
     }
+  }
+  function saveEdit() {
+    const { id, name } = m.edits;
+    const used = DM.MyMoves.uses(id);
+    const made = ready();
+    DM.Ask.menu({
+      title: 'Save your changes',
+      sub: used ? `“${name}” is in ${used}, and will change there too.` : '',
+      items: [
+        ['check', `Change “${name}”`, async () => {
+          if (!(await keep(() => DM.MyMoves.replace(id, made())))) return;
+          DM.Sheet.close();
+          DM.MovePicker.play(id);
+          DM.Editors.render(true);
+        }],
+        ['copy', 'Save as a new move', save],
+      ],
+    });
+  }
+
+  async function save() {
+    const made = ready();
+    const name = await DM.Ask.name({ title: 'Name your move', value: m.edits ? m.edits.name : m.take.name });
+    if (!name) return;
+    const id = await keep(() => DM.MyMoves.add({ ...made(), name }));
+    if (!id) return;
     const items = [
       ['scissors', 'Make another from this clip', () => {}],
       ['folder', 'See it in the Library', () => {

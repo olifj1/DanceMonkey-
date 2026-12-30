@@ -10,6 +10,7 @@
 //   DM.ClipMove.pose(move, b)          → the pose of a kept move
 //   DM.ClipMove.activity(take)         → { perSecond, data (0 to 1) }: how much the body moves, along the clip
 //   DM.ClipMove.guess(activity)        → a tempo the movement seems to repeat at: only a place to start from
+//   DM.ClipMove.source(take, how) → where a move came from, to keep with it;  again(source, take) → `how` again
 //   DM.ClipMove.redo(take, { speed, asFilmed }) → the clip itself at another speed than it came at, or put back where it went
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -75,6 +76,15 @@
   }
 
   const whole = (v) => Math.max(-32767, Math.min(32767, Math.round(v)));
+  // Where a move came from, kept with it so it can be opened again as it was left (editors/move-maker.js), and that read
+  // back for the clip as it is now: at another speed since then, the move is still the same part, danced as fast.
+  const HOW = ['bpm', 'beats', 'repeats', 'centre', 'lock', 'songBeat'];
+  const source = (take, how) => ({ clip: take.id, speed: take.speed || 1, start: how.start, grid: how.grid ?? null, song: how.song ? how.song.id : null, ...Object.fromEntries(HOW.map((k) => [k, how[k]])) });
+  function again(from, take) {
+    const k = (from.speed || 1) / (take.speed || 1);
+    return { ...Object.fromEntries(HOW.map((n) => [n, from[n]])), start: from.start * k, bpm: from.bpm / k, grid: from.grid === null ? null : from.grid * k };
+  }
+
   function bake(take, how, name) {
     const fn = plan(take, how);
     const { beats, bpm, repeats = true } = how;
@@ -166,5 +176,5 @@
     return best;
   }
 
-  DM.ClipMove = { ROOT, TURN, plan, bake, pose, activity, guess, heading, redo };
+  DM.ClipMove = { ROOT, TURN, plan, bake, pose, activity, guess, heading, redo, source, again };
 })();

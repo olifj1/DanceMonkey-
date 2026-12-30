@@ -6,11 +6,14 @@
 //   DM.MyMoves.list()             [{ id 'move-…', name, beats, colour, hold, mine, app }]: the player's own first.
 //                                 mine: kept on this phone; app: it came with the app too, so there is one to go back to
 //   await DM.MyMoves.add(move)    keep one (from DM.ClipMove.bake); returns its id
+//   await DM.MyMoves.replace(id, move)   the same move danced another way: its name, colour and place in routines stay
+//   DM.MyMoves.from(id)           where it was made from (DM.ClipMove.source), or null: made before 0.56.0, or came with the app
 //   await DM.MyMoves.rename(id, name), remove(id) (also out of the routines, unless the app has one of the same id)
 //   DM.MyMoves.uses(id)           the names of the routines it is in ('' if none)
 //   DM.MyMoves.json(id), read(j)  as text for a file (game/publish.js), and back;  inApp(id): as it is in the app, or null
 //   event 'moves'                 the list changed
-// Kept in IndexedDB, store 'moves': { id, name, created, colour, … } and what DM.ClipMove.bake gives.
+// Kept in IndexedDB, store 'moves': { id, name, created, colour, … } and what DM.ClipMove.bake gives, and `from`
+// (only a note for editing it again; it never goes into a published file).
 (function () {
   const DM = (window.DM = window.DM || {});
   const COLOURS = ['#fb7185', '#fbbf24', '#34d399', '#38bdf8', '#a78bfa', '#f472b6', '#facc15', '#4ade80', '#22d3ee', '#c084fc'];
@@ -66,6 +69,16 @@
       tell();
       return m.id;
     },
+    async replace(id, move) {
+      const i = mine.findIndex((m) => m.id === id);
+      if (i < 0) return;
+      const { name, created, colour } = mine[i];
+      const m = { ...move, id, name, created, colour };
+      await put(m);
+      mine[i] = m;
+      tell();
+    },
+    from: (id) => (own(id) && own(id).from) || null,
     async rename(id, name) {
       const m = own(id);
       if (!m) return;

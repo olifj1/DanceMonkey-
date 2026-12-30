@@ -933,6 +933,52 @@ with sync_playwright() as p:
             page.click('#sheet-close')
             page.wait_for_timeout(300)
             made.append(page.evaluate("[DM.MoveMaker.state(), DM.App.state.routine, DM.Music.playing()]"))
+            # Edited: opened from the Library as it was left; saved as a new one, or changed (also in the routine it's in).
+            page.reload()
+            page.wait_for_timeout(1500)
+            was = page.evaluate("DM.MyMoves.from(DM.MyMoves.list().find((x) => x.name === 'My robot').id)")
+            edit = '''(() => { const m = DM.MoveMaker.state(); return Object.fromEntries(['start', 'bpm', 'beats', 'repeats', 'centre', 'lock', 'grid', 'songBeat'].map((k) => [k, m[k]])); })()'''
+            def open_edit():
+                page.evaluate("DM.Library.open('moves')")
+                page.wait_for_timeout(500)
+                page.locator('.tile', has_text='My robot').click()
+                page.wait_for_timeout(300)
+                page.locator('.lights-top').get_by_role('button', name='My robot').click()
+                page.wait_for_timeout(300)
+                page.screenshot(path=os.path.join(OUT, f'{name}-menu.png'))
+                page.locator('.ask').get_by_role('button', name='Edit').click()
+                page.wait_for_function("DM.MoveMaker.state()", timeout=20000)
+                page.wait_for_timeout(700)
+            open_edit()
+            now = page.evaluate(edit)
+            same = all(abs(now[k] - was[k]) < 1e-6 if isinstance(now[k], float) else now[k] == was[k] for k in now)
+            page.screenshot(path=os.path.join(OUT, f'{name}-edit.png'))
+            pose1 = "(() => { const r = DM.Project.active(), b = r.blocks.find((x) => /^move-/.test(x.moveId)); return JSON.stringify(DM.Routines.sample(r, b.beat + 1)); })()"
+            first = page.evaluate(pose1)
+            page.click('#maker-centre')
+            page.get_by_role('button', name='Save', exact=True).click()
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-edit-save.png'))
+            page.locator('.ask').get_by_role('button', name='Save as a new move').click()
+            page.keyboard.type('Another')
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(500)
+            page.mouse.click(5, 5)
+            page.click('#sheet-close')
+            page.wait_for_timeout(300)
+            edited = [same, was['centre'], page.evaluate("DM.MyMoves.list().map((x) => [x.name, DM.MyMoves.from(x.id).centre])"), page.evaluate(pose1) == first]
+            open_edit()
+            page.click('#maker-centre')
+            page.get_by_role('button', name='Save', exact=True).click()
+            page.locator('.ask').get_by_role('button', name='Change').click()
+            page.wait_for_timeout(700)
+            page.screenshot(path=os.path.join(OUT, f'{name}-edited.png'))
+            edited += [page.evaluate("DM.MyMoves.list().map((x) => [x.name, DM.MyMoves.from(x.id).centre])"), page.evaluate(pose1) != first, page.evaluate(block), page.evaluate("DM.MoveMaker.state()"), page.evaluate("DM.MovePicker.playing() === DM.MyMoves.list()[1].id"),
+                       page.evaluate("async () => (await DM.Publish.changes()).filter((c) => c.kind === 'move').length"), page.evaluate("'from' in DM.MyMoves.json(DM.MyMoves.list()[1].id)")]
+            print(f'{name}: a move edited ->', edited)
+            if edited != [True, True, [['Another', False], ['My robot', True]], True, [['Another', False], ['My robot', False]], True, [16, 8, 'My robot'], None, True, 2, False]:
+                problems.append(f'{name}: editing a move wrong: {edited}')
+            page.evaluate("DM.MyMoves.remove(DM.MyMoves.list()[0].id)")
             # The clip goes, the move stays; also after a reload.
             page.evaluate("async () => { for (const t of await DM.Takes.list()) await DM.Clips.remove(t.id); }")
             page.reload()
@@ -946,6 +992,9 @@ with sync_playwright() as p:
             made.append([page.evaluate(block), page.evaluate(pose), page.evaluate("async () => (await DM.Publish.changes()).filter((c) => c.kind === 'move').map((c) => c.name)"), page.evaluate("async () => (await DM.Backup.now()).moves")])
             # Deleted: out of the routine too.
             page.locator('.lights-top').get_by_role('button', name='My robot').click()
+            page.wait_for_timeout(300)
+            if page.locator('.ask').get_by_role('button', name='Edit').count():
+                problems.append(f'{name}: a move whose clip is gone can be edited')
             page.locator('.ask').get_by_role('button', name='Delete').click()
             page.locator('.ask').get_by_role('button', name='Delete').click()
             page.wait_for_timeout(500)

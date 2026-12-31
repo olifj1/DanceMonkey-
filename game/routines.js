@@ -15,6 +15,7 @@
 // Where a block is danced (`travel`, on the block, or on the routine for all that don't say):
 //   'carry'  from where the last one ended, and each time round from where the one before ended; still facing the front
 //   'turn'   the same, and facing the way the last one ended
+//   (with `path`, a block's way over the floor is changed, for this routine only: game/block-path.js)
 //   'own'    in its own place, coming back to it each time round (routines from before 0.60.0, which have none)
 //
 // Lights along the song are beside the blocks, in `lights` (game/cues.js).
@@ -148,10 +149,9 @@
   const modeOf = (routine, block) => block.travel || routine.travel || 'own';
   // [x, z] turned about the upright, as a turn of the hips is.
   const swung = ([x, z], a) => (a ? [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)] : [x, z]);
-  // A block's pose on the stage. place: { mode, from: where it starts, start: the same in the move itself, yaw }
-  function inPlace(block, beat, place) {
+  // A block's pose from where it starts, facing as the move does.
+  function local(block, beat, place) {
     const p = blockRaw(block, beat);
-    if (!place || place.mode === 'own') return p;
     let at = [p.root[0] - place.start[0], p.root[2] - place.start[1]];
     let yaw = 0;
     const move = isTake(block) ? null : DM.Moves.get(block.moveId);
@@ -168,11 +168,44 @@
       at = [far[0] + now[0], far[1] + now[1]];
       yaw = each * (times + k);
     }
-    at = swung(at, place.yaw);
-    yaw += place.yaw;
+    return turned(p, at, yaw);
+  }
+  // A pose put somewhere else, turned.
+  function turned(p, at, yaw) {
     const { q } = DM.Math;
     const rot = yaw ? { ...p.rot, hips: q.mul(q.axisAngle([0, 1, 0], yaw), p.rot.hips || q.ident()) } : p.rot;
-    return { root: [place.from[0] + at[0], p.root[1], place.from[1] + at[1]], rot, air: p.air, absolute: p.absolute };
+    return { root: [at[0], p.root[1], at[1]], rot, air: p.air, absolute: p.absolute };
+  }
+  // A block's pose on the stage. place: { mode, from: where it starts, start: the same in the move itself, yaw, base, shaped: its
+  // changed path, if it has one }
+  function inPlace(block, beat, place) {
+    if (!place || place.mode === 'own') return blockRaw(block, beat);
+    const p = place.shaped ? place.shaped.pose(beat - block.beat) : local(block, beat, place);
+    const at = swung([p.root[0], p.root[2]], place.yaw);
+    return turned(p, [place.from[0] + at[0], place.from[1] + at[1]], place.yaw);
+  }
+  // What a changed path needs of a block's dancing: kept, as it's the same wherever the block is put.
+  const bases = new Map();
+  function baseOf(block, place) {
+    const key = [stamp, block.moveId, block.beats, !!block.mirror, place.mode, block.takeFrom || 0, block.bpm || 0].join('|');
+    let base = bases.get(key);
+    if (!base) {
+      const own = { ...block, beat: 0 };
+      if (bases.size > 200) bases.clear();
+      bases.set(key, (base = Object.assign(DM.PathShape.base((b) => local(own, b, place), block.beats), { key })));
+    }
+    return base;
+  }
+  const bent = new WeakMap(); // block -> { key, shaped }
+  function shapedOf(block, place) {
+    const shape = DM.BlockPath.shape(block.path, place);
+    if (!shape) return null;
+    const key = place.base.key + JSON.stringify(shape);
+    const had = bent.get(block);
+    if (had && had.key === key) return had.shaped;
+    const shaped = Object.assign(DM.PathShape.build(place.base, shape), { key });
+    bent.set(block, { key, shaped });
+    return shaped;
   }
   // Where every block starts, worked out along the routine and kept until something in it changes.
   const known = new WeakMap(); // routine -> { sign, places }
@@ -181,7 +214,7 @@
   function places(routine) {
     if (!routine.travel && !routine.blocks.some((b) => b.travel && b.travel !== 'own')) return null;
     let sign = `${stamp} ${routine.travel}`;
-    for (const b of routine.blocks) sign += `|${b.moveId} ${b.beat} ${b.beats} ${b.mirror ? 1 : 0} ${b.travel || ''} ${b.takeFrom || 0} ${b.bpm || 0}`;
+    for (const b of routine.blocks) sign += `|${b.moveId} ${b.beat} ${b.beats} ${b.mirror ? 1 : 0} ${b.travel || ''} ${b.takeFrom || 0} ${b.bpm || 0}${b.path ? JSON.stringify(b.path) : ''}`;
     const had = known.get(routine);
     if (had && had.sign === sign) return had.places;
     let here = null; // where the last one ended, and which way it faced
@@ -191,7 +224,13 @@
       const first = blockRaw(block, block.beat);
       const start = [first.root[0], first.root[2]];
       const yaw = mode === 'turn' && here ? faced - DM.ClipMove.heading(first) : 0;
-      const place = { mode, from: here || start, start, yaw, rest: null };
+      const first0 = !i && DM.BlockPath && ((block.path || {}).points || []).find((p) => p.k === 0 && p.at);
+      const place = { mode, from: first0 ? first0.at : here || start, start, yaw, rest: null, shaped: null };
+      if (mode !== 'own' && DM.BlockPath) {
+        // Only when it's asked for: most blocks need neither.
+        Object.defineProperty(place, 'base', { get: () => baseOf(block, place) });
+        if (DM.BlockPath.bends(block.path)) place.shaped = shapedOf(block, place);
+      }
       const end = inPlace(block, block.beat + block.beats, place);
       here = [end.root[0], end.root[2]];
       faced = DM.ClipMove.heading(end);
@@ -271,6 +310,7 @@
         // Across the whole range: keep the bit before and the bit after.
         const after = Object.assign({}, b, { beat: to, beats: end - to });
         if (isTake(b)) after.takeFrom = (b.takeFrom || 0) + ((to - b.beat) * 60) / (b.bpm || 120);
+        delete after.path; // where it goes is the first bit's
         b.beats = from - b.beat;
         kept.push(b, after);
       } else if (b.beat < from) {

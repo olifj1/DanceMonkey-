@@ -3,6 +3,13 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.63.0 — 30 December 2026 (send the dancer round the stage)
+- **Change where the moves of a routine go, on the dance floor:** while changing a routine and paused, the move at the playhead (or the one you tapped) shows its dots. Drag them.
+- **A dot you place stays there,** whatever you do to the moves before it. Everything you haven't placed goes along: move the end of one move and the next ones carry on from there.
+- **The start of a move is the end of the one before,** so dragging either moves both. *Put this dot back* lets one go.
+- It's only for this routine: the move in the Library stays as it is. In the move's page: *Turn with the path*, *Keep the feet on the floor* and *Back to how the move goes*.
+- It works for moves that carry on from each other. Published, copied and backed up with the routine.
+
 ## 0.62.0 — 30 December 2026 (change where a move goes)
 - **Drag a move's path on the dance floor:** in *Make a move*, the line has big dots. Drag one and the path bends, with the old path faint behind. The dancer stands where that dot is. Dots you haven't moved go along evenly.
 - **Handles** on the dot you tapped bend the line through it. Tap the line for another dot; *Remove this dot* takes one away.

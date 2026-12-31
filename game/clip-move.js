@@ -3,6 +3,7 @@
 //
 //   how: { start (seconds into the clip where beat 1 is), bpm (the tempo it was danced at), beats (its length),
 //          repeats (true: it goes round; false: an ending that holds its last pose),
+//          blend (beats: how long its end takes to turn into its start; none given: one, or a quarter of a short move),
 //          centre (it starts in the middle of the stage, facing the front; the rest of it moves as it was filmed from there) }
 //   DM.ClipMove.plan(take, how)        → fn(b): the pose b beats in, straight from the clip (to try it while choosing)
 //   DM.ClipMove.bake(take, how, name)  → the move as it is kept, holding its own copy of the movement:
@@ -11,7 +12,7 @@
 //   DM.ClipMove.activity(take)         → { perSecond, data (0 to 1) }: how much the body moves, along the clip
 //   DM.ClipMove.guess(activity)        → a tempo the movement seems to repeat at: only a place to start from
 //        its `travel`: { step: [x, z], turn } how far once through it really goes, and turns (null for an ending). The
-//        dancing itself comes back to its start in its last beat; `back(beats, b)` is how much of the way (0 to 1), so
+//        dancing itself comes back to its start in its last beat; `back(beats, b, blend)` is how much of the way (0 to 1), so
 //        adding that much of `step` gives the travel as it was filmed (game/routines.js does, for moves that carry on).
 //   DM.ClipMove.find(move, take) → `how` it was made, if it was made from this clip, or null
 //   DM.ClipMove.source(take, how) → where a move came from, to keep with it;  again(source, take) → `how` again
@@ -56,14 +57,15 @@
     return out;
   }
 
-  const back = (beats, b) => {
-    const lead = Math.min(1, beats / 4);
+  const leadOf = (beats, blend) => (blend ? Math.min(blend, beats / 2) : Math.min(1, beats / 4));
+  const back = (beats, b, blend) => {
+    const lead = leadOf(beats, blend);
     const k = Math.max(0, (b - (beats - lead)) / lead);
     return k * k * (3 - 2 * k);
   };
   const wrap = (t, long) => ((t % long) + long) % long;
 
-  function plan(take, { start, bpm, beats, repeats = true, centre = false }) {
+  function plan(take, { start, bpm, beats, repeats = true, centre = false, blend }) {
     const spb = 60 / bpm;
     const at = (b) => {
       const t = start + b * spb;
@@ -81,14 +83,14 @@
       const root = q.rotate(turn, [p.root[0] - first.root[0], p.root[1], p.root[2] - first.root[2]]);
       return { root, rot: Object.assign({}, p.rot, { hips: q.mul(turn, p.rot.hips || q.ident()) }) };
     };
-    // Its last beat turns into what the clip did just before the start, so going round is as smooth as the clip was.
-    const lead = Math.min(1, beats / 4);
+    // Its last beat (or as long as `blend` says) turns into what the clip did just before the start, so going round is as smooth as the clip was.
+    const lead = leadOf(beats, blend);
     const fn = (b) => {
       if (!repeats) return placed(Math.max(0, Math.min(beats, b)));
       const x = ((b % beats) + beats) % beats;
       const p = placed(x);
       if (x <= beats - lead) return p;
-      return DM.Rig.blendPoses(p, placed(x - beats), back(beats, x));
+      return DM.Rig.blendPoses(p, placed(x - beats), back(beats, x, blend));
     };
     const [a, z] = [placed(0), placed(beats)];
     const turned = take.round ? take.turn : heading(z) - heading(a);
@@ -99,7 +101,7 @@
   const whole = (v) => Math.max(-32767, Math.min(32767, Math.round(v)));
   // Where a move came from, kept with it so it can be opened again as it was left (editors/move-maker.js), and that read
   // back for the clip as it is now: at another speed since then, the move is still the same part, danced as fast.
-  const HOW = ['bpm', 'beats', 'repeats', 'centre', 'lock', 'songBeat'];
+  const HOW = ['bpm', 'beats', 'repeats', 'centre', 'lock', 'songBeat', 'blend'];
   const source = (take, how) => ({ clip: take.id, speed: take.speed || 1, start: how.start, grid: how.grid ?? null, song: how.song ? how.song.id : null, ...Object.fromEntries(HOW.map((k) => [k, how[k]])) });
   function again(from, take) {
     const k = (from.speed || 1) / (take.speed || 1);
@@ -123,7 +125,7 @@
       });
     }
     const near = (v) => Math.round(v * 1e4) / 1e4;
-    const travel = fn.travel ? { step: fn.travel.step.map(near), turn: near(fn.travel.turn) } : {};
+    const travel = fn.travel ? { step: fn.travel.step.map(near), turn: near(fn.travel.turn), ...(how.blend ? { blend: how.blend } : {}) } : {};
     return { name, beats, hold: !repeats, source: take.source || 'live', bones, frames, root, rot, ...travel };
   }
 
@@ -156,7 +158,7 @@
     const step = m.step || [0, 0];
     for (let i = 0; i <= steps; i++) {
       const p = frame(m, i % m.frames);
-      const k = m.hold ? 0 : back(m.beats, (i / steps) * m.beats);
+      const k = m.hold ? 0 : back(m.beats, (i / steps) * m.beats, m.blend);
       poses.set([p.root[0] + step[0] * k, p.root[1], p.root[2] + step[1] * k], i * s);
       m.bones.forEach((bone, j) => poses.set(p.rot[bone], i * s + 3 + j * 4));
     }
@@ -269,5 +271,5 @@
     return best;
   }
 
-  DM.ClipMove = { ROOT, TURN, plan, bake, pose, activity, guess, heading, redo, source, again, asTake, wrap, back, find };
+  DM.ClipMove = { leadOf, ROOT, TURN, plan, bake, pose, activity, guess, heading, redo, source, again, asTake, wrap, back, find };
 })();

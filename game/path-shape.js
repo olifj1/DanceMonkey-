@@ -13,7 +13,7 @@
 //   DM.PathShape.base(pose, beats)          what is needed of the dancing: pose(b) is a pose of it where it really goes
 //   DM.PathShape.build(base, shape, { loops }) → { pose(b), line(b) → [x, z], filmed(b), yaw(b), step: [x, z], turn }
 //        loops: it goes round, so the turn comes back in the last beat as a repeating move's does (step / turn: how much)
-//   DM.PathShape.loop(move, shape, base?)   the same for a move: { pose(b), beats, hold, step, turn } → one of the same kind,
+//   DM.PathShape.loop(move, shape, base?)   the same for a move: { pose(b), beats, hold, step, turn, blend } → one of the same kind,
 //        and real(b): its pose where it goes
 //   DM.PathShape.curve(points, b, ease)     a curve through points at beat b; slope(points, i, ease) its slope at one
 //   DM.PathShape.fresh(beats)               points with nothing changed;   changed(shape) is anything?
@@ -60,6 +60,17 @@
     return list[0].d ? out : out[0];
   }
   const fresh = (beats) => ({ points: [0, 1, 2, 3, 4].map((k) => ({ b: (k * beats) / 4, d: [0, 0], ...(k % 4 ? { free: true } : {}) })) });
+  // The end brought round to the start, going through it the same way: for a dance that goes round. way(b): how the filmed path
+  // goes there, filmed(b): where (base's).
+  function join(points, under) {
+    const z = points.length - 1;
+    const { beats } = under;
+    const [way0, way1] = [under.way(0), under.way(beats)];
+    const v = add(add(way0, lean(points, 0)), add(way1, lean(points, z))).map((x) => x / 2);
+    points[z] = { b: beats, d: add(add(under.path(0), points[0].d), under.path(beats), -1), s: add(v, way1, -1) };
+    points[0] = { ...points[0], s: add(v, way0, -1) };
+    follow(points);
+  }
   const held = (points) => (points || []).filter((p) => !p.free);
   function follow(points) {
     const list = held(points);
@@ -168,7 +179,7 @@
   }
 
   // ---- Changed ---------------------------------------------------------------------------------
-  function build(under, shape, { loops = false } = {}) {
+  function build(under, shape, { loops = false, blend } = {}) {
     if (!skel) skel = DM.Rig.createSkeleton();
     const { beats, n } = under;
     const points = held(shape.points).length ? held(shape.points) : [{ b: 0, d: [0, 0] }];
@@ -214,7 +225,7 @@
     }
     const faced = (b) => bent(when(b)) + (some(shape.turns) ? curve(shape.turns, b, true) : 0);
     const turn = faced(beats) - faced(0);
-    const yaw = (b) => faced(b) - (loops ? turn * DM.ClipMove.back(beats, b) : 0);
+    const yaw = (b) => faced(b) - (loops ? turn * DM.ClipMove.back(beats, b, blend) : 0);
     const line = (b) => line0(when(b));
     // Where a place in the filmed dancing is now, at a beat.
     const moved = (p, b) => add(line(b), swung(add(p, under.path(b), -1), yaw(b)));
@@ -290,13 +301,13 @@
   function loop(move, shape, under = null) {
     const { beats, hold } = move;
     const step = move.step || [0, 0];
-    const far = (b, by) => (hold ? 0 : by * DM.ClipMove.back(beats, b));
+    const far = (b, by) => (hold ? 0 : by * DM.ClipMove.back(beats, b, move.blend));
     const real = (b) => {
       const p = move.pose(Math.max(0, Math.min(hold ? beats : beats - 1e-6, b)));
       return { ...p, root: [p.root[0] + far(b, step[0]), p.root[1], p.root[2] + far(b, step[1])] };
     };
     const from = under || base(real, beats);
-    const s = build(from, shape, { loops: !hold });
+    const s = build(from, shape, { loops: !hold, blend: move.blend });
     return {
       beats,
       hold,
@@ -321,5 +332,5 @@
     if (!skel) skel = DM.Rig.createSkeleton();
     return leg(pose, side).ankle;
   };
-  DM.PathShape = { base, build, loop, curve, slope, lean, follow, held, fresh, changed, ankle, swung };
+  DM.PathShape = { base, build, loop, curve, slope, lean, follow, join, held, fresh, changed, ankle, swung };
 })();

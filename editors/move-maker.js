@@ -45,7 +45,7 @@
   const pathOf = () => (m.path && (DM.PathShape.changed(m.path) || m.path.along) ? JSON.parse(JSON.stringify(m.path)) : null);
   function reshape(under = null) {
     const { travel } = m.plan;
-    const as = (shape, base) => DM.PathShape.loop({ pose: m.plan, beats: m.beats, hold: !m.repeats, step: travel && travel.step, turn: travel ? travel.turn : 0 }, shape, base);
+    const as = (shape, base) => DM.PathShape.loop({ pose: m.plan, beats: m.beats, hold: !m.repeats, step: travel && travel.step, turn: travel ? travel.turn : 0, blend: m.blend }, shape, base);
     m.shaped = as(m.path, under);
     const changedIt = !!pathOf();
     DM.TravelLines.move({ colour: '#38bdf8', beats: m.beats, at: m.shaped.line, even: true, was: changedIt ? m.shaped.base.path : null });
@@ -208,13 +208,12 @@
     App.state.playing = false;
     m.pad.textContent = 'Tap along';
   }
-  function tap() {
+  function tap(t) {
     if (!m.tapping) {
       m.pad.textContent = 'Now tap on every beat';
       startTapping();
       return;
     }
-    const t = App.state.time;
     const last = m.taps[m.taps.length - 1];
     if (m.taps.length && (t <= last || t - last > 2)) m.taps = []; // it went back to the start, or a rest: begin again
     m.taps.push(t);
@@ -436,6 +435,7 @@
       else showStart();
     });
     m.lengthEl.replaceWith(next);
+    if (m.showRound) m.showRound();
     m.lengthEl = next;
   }
 
@@ -462,7 +462,7 @@
       known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: if the steps miss the beat, tap along.',
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
       lock: !!filmedTo,
-      start: 0, beats: 8, repeats: true, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
+      start: 0, beats: 8, repeats: true, blend: undefined, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
       playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
     };
     // A guess can be half or double: the one nearest the clip's own speed.
@@ -482,7 +482,7 @@
     }
     // A move made from it before: just as it was left.
     if (moveId) m.edits = { id: moveId, name: DM.Moves.get(moveId).name };
-    if (record) Object.assign(m, { bpm: songBpm(), grid: 0, lock: false, start: 0, beats: record.beats, repeats: !record.hold });
+    if (record) Object.assign(m, { bpm: songBpm(), grid: 0, lock: false, start: 0, beats: record.beats, repeats: !record.hold, blend: record.blend });
     const from = info && moveId && DM.MyMoves.from(moveId);
     if (from) {
       const was = songs.find((s) => s.id === from.song);
@@ -508,11 +508,7 @@
     m.startEl = el('span', 'maker-start');
     m.pad = el('button', 'tap-pad', 'Tap along');
     m.pad.type = 'button';
-    m.pad.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      tap();
-    });
-    m.pad.addEventListener('click', (e) => e.detail === 0 && tap()); // from a keyboard
+    DM.UI.tapPad(m.pad, () => App.state.time, tap);
     m.showLock = () => {
       const box = m.lockEl && m.lockEl.querySelector('input');
       if (box) box.checked = m.lock;
@@ -577,11 +573,18 @@
     b.append(section('Path'), el('p', 'hint', 'Drag the big dots on the floor to change where the move goes. Tap one for its handles, and an arrow that turns the dancer. Tap the line for another dot.'), box);
     m.pathBtns = () => {
       const i = DM.PathTool.chosen();
-      const key = `${i > 0 && i < m.path.points.length - 1} ${!!pathOf()}`;
+      const l = m.path.points;
+      const open = m.repeats && Math.hypot(...[0, 1].map((k) => m.shaped.path(m.beats)[k] - m.shaped.path(0)[k])) > 0.01;
+      const key = `${open} ${i > 0 && i < l.length - 1} ${!!pathOf()}`;
       if (box.dataset.key === key) return;
       box.dataset.key = key;
       const r = el('div', 'btn-row');
       if (i > 0 && i < m.path.points.length - 1) r.append(button('Remove this dot', 'btn', () => DM.PathTool.remove(), 'trash'));
+      if (open) r.append(button('Join the end to the start', 'btn', () => {
+        DM.PathShape.join(m.path.points, m.shaped.base);
+        DM.PathTool.choose(-1);
+        reshape(m.shaped.base);
+      }, 'reset'));
       if (pathOf()) r.append(button('Back to as filmed', 'btn', () => {
         m.path = { ...DM.PathShape.fresh(m.beats), feet: m.path.feet };
         DM.PathTool.choose(-1);
@@ -601,6 +604,31 @@
         reshape(m.shaped.base);
       })
     );
+  }
+
+  // Danced again and again: how its end turns into its start.
+  function renderRound(b) {
+    const box = el('div');
+    const show = () => {
+      box.replaceChildren();
+      if (!m.repeats) return;
+      if (m.record) return; // it's blended already: what came after isn't in it
+      const all = [0.5, 1, 2, 4].filter((n) => n <= m.beats / 2);
+      box.append(
+        chips('Blend the end into the start', all.map((n) => [n, n === 0.5 ? '½ beat' : n === 1 ? '1 beat' : `${n} beats`]), DM.ClipMove.leadOf(m.beats, m.blend), (v) => {
+          m.blend = Number(v);
+          changed();
+        }),
+        el('p', 'hint', 'Longer is smoother, but more of the end is changed. To dance back to where it began too: “Join the end to the start”, under Path.')
+      );
+    };
+    m.showRound = show;
+    b.append(section('Going round'), toggle('Repeats', m.repeats, (on) => {
+      m.repeats = on;
+      changed();
+      show();
+    }), el('p', 'hint', 'Turn this off for an ending: it’s danced once and holds its last pose.'), box);
+    show();
   }
 
   function render(b) {
@@ -654,6 +682,7 @@
     b.append(section('Start frame'), el('p', 'hint', 'The arrows move it a frame at a time.'), start, centre,
       el('p', 'hint', 'The line on the floor is where the move goes. There’s a dot every half beat: the further apart, the faster.'));
     renderPath(b);
+    renderRound(b);
     m.lengthEl = el('div');
     b.append(m.lengthEl);
     showLength();
@@ -680,13 +709,7 @@
     if (!m.record) b.append(section('Match the beat'), m.tempoHint, taps); // a move is on the beat already
     showTempo();
 
-    b.append(section('More'),
-      toggle('Repeats', m.repeats, (on) => {
-        m.repeats = on;
-        changed();
-      }),
-      el('p', 'hint', 'Turn this off for an ending: it’s danced once and holds its last pose.'));
-    if (m.songs.length > 1) b.append(chips('Try it with', m.songs.map((s) => [s.id, s.name]), m.song && m.song.id, (id) => {
+    if (m.songs.length > 1) b.append(section('More'), chips('Try it with', m.songs.map((s) => [s.id, s.name]), m.song && m.song.id, (id) => {
       const was = songBpm();
       m.song = m.songs.find((s) => s.id === id);
       if (m.record) {

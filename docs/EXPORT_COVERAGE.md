@@ -9,6 +9,7 @@ Every storage key, and whether a backup (`game/backup.js`, from the end of the d
 | `dancemonkey.avatar.previous.v1` | localStorage | content | yes | The avatar from before a redesign of the default look (or the one swapped out). |
 | `dancemonkey.lighting.v1` | localStorage | content | yes | The lighting from before 0.25.0 (read only). Each dance's own lighting is in `dancemonkey.routines.v1`. |
 | `dancemonkey.deck.v1` | sessionStorage | transient | no | The screen last open in each mode. |
+| `dancemonkey.sound.v1` | sessionStorage | transient | no | What happened to the sound lately, for *Dev → Sound log*. |
 | `dancemonkey.capture.settings.v1` | localStorage | local | no | Camera choices on this device (Capture tab and games). |
 | `dancemonkey.games.best.v1` | localStorage | progress | yes | Best game scores `{ catch, face }`. |
 | `dancemonkey.games.settings.v1` | localStorage | local | no | Game choices on this device (Copy the face: Easier / Normal). |

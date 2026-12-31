@@ -24,6 +24,17 @@
   let loading = null;
   const listeners = new Set();
   const emit = (what) => listeners.forEach((fn) => fn(what));
+  // What happened lately, for Dev → Sound log: kept while the app is open, as the dev menu is another page.
+  const LOG = 'dancemonkey.sound.v1';
+  function note(what) {
+    try {
+      const l = JSON.parse(sessionStorage.getItem(LOG) || '[]').slice(-39);
+      l.push(`${new Date().toTimeString().slice(0, 8)} ${what}${ctx ? ` (${ctx.state})` : ''}`);
+      sessionStorage.setItem(LOG, JSON.stringify(l));
+    } catch (err) {
+      /* no log then */
+    }
+  }
   audio.addEventListener('play', () => emit('play'));
   audio.addEventListener('pause', () => !src && emit('pause')); // not when the exact loop takes over
   audio.addEventListener('ended', () => emit('ended'));
@@ -39,22 +50,22 @@
   let src = null; // playing it: { node, gain, part, t0 (the clock's time at the part's start) }
   let job = 0; // the latest preparing; older ones give up
   let wait = 0;
+  let gaveUp = false; // the phone stopped the exact loop: the ordinary player does it, until there is no range
 
   // In a tap: the phone only lets sound start from one.
   function wake() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    session('playback'); // before there is any sound: changing it while something plays can stop that
     if (!ctx) {
       try {
         ctx = new AC();
       } catch (err) {
         return;
       }
-      // A phone call, or the phone taking the sound away: the same as a pause.
+      // The phone took the sound away.
       ctx.addEventListener('statechange', () => {
-        if (!src || ctx.state === 'running') return;
-        toElement(false);
-        emit('pause');
+        if (src && ctx.state !== 'running') drop('taken away');
       });
     }
     // It takes a moment to wake: the music may have begun without it.
@@ -62,10 +73,20 @@
   }
   document.addEventListener('click', () => range && wake(), true);
 
+  // The exact loop stopped by itself. The music goes on with the ordinary player; if the app isn't being looked at (a call,
+  // another app), that is a pause.
+  function drop(why) {
+    note(`loop ${why}`);
+    if (performance.now() - src.began < 3000) gaveUp = true;
+    const on = !document.hidden;
+    toElement(on);
+    if (!on) emit('pause');
+  }
+
   // Heard like other music with the phone's silent switch on (where the phone knows this setting).
   function session(type) {
     try {
-      if (navigator.audioSession) navigator.audioSession.type = type;
+      if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type;
     } catch (err) {
       /* fine without */
     }
@@ -80,8 +101,13 @@
       clearTimeout(wait);
       ready = null;
       whole = null;
+      gaveUp = false;
       if (src) toElement(true);
-      setTimeout(() => ctx && !range && ctx.suspend().catch(() => {}), 100); // at rest until it's needed again
+      setTimeout(() => {
+        if (range) return;
+        if (ctx) ctx.suspend().catch(() => {}); // at rest until it's needed again
+        session('auto');
+      }, 100);
       return;
     }
     wake();
@@ -130,7 +156,7 @@
   }
 
   // Ready for the range and the speed as they are now, and allowed to sound.
-  const canLoop = (t) => !!(range && ready && ctx && ctx.state === 'running' && ready.from === range.from && ready.to === range.to
+  const canLoop = (t) => !!(!gaveUp && range && ready && ctx && ctx.state === 'running' && ready.from === range.from && ready.to === range.to
     && ready.rate === audio.playbackRate && t >= range.from - 0.005 && t < range.to);
 
   function stopSrc() {
@@ -158,9 +184,12 @@
     node.connect(gain);
     gain.connect(ctx.destination);
     const offset = (Math.max(0, t - ready.from) / (ready.to - ready.from)) * node.buffer.duration;
-    session('playback');
     node.start(0, offset);
-    src = { node, gain, part: ready, t0: ctx.currentTime - offset, at: ctx.currentTime, first: Math.max(t, ready.from) };
+    src = { node, gain, part: ready, t0: ctx.currentTime - offset, at: ctx.currentTime, first: Math.max(t, ready.from), began: performance.now() };
+    note('loop started');
+    // A phone can say it is playing while its clock stands still.
+    const mine = src;
+    setTimeout(() => src === mine && ctx.currentTime - mine.at < 0.1 && drop('stood still'), 400);
     if (!audio.paused) audio.pause();
     return true;
   }
@@ -169,9 +198,11 @@
   function toElement(on) {
     const t = time();
     stopSrc();
-    session('auto');
     seekTo(t);
-    if (on) audio.play().catch(() => emit('blocked'));
+    if (on) audio.play().catch(() => {
+      note('player blocked');
+      emit('blocked');
+    });
   }
 
   // Where the song is. In the loop: what is being heard, a little behind the sound's own clock.
@@ -293,6 +324,7 @@
     setLoop(on) {
       audio.loop = !!on;
     },
+    log: () => JSON.parse(sessionStorage.getItem(LOG) || '[]'),
     song: () => current,
     duration: () => audio.duration || (current && current.duration) || 0,
     on(fn) {

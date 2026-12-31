@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.60.0** (see `CHANGELOG.md`).
+Current version: **0.61.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -114,7 +114,7 @@ Current version: **0.60.0** (see `CHANGELOG.md`).
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
 | `game/cam.js` | `DM.Cam`: *Dance cam* / *Free cam* and their button (`isFree`, `dance`, `button`) |
-| `game/travel-lines.js` | `DM.TravelLines`: where each block takes the dancer (`paths`), drawn on the floor while a routine is changed (`show`) |
+| `game/travel-lines.js` | `DM.TravelLines`: where each block takes the dancer (`paths`), drawn on the floor while a routine is changed (`show`), and one move's while it's made (`move`) |
 | `game/main.js` | `DM.App`: scene state, modes, playing (`togglePlay`, `setSpeed`, `setMirror`, `playSong`, `setHint`), frame loop; events via `App.on(fn)` |
 | `editors/icons.js` | `DM.Icons`: Lucide line icons kept offline; `svg`, `el`, `fill` (`<i data-icon="play">` in HTML) |
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
@@ -458,7 +458,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Editing a move** (0.56.0): its record keeps `from` (`ClipMove.source`: the clip's id and speed, start, bpm, length, centre, song …), only a note for `MoveMaker.open(clip, moveId)`; never published (`FIELDS` in `my-moves.js`). `MyMoves.replace` keeps the id, so routines follow. With no clip (gone, or made before 0.56.0) `open(null, moveId)` works on the move itself (`ClipMove.asTake`; `round`: it can begin anywhere in the loop). Anything new in *Make a move* must go in `HOW` (`clip-move.js`).
 - **Speed on screen is always the dancer's** (0.54.0, the owner found the clip's tempo confusing): bigger is faster, song's bpm ÷ the clip's `bpm`.
 - **Make a move** (`editors/move-maker.js`): the beats stay put and the clip moves under them: drag = `start`, pinch = `bpm`. `grid` is the time of a beat in the clip, known from its song or from tapping; `lock` slides by whole
-  beats. Paused, the dancer holds the start frame (`showStart`). The dancer does `move-draft` round and round to the song through `Music.setRange`. The tempo is guessed from the movement if it isn't known.
+  beats. Paused, the dancer holds the start frame (`showStart`). It's danced where it really goes (`travelled`), then cuts back to its start. The dancer does `move-draft` round and round to the song through `Music.setRange`. The tempo is guessed from the movement if it isn't known.
 - **Routines** (`game/routines.js`): `{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }`, positions in beats
   from the song's first downbeat. Blocks are kept sorted and apart by `tidy`; `insert` pushes later blocks along. A block
   longer than its move repeats it. `sample` blends from what played before over `BLEND` (half a beat), idle bounce in gaps.
@@ -481,7 +481,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `routine` sheet (rename, copy, delete, music, practice speed and mirror); a hold on it renames. The screen runs the music itself (no loop) and its own animation frame loop, which
   writes labels only when they change and redraws the canvas only when its signature changes. Tray moves preview by
   swapping `state.routine` for a one-block routine. `DM.RoutineEditor` exposes the timeline for the smoke test.
-- **Travel** (`docs/PLAN.md` → *Travel across the floor*): what the body does and where the dancer is are two things; the plan goes lines → carry on → floor marks → several dancers. `TravelLines.paths` uses each
+- **Travel** (`docs/PLAN.md` → *Travel across the floor*): what the body does and where the dancer is are two things; the plan goes lines → carry on → paths that can be changed (a move's, then a routine's; rotation; speed) → several dancers. `TravelLines.paths` uses each
   block's own path (`Routines.placed`).
 - **Carrying on** (0.60.0): `routine.travel` / `block.travel` = `'carry'` | `'turn'` | `'own'` (missing: `'own'`, for routines from before; `Routines.create` sets `'carry'`). `Routines.places` works out where each block starts,
   kept until something changes (call `Routines.stale()` when a move or clip does). A made move's frames come back to its start in the last beat; `step` / `turn` say how far once through really goes, and

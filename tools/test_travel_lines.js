@@ -33,6 +33,10 @@ check('past the ring only where it is', p[0].line.every((v) => !v.out) && p[2].l
 check('how far it goes', Math.abs(DM.TravelLines.furthest(r) - 3) < 0.03);
 const still = DM.TravelLines.paths(DM.Routines.demo('', null, 200, 1), 1.75);
 check('the test moves stay inside the ring', still.length > 5 && still.every((x) => x.line.every((v) => !v.out)) , `${still.filter((x) => x.from).length} pulls`);
+const one = DM.TravelLines.line({ colour: '#fff', beats: 8, at: (b) => [b < 4 ? b * 0.1 : 0.4 + (b - 4) * 0.3, 0] }, 1.5);
+const apart = one.dots.slice(1).map((d, i) => d.at[0] - one.dots[i].at[0]);
+check('one move: a dot each half beat, further apart where it is faster', one.dots.length === 16 && one.dots.filter((d) => d.beat).length === 8 && Math.abs(apart[2] - 0.05) < 1e-6 && Math.abs(apart[12] - 0.15) < 1e-6);
+check('from its start to its end, red past the ring', near(one.start, [0, 0]) && near(one.line.at(-1).at, [1.6, 0]) && one.line.at(-1).out && !one.line[0].out);
 check('none for an empty routine', DM.TravelLines.paths({ blocks: [] }).length === 0);
 console.log(bad ? `${bad} failed` : 'All good.');
 process.exit(bad ? 1 : 0);

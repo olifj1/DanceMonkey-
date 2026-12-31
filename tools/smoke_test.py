@@ -870,6 +870,12 @@ with sync_playwright() as p:
             page.wait_for_function("DM.MoveMaker.state() && DM.Music.looping()", timeout=20000)
             page.wait_for_timeout(800)
             page.screenshot(path=os.path.join(OUT, f'{name}-open.png'))
+            # Where it goes is on the floor, and the dancer goes all the way along it.
+            goes = [page.evaluate("DM.TravelLines.shown()"), page.evaluate('''() => { const m = DM.MoveMaker.state(), step = m.plan.travel.step, r = DM.App.state.routine;
+                const at = (b) => DM.Routines.sample(r, m.songBeat + b).root, a = at(0), z = at(m.beats - 1e-4);
+                return Math.hypot(z[0] - a[0] - step[0], z[2] - a[2] - step[1]) < 0.01; }''')]
+            if goes != [1, True]:
+                problems.append(f'{name}: the line of a move being made wrong: {goes}')
             made = [page.evaluate("[DM.MoveMaker.state().bpm, DM.MoveMaker.state().beats, DM.MoveMaker.state().lock, DM.MoveMaker.state().centre]")]
             box = page.locator('#clip-strip').bounding_box()
             y = box['y'] + 50
@@ -961,7 +967,7 @@ with sync_playwright() as p:
             made.append(page.evaluate("(() => { const m = DM.MoveMaker.state(); return [m.bpm, m.lock, m.songBeat, +(8.2 + m.start - 0.491 - m.songBeat / 2).toFixed(3)]; })()"))
             page.click('#sheet-close')
             page.wait_for_timeout(300)
-            made.append(page.evaluate("[DM.MoveMaker.state(), DM.App.state.routine, DM.Music.playing()]"))
+            made.append(page.evaluate("[DM.MoveMaker.state(), DM.App.state.routine, DM.Music.playing()].concat(DM.TravelLines.shown() ? ['a line left'] : [])"))
             # Edited: opened from the Library as it was left; saved as a new one, or changed (also in the routine it's in).
             page.reload()
             page.wait_for_timeout(1500)

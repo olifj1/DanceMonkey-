@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.61.0 — 30 December 2026 (see where a move goes while making it)
+- **Make a move shows the move's line on the floor,** with a dot where it starts and one every half beat along it: the further apart, the faster.
+- **The dancer goes all the way along it,** then starts again from the beginning. Before, a repeating move slid back to its start in its last beat, which isn't what it does in a routine any more.
+- The plan for paths that can be changed (on the floor, with rotation and speed tracks) is in `docs/PLAN.md`.
+
 ## 0.60.0 — 30 December 2026 (moves carry on from each other)
 - **Moves carry on:** each move starts where the last one ended, and each repeat where the one before ended, so there is no slide back. On in new routines. In a routine you already have, tap its name and turn on *Moves carry on from each other*; until then it plays just as before.
 - **For each block, *Where it starts*:** *Carry on*, *Carry on, turned too* (it also faces the way the last one ended) or *Its own place* (as before).

@@ -970,9 +970,11 @@ with sync_playwright() as p:
             y = box['y'] + 50
             at = "DM.MoveMaker.state().start"
             before = page.evaluate(at)
-            page.mouse.move(box['x'] + 200, y)
+            # Away from the playhead, which would be taken hold of.
+            x = box['x'] + box['width'] * (0.9 if page.evaluate("DM.App.state.beat - DM.MoveMaker.state().songBeat < DM.MoveMaker.state().beats / 2") else 0.35)
+            page.mouse.move(x, y)
             page.mouse.down()
-            page.mouse.move(box['x'] + 140, y, steps=4)
+            page.mouse.move(x - 60, y, steps=4)
             page.mouse.up()
             slid = page.evaluate(at)
             page.mouse.click(box['x'] + box['width'] * 0.7, box['y'] + box['height'] - 10)
@@ -981,6 +983,47 @@ with sync_playwright() as p:
             # Paused, the dancer holds the first frame, while the start moves a frame at a time; one button puts that frame in the
             # middle, facing the front (this clip is danced off to one side, turned to the right).
             page.click('#maker-play')
+            # The playhead: taken by its handle it goes with the finger and stays, and the clip doesn't slide; let go while
+            # playing, it plays on from there; the clip beside it still slides, and shows its start.
+            head = "(() => { const m = DM.MoveMaker.state(); return [+(DM.App.state.beat - m.songBeat).toFixed(2), m.playing, +m.start.toFixed(3)]; })()"
+            page.locator('#sheet-body').evaluate("(e) => (e.scrollTop = 0)")
+            page.wait_for_timeout(300)
+            strip = page.locator('#clip-strip').bounding_box()
+            def along(part):
+                return strip['x'] + strip['width'] * (0.1 + 0.8 * part)
+            def grab(a, b, down):
+                page.mouse.move(along(a), strip['y'] + down)
+                page.mouse.down()
+                page.mouse.move(along(b), strip['y'] + down, steps=6)
+                page.mouse.up()
+            fits = page.evaluate("(() => { const b = document.querySelector('#maker-play').getBoundingClientRect(), s = document.querySelector('#sheet-body').getBoundingClientRect(); return Math.round(s.bottom - b.bottom); })()")
+            print(f'{name}: room under the play button ->', fits)
+            first = page.evaluate(head)
+            grab(0.2, 0.5, 20)
+            second = page.evaluate(head)
+            grab(0.5, 0.75, 60) # by its line
+            page.wait_for_timeout(200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-playhead.png'))
+            third = page.evaluate(head)
+            page.click('#maker-play')
+            page.wait_for_timeout(250)
+            fourth = page.evaluate(head)
+            page.locator('#sheet-body').evaluate("(e) => (e.scrollTop = 0)")
+            grab(0.9, 0.25, 10) # while it plays
+            page.wait_for_timeout(250)
+            fifth = page.evaluate(head)
+            page.click('#maker-play')
+            page.wait_for_timeout(200)
+            stopped = page.evaluate(head)
+            page.locator('#sheet-body').evaluate("(e) => (e.scrollTop = 0)")
+            grab(0.8, 0.7, 60)
+            sixth = page.evaluate(head)
+            beats = page.evaluate("DM.MoveMaker.state().beats")
+            print(f'{name}: the playhead ->', first, second, third, fourth, fifth, stopped, sixth)
+            if not (abs(second[0] - beats / 2) < 0.15 and abs(third[0] - beats * 0.75) < 0.15 and first[2] == second[2] == third[2] == fifth[2]
+                    and not third[1] and fourth[1] and fourth[0] > third[0] and fifth[1] and beats * 0.24 < fifth[0] < beats * 0.6
+                    and not stopped[1] and stopped[0] > beats * 0.24 and sixth[0] == 0 and sixth[2] > fifth[2]):
+                problems.append(f'{name}: the playhead wrong')
             hold = "(() => { const m = DM.MoveMaker.state(), p = DM.Routines.sample(DM.App.state.routine, DM.App.state.beat), c = DM.Takes.sample(m.take, m.start); return [m.playing, DM.App.state.playing, +Math.hypot(p.root[0], p.root[2]).toFixed(2), +DM.ClipMove.heading(p).toFixed(1), JSON.stringify(p.rot['upperArm.L']) === JSON.stringify(c.rot['upperArm.L'])]; })()"
             page.wait_for_timeout(300)
             held = [page.evaluate(hold)]

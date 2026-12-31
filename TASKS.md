@@ -56,6 +56,11 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.64.1 the playhead in Make a move:** (open the app twice after merging)
+  1. *Edit* a move and drag the white handle above the clip, playing and paused. Is it easy to take hold of? Does the dancer keep up?
+  2. Drag the clip beside it: does it still slide?
+  3. Pause half way, then play. Does it go on from there, with the music?
+  4. The same on *Rotation* and *Speed*, and in a move's page in a routine.
 - **0.64.0 rotation and speed:** (open the app twice after merging)
   1. *Edit* a move, tap *Rotation*, tap the line and drag the point up. Is *Left* the way you'd expect? Pull a handle: is it easy to take hold of?
   2. Pause, tap a dot on the floor and drag its arrow round. Is it easier than the track?

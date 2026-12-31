@@ -97,7 +97,8 @@
     App.state.routine = { id: 'preview', blocks: [{ moveId: DRAFT, beat: m.songBeat - m.beats, beats: 1e9, mirror: false }] };
   }
   const songTime = (beat) => m.song.offset + (beat * 60) / m.song.bpm;
-  async function play() {
+  // From a beat of the move: its start, if none is given.
+  async function play(from = 0) {
     const mine = m;
     stopTapping();
     m.playing = true;
@@ -112,36 +113,57 @@
     if (m.song) await DM.Music.load(m.song).catch(() => {});
     if (m !== mine || !m.playing) return;
     draft();
-    App.state.beat = m.songBeat;
+    App.state.beat = m.songBeat + from;
     App.setPose('dance');
     if (!m.song) return;
     DM.Music.setLoop(false);
     try {
-      await DM.Music.play(songTime(m.songBeat));
+      await DM.Music.play(songTime(m.songBeat + from));
     } catch (err) {
       /* danced without the music */
     }
     if (m !== mine || !m.playing) DM.Music.pause();
   }
+  // Stopped where it is.
   function pause() {
     if (!m) return;
+    const b = headBeat();
     m.playing = false;
     DM.Music.pause();
     App.state.playing = false;
     showPlay();
-    showStart();
+    showAt(b);
   }
-  // Paused: the dancer holds the frame the move starts on, also while the clip is slid along.
-  function showStart() {
+  // Where in the move the dancer is.
+  const headBeat = () => (((App.state.beat - m.songBeat) % m.beats) + m.beats) % m.beats;
+  const playOn = () => play(headBeat() > m.beats - 0.05 ? 0 : headBeat());
+  // The playhead under a finger: the dancer goes with it, and plays on from there after if it was playing.
+  let goOn = false;
+  function scrub(b, phase) {
+    if (phase === 'start') {
+      stopTapping();
+      goOn = m.playing;
+      if (goOn) pause();
+    }
+    showAt(Math.min(b, m.beats - 0.001));
+    if (phase === 'end' && goOn) {
+      goOn = false;
+      playOn();
+    }
+  }
+  // Still, at a beat of the move. At its start: the frame it starts on, also while the clip is slid along.
+  function showAt(b) {
     draft();
     App.setPose('dance');
     App.state.playing = false;
-    App.state.beat = m.songBeat;
+    App.state.beat = m.songBeat + b;
   }
+  const showStart = () => showAt(0);
   // The start, a frame of the clip at a time.
   function step(by) {
     stopTapping();
     pause();
+    showStart();
     m.lock = false;
     m.showLock();
     m.start = (Math.round(m.start * 30) + by) / 30;
@@ -158,7 +180,7 @@
     m.raf = requestAnimationFrame(tick);
     // Until the exact loop is ready the music is sent back by hand (game/music.js).
     if (m.playing && m.song && DM.Music.playing() && !DM.Music.looping() && App.state.beat >= m.songBeat + m.beats) DM.Music.seek(songTime(m.songBeat));
-    const at = m.tapping ? App.state.time : m.start + ((((App.state.beat - m.songBeat) % m.beats) + m.beats) % m.beats) * (60 / m.bpm);
+    const at = m.tapping ? App.state.time : m.start + headBeat() * (60 / m.bpm);
     if (Math.abs(at - m.head) > 0.004) {
       m.head = at;
       draw();
@@ -220,7 +242,7 @@
   }
 
   // ---- The strip ----------------------------------------------------------------------
-  const RULER = 20;
+  const { RULER } = DM.CurveTrack;
   const WHOLE = 26; // the whole clip, along the bottom
   function shape() {
     const c = m.canvas;
@@ -286,15 +308,12 @@
       g.stroke();
       if (b < m.beats && (bar || ppb > 16)) {
         g.fillStyle = bar ? '#ffffff' : '#a5a1bd';
-        g.fillText(ppb > 16 ? String((b % 4) + 1) : String(b / 4 + 1), x, RULER / 2 + 1);
+        g.fillText(ppb > 16 ? String((b % 4) + 1) : String(b / 4 + 1), x, 9);
       }
     }
     // Where the dancer is.
     const px = x0 + (m.head - m.start) * pps;
-    if ((m.playing || m.tapping) && px >= 0 && px <= w) {
-      g.fillStyle = '#ffffff';
-      g.fillRect(Math.round(px) - 1, RULER - 4, 2, bottom - RULER + 4);
-    }
+    if (px >= 0 && px <= w) DM.CurveTrack.playhead(g, px, bottom);
     // All of it.
     const top = h - WHOLE;
     g.fillStyle = 'rgba(255,255,255,0.07)';
@@ -310,15 +329,23 @@
     g.lineWidth = 1;
   }
 
-  // One finger slides (or goes somewhere, on the small one); two stretch.
+  // One finger moves the playhead (by its handle, the numbers, or its line), slides the clip, or goes somewhere on the small
+  // one; two stretch.
+  const GRAB = 14; // pixels either side of the playhead's line
   function touch(canvas) {
     const fingers = new Map();
     let from = null;
+    let head = null; // the finger on the playhead: { id, off: how far from the line it took hold }
+    const beatAt = (x) => {
+      const { x0, x1 } = shape();
+      return Math.max(0, Math.min(1, (x - x0) / (x1 - x0))) * m.beats;
+    };
     const at = (e) => {
       const r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
     const jump = (x) => {
+      if (!m.playing) showStart();
       m.start = (x / canvas.clientWidth) * m.take.duration - seconds() / 2;
       settle();
       changed();
@@ -336,12 +363,27 @@
       } catch (err) {
         /* fine */
       }
-      fingers.set(e.pointerId, at(e));
+      if (head) return;
+      const p = at(e);
+      if (!fingers.size) {
+        const { x0, pps, bottom } = shape();
+        const off = p.x - (x0 + (m.head - m.start) * pps);
+        if (p.y < RULER || (p.y < bottom && Math.abs(off) < GRAB)) {
+          head = { id: e.pointerId, off: Math.abs(off) < GRAB ? off : 0 };
+          scrub(beatAt(p.x - head.off), 'start');
+          return;
+        }
+      }
+      fingers.set(e.pointerId, p);
       stopTapping();
       begin();
       if (from.whole) jump(from.x);
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (head && head.id === e.pointerId) {
+        scrub(beatAt(at(e).x - head.off), 'move');
+        return;
+      }
       if (!fingers.has(e.pointerId)) return;
       fingers.set(e.pointerId, at(e));
       const [a, b] = [...fingers.values()];
@@ -353,12 +395,21 @@
         setBpm(Math.round(from.bpm * (Math.max(20, Math.abs(a.x - b.x)) / from.apart) * 10) / 10, true);
       } else if (from.whole) jump(a.x);
       else {
+        if (!from.slid && Math.abs(a.x - from.x) < 3) return;
+        from.slid = true;
+        if (!m.playing) showStart();
         m.start = from.start - (a.x - from.x) / shape().pps;
         settle();
         changed();
       }
     });
     for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
+      if (head && head.id === e.pointerId) {
+        const { off } = head;
+        head = null;
+        scrub(beatAt(at(e).x - off), 'end');
+        return;
+      }
       if (fingers.size === 2) showLength();
       fingers.delete(e.pointerId);
       begin();
@@ -382,6 +433,7 @@
       settle();
       changed();
       if (m.playing) play(); // the music goes round the new length
+      else showStart();
     });
     m.lengthEl.replaceWith(next);
     m.lengthEl = next;
@@ -448,10 +500,10 @@
 
     const canvas = el('canvas', 'clip-strip');
     canvas.id = 'clip-strip';
-    canvas.setAttribute('aria-label', 'The clip under the beats of the move: drag to slide it, pinch to stretch it');
+    canvas.setAttribute('aria-label', 'The clip under the beats of the move: drag to slide it, pinch to stretch it. Drag the numbers to move the playhead');
     m.canvas = canvas;
     touch(canvas);
-    m.playBtn = iconButton('play', 'Play', () => (m.playing ? pause() : play()), 'btn round primary');
+    m.playBtn = iconButton('play', 'Play', () => (m.playing ? pause() : playOn()), 'btn round primary');
     m.playBtn.id = 'maker-play';
     m.startEl = el('span', 'maker-start');
     m.pad = el('button', 'tap-pad', 'Tap along');
@@ -569,7 +621,8 @@
           else delete m.path[v];
           reshape(m.shaped.base);
         },
-        head: () => (m.playing ? (((App.state.beat - m.songBeat) % m.beats) + m.beats) % m.beats : App.state.beat - m.songBeat),
+        head: headBeat,
+        scrub,
         look(at) {
           if (m.playing) return; // it's seen the next time round
           showStart();
@@ -579,7 +632,7 @@
       hint.textContent = v !== 'clip' ? DM.CurveTrack.KINDS[v].hint : clipHint;
       draw();
     };
-    const clipHint = (m.record ? 'This move isn’t joined to a clip, so you have just what’s in the move. Drag to choose where it starts.' : 'Drag to slide the clip under the beats. Pinch to stretch it.');
+    const clipHint = (m.record ? 'Drag the white handle to move through the move. This move isn’t joined to a clip, so you have just what’s in it: drag it to choose where it starts.' : 'Drag the white handle to move through the move. Drag the clip to slide it under the beats, and pinch to stretch it.');
     const tabs = DM.UI.seg([['clip', m.record ? 'Move' : 'Clip'], ['turns', 'Rotation'], ['speeds', 'Speed']], m.slot || 'clip', showTrack, 'Track');
     tabs.id = 'maker-tracks';
     b.append(tabs, slot, line, hint);
@@ -598,7 +651,7 @@
       centre.replaceChildren(DM.Icons.el(m.centre ? 'check' : 'target', 18), el('span', null, m.centre ? 'In the middle, facing front' : 'Put in the middle, facing front'));
     };
     showCentre();
-    b.append(section('Start frame'), el('p', 'hint', 'Pause to see it.'), start, centre,
+    b.append(section('Start frame'), el('p', 'hint', 'The arrows move it a frame at a time.'), start, centre,
       el('p', 'hint', 'The line on the floor is where the move goes. There’s a dot every half beat: the further apart, the faster.'));
     renderPath(b);
     m.lengthEl = el('div');

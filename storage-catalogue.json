@@ -13,6 +13,12 @@
       "what": "The screen last open in each mode: { make, game } (replaces dancemonkey.editor.tab).",
       "writtenBy": "editors/editor-shell.js"
     },
+    "dancemonkey.sound.v1": {
+      "store": "sessionStorage",
+      "scope": "transient",
+      "what": "What happened to the sound lately (at most 40 lines), for Dev → Sound log.",
+      "writtenBy": "game/music.js"
+    },
     "dancemonkey.capture.settings.v1": {
       "store": "localStorage",
       "scope": "local",

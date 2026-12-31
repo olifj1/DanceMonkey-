@@ -56,6 +56,15 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.64.1 the playhead in Make a move:** (open the app twice after merging)
+  1. *Edit* a move and drag the white handle above the clip, playing and paused. Is it easy to take hold of? Does the dancer keep up?
+  2. Drag the clip beside it: does it still slide?
+  3. Pause half way, then play. Does it go on from there, with the music?
+  4. The same on *Rotation* and *Speed*, and in a move's page in a routine.
+  5. Does the music keep playing in *Make a move*, round and round, with the silent switch on and off? If it stops: Back to the start screen → *Dev* → *Sound log*, and send a picture of it. (It couldn't be made to fail in a test browser.)
+  6. *Going round*: try *Blend the end into the start* at ½ beat and 4 beats, then *Path* → *Join the end to the start*.
+  7. Scroll with a finger on *Tap along*: nothing should start. Then tap along: is the tempo still right?
+  8. Library → *Songs*: play, stop, and go to *Cameras*. The dancer stays standing and the music stops.
 - **0.64.0 rotation and speed:** (open the app twice after merging)
   1. *Edit* a move, tap *Rotation*, tap the line and drag the point up. Is *Left* the way you'd expect? Pull a handle: is it easy to take hold of?
   2. Pause, tap a dot on the floor and drag its arrow round. Is it easier than the track?

@@ -7,6 +7,8 @@
 //     set(list, done)   changed (null: flat); done: the finger is off
 //     head()        the beat the dancer is at, from its start (null: not shown)
 //     look(b)       the dancer is wanted at this beat
+//     scrub(b, phase)   the playhead is dragged to a beat: 'start', 'move' or 'end' (left out: it can't be)
+//   DM.CurveTrack.playhead(g, x, bottom)   the line where the dancer is, with its handle under the numbers (RULER)
 //   }) → { el, chosen() }   it draws itself while it's on the page
 (function () {
   const DM = window.DM;
@@ -19,7 +21,20 @@
     speeds: { name: 'Speed', most: 1, way: 1, stops: [0], up: 'Faster', down: 'Slower', colour: '#34d399', hint: 'Tap the line for a point, then drag: up is faster along the path, down slower. It still ends on the last beat, so the rest makes up for it. The dancing stays on the beat.' },
   };
   const GRIP = 24; // pixels
-  const RULER = 20;
+  const RULER = 30; // the numbers, and the playhead's handle under them: all of it moves the playhead
+
+  function playhead(g, x, bottom) {
+    g.fillStyle = '#ffffff';
+    g.fillRect(x - 1, RULER - 4, 2, bottom - RULER + 4);
+    g.beginPath();
+    g.moveTo(x - 7, RULER - 13);
+    g.lineTo(x + 7, RULER - 13);
+    g.lineTo(x + 7, RULER - 5);
+    g.lineTo(x, RULER + 3);
+    g.lineTo(x - 7, RULER - 5);
+    g.closePath();
+    g.fill();
+  }
 
   function make(o) {
     const kind = KINDS[o.kind];
@@ -41,6 +56,7 @@
       return { w, h, x0, long: w - x0 * 2, mid: (RULER + h) / 2, tall: (h - RULER) / 2 - 10 };
     };
     const xOf = (b, f) => f.x0 + (b / o.beats()) * f.long;
+    const beatAt = (x, f) => Math.max(0, Math.min(o.beats(), ((x - f.x0) / f.long) * o.beats()));
     const yOf = (v, f) => f.mid - (v * kind.way * f.tall) / kind.most;
     const reach = (l, i) => Math.min(i ? l[i].b - l[i - 1].b : Infinity, l[i + 1] ? l[i + 1].b - l[i].b : Infinity) / 3;
     function handles(l, f) {
@@ -77,7 +93,7 @@
         g.fillRect(x, RULER, 1, f.h - RULER);
         if (b < n && (bar || gapX > 16)) {
           g.fillStyle = bar ? '#ffffff' : '#a5a1bd';
-          g.fillText(gapX > 16 ? String((b % 4) + 1) : String(b / 4 + 1), x, RULER / 2 + 1);
+          g.fillText(gapX > 16 ? String((b % 4) + 1) : String(b / 4 + 1), x, 9);
         }
       }
       g.fillStyle = 'rgba(255,255,255,0.3)';
@@ -92,8 +108,7 @@
       for (let x = 0; x <= f.long; x += 2) g.lineTo(f.x0 + x, Math.max(RULER + 2, Math.min(f.h - 2, yOf(S.curve(l, (x / f.long) * n, true), f))));
       g.stroke();
       if (head !== null) {
-        g.fillStyle = '#ffffff';
-        g.fillRect(xOf(head, f) - 1, RULER - 4, 2, f.h - RULER + 4);
+        playhead(g, xOf(head, f), f.h);
       }
       const ring = (x, y, r, fill, line) => {
         g.beginPath();
@@ -164,6 +179,11 @@
       const f = frame();
       const l = points().map((p) => ({ ...p }));
       const { x, y } = at(e);
+      if (o.scrub && y < RULER) {
+        drag = { scrub: true, id: e.pointerId };
+        o.scrub(beatAt(x, f), 'start');
+        return;
+      }
       let best = null;
       for (const h of handles(l, f)) {
         const d = Math.hypot(h.x - x, h.y - y) - 4;
@@ -173,7 +193,7 @@
         const d = Math.hypot(xOf(p.b, f) - x, yOf(p.v, f) - y);
         if (d < GRIP && (!best || d < best.d)) best = { d, i };
       });
-      const b = Math.max(0, Math.min(o.beats(), ((x - f.x0) / f.long) * o.beats()));
+      const b = beatAt(x, f);
       if (!best) {
         // On the line: another point.
         const v = S.curve(l, b, true);
@@ -198,6 +218,10 @@
     canvas.addEventListener('pointermove', (e) => {
       if (!drag || drag.id !== e.pointerId) return;
       const f = frame();
+      if (drag.scrub) {
+        o.scrub(beatAt(at(e).x, f), 'move');
+        return;
+      }
       const l = points().map((p) => ({ ...p }));
       const p = l[chosen];
       if (!p) return;
@@ -224,6 +248,11 @@
     });
     for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
       if (!drag || drag.id !== e.pointerId) return;
+      if (drag.scrub) {
+        drag = null;
+        o.scrub(beatAt(at(e).x, frame()), 'end');
+        return;
+      }
       drag = null;
       if (o.list()) o.set(o.list(), true);
     });
@@ -241,5 +270,5 @@
     p.v = Math.max(-TAU, Math.min(TAU, p.v + by));
     return l;
   }
-  DM.CurveTrack = { make, nudge, KINDS };
+  DM.CurveTrack = { make, nudge, KINDS, RULER, playhead };
 })();

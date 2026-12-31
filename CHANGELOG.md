@@ -3,6 +3,15 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.64.1 — 31 December 2026 (take hold of the playhead)
+- **The playhead can be dragged** in *Make a move*: by its white handle, its line or the numbers above the clip. The dancer goes with it. Dragging the clip itself still slides it.
+- **It stays where you leave it:** pausing no longer jumps back to the start, and Play goes on from there. Sliding the clip, or the *Start frame* arrows, shows the start.
+- The same handle on the *Rotation* and *Speed* tracks, also in a routine.
+- **Going round:** *Repeats* now has *Blend the end into the start* under it: from half a beat to 4 beats (it was always one). *Join the end to the start*, under *Path*, brings the dancer back to where the move began.
+- **Music in *Make a move*:** if the phone stops the exact loop, the ordinary player carries on instead of going silent. *Dev → Sound log* says what happened.
+- **Tap along** only counts a tap, not a finger scrolling past. The same for a song's.
+- **Songs in the Library** are for listening: the dancer no longer starts dancing.
+
 ## 0.64.0 — 30 December 2026 (turning, and speed along the path)
 - ***Rotation* and *Speed* tracks,** in the same place as the clip in *Make a move*: a flat line is as filmed. Tap it for a point, drag it up or down, and pull its handles to ease in and out. *Flat again* undoes it.
 - **An arrow on the floor** at the dot you tapped: drag it round to turn the dancer there. It's the same as a point on the Rotation track.

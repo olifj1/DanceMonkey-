@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.64.0** (see `CHANGELOG.md`).
+Current version: **0.64.1** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -369,6 +369,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Repeating a part** (`Music.setRange`, the owner: looping has to be clean): an `<audio>` element can't jump back on time, so while the Routine loops, the part is played by Web Audio from memory (`src`), and
   `Music.time()` comes from that clock. The routine's `loopMusic` tells it the range every frame; turning it on must be in a tap (`wake`). Until the part is ready, after a speed change, or where Web Audio
   isn't allowed, the element plays on and the Routine's `tick` seeks back as before. Never set `state.beat` back at the loop's end while `Music.looping()`. The song is kept decoded only while there is a range.
+  If the phone takes the loop's sound away (`drop`), the element plays on and the range is gone back in by hand; `Music.log()` (Dev → Sound log) says what happened. The audio session is set before any sound, never at the handover.
   `intoLoop` (`game/main.js`) moves the dancer from the loop's end into its start.
 - **Range requests:** iPhone asks for media in byte ranges; `sw.js` (`rangeResponse`) answers them from the cached
   file with a 206. The smoke test server supports ranges too.
@@ -461,11 +462,11 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   second, Int16) into a record with the id `move-…`, kept in the IndexedDB store `moves` and, published, in `content/moves.json`. `DM.Moves.get` finds them; `DM.Moves.list()` is only the ones made in
   code (the demo routine is built from it: don't add to it). They are read a moment after the page opens (`MyMoves.ready`): `tidy` keeps their blocks meanwhile. Their poses are `absolute` (already on the floor).
   `centre` moves and turns all of it as one, so its first frame is in the middle facing the front. **Never hold back or even out the travel** (the owner, 0.55.0: it slides the feet).
-  A repeating one's last beat (or quarter) turns into what the clip did just before the start, which also brings it back to its place. `ClipMove.redo` changes a clip's own speed (blocks' `takeFrom` follow, `Routines.redoneTake`); `take.path` / `roam` are left from 0.54.0.
+  A repeating one's last beat (or quarter; `blend` beats if chosen, 0.64.1: it goes with `step` / `turn` everywhere `ClipMove.back` is used) turns into what the clip did just before the start, which also brings it back to its place. `ClipMove.redo` changes a clip's own speed (blocks' `takeFrom` follow, `Routines.redoneTake`); `take.path` / `roam` are left from 0.54.0.
 - **Editing a move** (0.56.0): its record keeps `from` (`ClipMove.source`: the clip's id and speed, start, bpm, length, centre, song …), only a note for `MoveMaker.open(clip, moveId)`; never published (`FIELDS` in `my-moves.js`). `MyMoves.replace` keeps the id, so routines follow. With no clip (gone, or made before 0.56.0) `open(null, moveId)` works on the move itself (`ClipMove.asTake`; `round`: it can begin anywhere in the loop). Anything new in *Make a move* must go in `HOW` (`clip-move.js`).
 - **Speed on screen is always the dancer's** (0.54.0, the owner found the clip's tempo confusing): bigger is faster, song's bpm ÷ the clip's `bpm`.
 - **Make a move** (`editors/move-maker.js`): the beats stay put and the clip moves under them: drag = `start`, pinch = `bpm`. `grid` is the time of a beat in the clip, known from its song or from tapping; `lock` slides by whole
-  beats. Paused, the dancer holds the start frame (`showStart`). It's danced where it really goes (`travelled`), then cuts back to its start. The dancer does `move-draft` round and round to the song through `Music.setRange`. The tempo is guessed from the movement if it isn't known.
+  beats. Paused, the dancer stays where the playhead is (`showAt`); sliding the clip or stepping its start shows the start frame. The playhead is dragged by its handle, its line or the numbers (`scrub`; drawn by `CurveTrack.playhead`). It's danced where it really goes (`travelled`), then cuts back to its start. The dancer does `move-draft` round and round to the song through `Music.setRange`. The tempo is guessed from the movement if it isn't known.
 - **Routines** (`game/routines.js`): `{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }`, positions in beats
   from the song's first downbeat. Blocks are kept sorted and apart by `tidy`; `insert` pushes later blocks along. A block
   longer than its move repeats it. `sample` blends from what played before over `BLEND` (half a beat), idle bounce in gaps.
@@ -569,6 +570,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   over the deck (`.deck.detail`), leaving `--peek` of the screen showing (`#peek-back`: tap to go back); ✕, a swipe
   right on its header or body (not on sliders / chips), or changing screen closes it (runs `onClose`). It never covers
   the scene. Lists open sheets rather than new pages; keep long settings out of the deck body.
+- **Tap pads** use `DM.UI.tapPad`: the time is taken as the finger comes down, and counts only if it wasn't a scroll.
 - **Simple for children** (the owner's rule: it has to work for kids who won't look through menus). Name things where the name shows: a tap on it, `⋯` or a hold
   (`DM.UI.hold`). Never the browser's `prompt` / `confirm`: `DM.Ask`. Words on screen: a *routine* (never dance or project; the code and these notes often still say dance), a *clip* (never take), a *preset* (what comes with the app); the studio's
   screens are *Routine*, *Capture*, *Library*, *Dancer* (their ids stay `routines`, `capture`, `library`, `avatar`).

@@ -34,6 +34,10 @@
     const e = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
     await DM.Ask.card({ title: 'Space used', text: e ? `${size(e.usage)} on this phone, with the app’s own files. Room for about ${size(e.quota - e.usage)} more.` : 'This phone doesn’t say.', no: 'Close' });
   });
+  Dev.add('note', 'Sound log', async () => {
+    const log = DM.Music.log().slice(-14);
+    await DM.Ask.card({ title: 'Sound log', text: log.length ? log.join(' · ') : 'Nothing yet. Play something with a repeat first.', no: 'Close' });
+  });
   Dev.add('refresh', 'Look for a new version', async () => {
     const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
     if (reg) await reg.update().catch(() => {});

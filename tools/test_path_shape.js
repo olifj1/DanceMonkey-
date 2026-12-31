@@ -89,6 +89,16 @@ const spun = S.loop(move, { points: S.fresh(8).points, turns: [{ b: 0, v: 0 }, {
 const [sr, st] = [slide(rushed.real, plain.base), slide(spun.real, plain.base)];
 check('feet stay down at another speed, and turned', sr.mean < was.mean + 0.03 && st.mean < was.mean + 0.05, `${cm(sr.mean)}, ${cm(st.mean)}`);
 check('which way it faces', Math.abs(turned.facing(4) - 1) < 0.01);
+const ring = { points: S.fresh(8).points };
+S.join(ring.points, plain.base);
+for (const blend of [undefined, 3]) {
+  const mm = C.bake(take, { start: 1, bpm: 120, beats: 8, repeats: true, centre: true, blend }, 'a');
+  const r = S.loop({ pose: (b) => C.pose(mm, b), beats: 8, hold: false, step: mm.step, turn: mm.turn, blend: mm.blend }, ring);
+  const into = [0, 1].map((k) => (r.line(8)[k] - r.line(7.9)[k]) / 0.1);
+  const out = [0, 1].map((k) => (r.line(0.1)[k] - r.line(0)[k]) / 0.1);
+  const [a, z] = [r.real(7.9999), r.real(0)];
+  check(`its end joined to its start (blend ${blend || 'as usual'})`, gap(r.line(0), r.line(8)) < 1e-3 && Math.hypot(...r.step) < 1e-3 && Math.hypot(a.root[0] - z.root[0], a.root[2] - z.root[2]) < 0.02 && gap(into, out) < 0.12, gap(into, out).toFixed(3));
+}
 check('a handle bends it', Math.abs(S.curve([{ b: 0, d: [0, 0], s: [1, 0] }, { b: 4, d: [0, 0] }], 1)[0]) > 0.3 && !S.changed(S.fresh(8)) && S.changed(bend(off)));
 const t0 = process.hrtime.bigint();
 S.loop(move, bend(off));

@@ -51,6 +51,15 @@ check('no jump the clip hasn’t got', usual < own * 1.1, `${usual.toFixed(2)}, 
 const xs = Array.from({ length: 80 }, (_, i) => live(i / 10).root[0]);
 check('it goes where the clip went', Math.max(...xs) - Math.min(...xs) > 0.35, (Math.max(...xs) - Math.min(...xs)).toFixed(2));
 
+for (const blend of [0.5, 2, 4]) {
+  const long = C.plan(take, { ...how, blend });
+  const same = 8 - blend;
+  check(`a blend of ${blend} beats: as the clip until then, and round smoothly`, apart(long(same - 0.01), at(same - 0.01)) < 1e-3 && apart(long(7.999), long(0)) < 0.02 && apart(long(8 - blend / 2), at(8 - blend / 2)) > 0.01);
+  const m = C.bake(take, { ...how, blend }, 'B');
+  let d = 0;
+  for (let b = 0; b < 8; b += 0.13) d = Math.max(d, apart(long(b), C.pose(m, b)));
+  check('  kept the same', m.blend === blend && d < 0.15, d.toFixed(3));
+}
 const kept = C.bake(take, how, 'Mine');
 let off = 0;
 for (let b = 0; b < 16; b += 0.13) off = Math.max(off, apart(live(b), C.pose(kept, b)));

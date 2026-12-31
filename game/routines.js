@@ -156,10 +156,10 @@
     let yaw = 0;
     const move = isTake(block) ? null : DM.Moves.get(block.moveId);
     if (move && move.travel) {
-      const { step, turn } = move.travel;
+      const { step, turn, blend } = move.travel;
       const b = beat - block.beat;
       const times = Math.floor(b / move.beats + 1e-9);
-      const k = DM.ClipMove.back(move.beats, b - times * move.beats);
+      const k = DM.ClipMove.back(move.beats, b - times * move.beats, blend);
       const one = block.mirror ? [-step[0], step[1]] : step;
       const each = place.mode === 'turn' ? (block.mirror ? -turn : turn) : 0;
       const far = [0, 0];

@@ -1,6 +1,6 @@
 // Songs (in the Library): the music to dance to. Add songs from Files; the beat is found for
 // you. Each song's sheet lets it be checked by ear and eye (a click on every
-// beat, the avatar dancing in time, four dots counting the bar) and corrected:
+// beat, four dots counting the bar; the dancer just stands there, this is for listening) and corrected:
 // nudge the tempo, tap along, move the first beat, or tap on a "1".
 (function () {
   const DM = window.DM;
@@ -42,10 +42,7 @@
       }
     }
     if (clickCtx && clickCtx.state === 'suspended') clickCtx.resume();
-    await App.chooseDance('test');
     await App.chooseSong(id);
-    App.setPose('dance');
-    App.state.playing = true;
     DM.Music.setRate(1);
     DM.Music.setLoop(true);
     previewing = id;
@@ -66,7 +63,6 @@
     previewing = null;
     cancelAnimationFrame(raf);
     DM.Music.pause();
-    if (App.state.mode === 'make') App.setPose('stand');
   }
 
   // Beat dots and the click, while previewing. Writes to the page only when the beat changes.
@@ -226,9 +222,8 @@
     tapBtn.type = 'button';
     const useTap = button(tapped ? `Use ${fmtBpm(tapped)}` : 'Use it', 'btn', () => tapped && change(song, { bpm: tapped }));
     useTap.hidden = !tapped;
-    tapBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      const bpm = tapper.tap(performance.now() / 1000);
+    DM.UI.tapPad(tapBtn, () => performance.now() / 1000, (at) => {
+      const bpm = tapper.tap(at);
       if (bpm) {
         tapped = bpm;
         tapBtn.textContent = `${fmtBpm(bpm)} — keep tapping`;

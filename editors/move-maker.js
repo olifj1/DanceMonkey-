@@ -45,7 +45,7 @@
   const pathOf = () => (m.path && (DM.PathShape.changed(m.path) || m.path.along) ? JSON.parse(JSON.stringify(m.path)) : null);
   function reshape(under = null) {
     const { travel } = m.plan;
-    const as = (shape, base) => DM.PathShape.loop({ pose: m.plan, beats: m.beats, hold: !m.repeats, step: travel && travel.step, turn: travel ? travel.turn : 0 }, shape, base);
+    const as = (shape, base) => DM.PathShape.loop({ pose: m.plan, beats: m.beats, hold: !m.repeats, step: travel && travel.step, turn: travel ? travel.turn : 0, blend: m.blend }, shape, base);
     m.shaped = as(m.path, under);
     const changedIt = !!pathOf();
     DM.TravelLines.move({ colour: '#38bdf8', beats: m.beats, at: m.shaped.line, even: true, was: changedIt ? m.shaped.base.path : null });
@@ -97,7 +97,8 @@
     App.state.routine = { id: 'preview', blocks: [{ moveId: DRAFT, beat: m.songBeat - m.beats, beats: 1e9, mirror: false }] };
   }
   const songTime = (beat) => m.song.offset + (beat * 60) / m.song.bpm;
-  async function play() {
+  // From a beat of the move: its start, if none is given.
+  async function play(from = 0) {
     const mine = m;
     stopTapping();
     m.playing = true;
@@ -112,36 +113,57 @@
     if (m.song) await DM.Music.load(m.song).catch(() => {});
     if (m !== mine || !m.playing) return;
     draft();
-    App.state.beat = m.songBeat;
+    App.state.beat = m.songBeat + from;
     App.setPose('dance');
     if (!m.song) return;
     DM.Music.setLoop(false);
     try {
-      await DM.Music.play(songTime(m.songBeat));
+      await DM.Music.play(songTime(m.songBeat + from));
     } catch (err) {
       /* danced without the music */
     }
     if (m !== mine || !m.playing) DM.Music.pause();
   }
+  // Stopped where it is.
   function pause() {
     if (!m) return;
+    const b = headBeat();
     m.playing = false;
     DM.Music.pause();
     App.state.playing = false;
     showPlay();
-    showStart();
+    showAt(b);
   }
-  // Paused: the dancer holds the frame the move starts on, also while the clip is slid along.
-  function showStart() {
+  // Where in the move the dancer is.
+  const headBeat = () => (((App.state.beat - m.songBeat) % m.beats) + m.beats) % m.beats;
+  const playOn = () => play(headBeat() > m.beats - 0.05 ? 0 : headBeat());
+  // The playhead under a finger: the dancer goes with it, and plays on from there after if it was playing.
+  let goOn = false;
+  function scrub(b, phase) {
+    if (phase === 'start') {
+      stopTapping();
+      goOn = m.playing;
+      if (goOn) pause();
+    }
+    showAt(Math.min(b, m.beats - 0.001));
+    if (phase === 'end' && goOn) {
+      goOn = false;
+      playOn();
+    }
+  }
+  // Still, at a beat of the move. At its start: the frame it starts on, also while the clip is slid along.
+  function showAt(b) {
     draft();
     App.setPose('dance');
     App.state.playing = false;
-    App.state.beat = m.songBeat;
+    App.state.beat = m.songBeat + b;
   }
+  const showStart = () => showAt(0);
   // The start, a frame of the clip at a time.
   function step(by) {
     stopTapping();
     pause();
+    showStart();
     m.lock = false;
     m.showLock();
     m.start = (Math.round(m.start * 30) + by) / 30;
@@ -158,7 +180,7 @@
     m.raf = requestAnimationFrame(tick);
     // Until the exact loop is ready the music is sent back by hand (game/music.js).
     if (m.playing && m.song && DM.Music.playing() && !DM.Music.looping() && App.state.beat >= m.songBeat + m.beats) DM.Music.seek(songTime(m.songBeat));
-    const at = m.tapping ? App.state.time : m.start + ((((App.state.beat - m.songBeat) % m.beats) + m.beats) % m.beats) * (60 / m.bpm);
+    const at = m.tapping ? App.state.time : m.start + headBeat() * (60 / m.bpm);
     if (Math.abs(at - m.head) > 0.004) {
       m.head = at;
       draw();
@@ -186,13 +208,12 @@
     App.state.playing = false;
     m.pad.textContent = 'Tap along';
   }
-  function tap() {
+  function tap(t) {
     if (!m.tapping) {
       m.pad.textContent = 'Now tap on every beat';
       startTapping();
       return;
     }
-    const t = App.state.time;
     const last = m.taps[m.taps.length - 1];
     if (m.taps.length && (t <= last || t - last > 2)) m.taps = []; // it went back to the start, or a rest: begin again
     m.taps.push(t);
@@ -220,7 +241,7 @@
   }
 
   // ---- The strip ----------------------------------------------------------------------
-  const RULER = 20;
+  const { RULER } = DM.CurveTrack;
   const WHOLE = 26; // the whole clip, along the bottom
   function shape() {
     const c = m.canvas;
@@ -286,15 +307,12 @@
       g.stroke();
       if (b < m.beats && (bar || ppb > 16)) {
         g.fillStyle = bar ? '#ffffff' : '#a5a1bd';
-        g.fillText(ppb > 16 ? String((b % 4) + 1) : String(b / 4 + 1), x, RULER / 2 + 1);
+        g.fillText(ppb > 16 ? String((b % 4) + 1) : String(b / 4 + 1), x, 9);
       }
     }
     // Where the dancer is.
     const px = x0 + (m.head - m.start) * pps;
-    if ((m.playing || m.tapping) && px >= 0 && px <= w) {
-      g.fillStyle = '#ffffff';
-      g.fillRect(Math.round(px) - 1, RULER - 4, 2, bottom - RULER + 4);
-    }
+    if (px >= 0 && px <= w) DM.CurveTrack.playhead(g, px, bottom);
     // All of it.
     const top = h - WHOLE;
     g.fillStyle = 'rgba(255,255,255,0.07)';
@@ -310,15 +328,23 @@
     g.lineWidth = 1;
   }
 
-  // One finger slides (or goes somewhere, on the small one); two stretch.
+  // One finger moves the playhead (by its handle, the numbers, or its line), slides the clip, or goes somewhere on the small
+  // one; two stretch.
+  const GRAB = 14; // pixels either side of the playhead's line
   function touch(canvas) {
     const fingers = new Map();
     let from = null;
+    let head = null; // the finger on the playhead: { id, off: how far from the line it took hold }
+    const beatAt = (x) => {
+      const { x0, x1 } = shape();
+      return Math.max(0, Math.min(1, (x - x0) / (x1 - x0))) * m.beats;
+    };
     const at = (e) => {
       const r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
     const jump = (x) => {
+      if (!m.playing) showStart();
       m.start = (x / canvas.clientWidth) * m.take.duration - seconds() / 2;
       settle();
       changed();
@@ -336,12 +362,27 @@
       } catch (err) {
         /* fine */
       }
-      fingers.set(e.pointerId, at(e));
+      if (head) return;
+      const p = at(e);
+      if (!fingers.size) {
+        const { x0, pps, bottom } = shape();
+        const off = p.x - (x0 + (m.head - m.start) * pps);
+        if (p.y < RULER || (p.y < bottom && Math.abs(off) < GRAB)) {
+          head = { id: e.pointerId, off: Math.abs(off) < GRAB ? off : 0 };
+          scrub(beatAt(p.x - head.off), 'start');
+          return;
+        }
+      }
+      fingers.set(e.pointerId, p);
       stopTapping();
       begin();
       if (from.whole) jump(from.x);
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (head && head.id === e.pointerId) {
+        scrub(beatAt(at(e).x - head.off), 'move');
+        return;
+      }
       if (!fingers.has(e.pointerId)) return;
       fingers.set(e.pointerId, at(e));
       const [a, b] = [...fingers.values()];
@@ -353,12 +394,21 @@
         setBpm(Math.round(from.bpm * (Math.max(20, Math.abs(a.x - b.x)) / from.apart) * 10) / 10, true);
       } else if (from.whole) jump(a.x);
       else {
+        if (!from.slid && Math.abs(a.x - from.x) < 3) return;
+        from.slid = true;
+        if (!m.playing) showStart();
         m.start = from.start - (a.x - from.x) / shape().pps;
         settle();
         changed();
       }
     });
     for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
+      if (head && head.id === e.pointerId) {
+        const { off } = head;
+        head = null;
+        scrub(beatAt(at(e).x - off), 'end');
+        return;
+      }
       if (fingers.size === 2) showLength();
       fingers.delete(e.pointerId);
       begin();
@@ -382,8 +432,10 @@
       settle();
       changed();
       if (m.playing) play(); // the music goes round the new length
+      else showStart();
     });
     m.lengthEl.replaceWith(next);
+    if (m.showRound) m.showRound();
     m.lengthEl = next;
   }
 
@@ -410,7 +462,7 @@
       known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: if the steps miss the beat, tap along.',
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
       lock: !!filmedTo,
-      start: 0, beats: 8, repeats: true, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
+      start: 0, beats: 8, repeats: true, blend: undefined, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
       playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
     };
     // A guess can be half or double: the one nearest the clip's own speed.
@@ -430,7 +482,7 @@
     }
     // A move made from it before: just as it was left.
     if (moveId) m.edits = { id: moveId, name: DM.Moves.get(moveId).name };
-    if (record) Object.assign(m, { bpm: songBpm(), grid: 0, lock: false, start: 0, beats: record.beats, repeats: !record.hold });
+    if (record) Object.assign(m, { bpm: songBpm(), grid: 0, lock: false, start: 0, beats: record.beats, repeats: !record.hold, blend: record.blend });
     const from = info && moveId && DM.MyMoves.from(moveId);
     if (from) {
       const was = songs.find((s) => s.id === from.song);
@@ -448,19 +500,15 @@
 
     const canvas = el('canvas', 'clip-strip');
     canvas.id = 'clip-strip';
-    canvas.setAttribute('aria-label', 'The clip under the beats of the move: drag to slide it, pinch to stretch it');
+    canvas.setAttribute('aria-label', 'The clip under the beats of the move: drag to slide it, pinch to stretch it. Drag the numbers to move the playhead');
     m.canvas = canvas;
     touch(canvas);
-    m.playBtn = iconButton('play', 'Play', () => (m.playing ? pause() : play()), 'btn round primary');
+    m.playBtn = iconButton('play', 'Play', () => (m.playing ? pause() : playOn()), 'btn round primary');
     m.playBtn.id = 'maker-play';
     m.startEl = el('span', 'maker-start');
     m.pad = el('button', 'tap-pad', 'Tap along');
     m.pad.type = 'button';
-    m.pad.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      tap();
-    });
-    m.pad.addEventListener('click', (e) => e.detail === 0 && tap()); // from a keyboard
+    DM.UI.tapPad(m.pad, () => App.state.time, tap);
     m.showLock = () => {
       const box = m.lockEl && m.lockEl.querySelector('input');
       if (box) box.checked = m.lock;
@@ -525,11 +573,18 @@
     b.append(section('Path'), el('p', 'hint', 'Drag the big dots on the floor to change where the move goes. Tap one for its handles, and an arrow that turns the dancer. Tap the line for another dot.'), box);
     m.pathBtns = () => {
       const i = DM.PathTool.chosen();
-      const key = `${i > 0 && i < m.path.points.length - 1} ${!!pathOf()}`;
+      const l = m.path.points;
+      const open = m.repeats && Math.hypot(...[0, 1].map((k) => m.shaped.path(m.beats)[k] - m.shaped.path(0)[k])) > 0.01;
+      const key = `${open} ${i > 0 && i < l.length - 1} ${!!pathOf()}`;
       if (box.dataset.key === key) return;
       box.dataset.key = key;
       const r = el('div', 'btn-row');
       if (i > 0 && i < m.path.points.length - 1) r.append(button('Remove this dot', 'btn', () => DM.PathTool.remove(), 'trash'));
+      if (open) r.append(button('Join the end to the start', 'btn', () => {
+        DM.PathShape.join(m.path.points, m.shaped.base);
+        DM.PathTool.choose(-1);
+        reshape(m.shaped.base);
+      }, 'reset'));
       if (pathOf()) r.append(button('Back to as filmed', 'btn', () => {
         m.path = { ...DM.PathShape.fresh(m.beats), feet: m.path.feet };
         DM.PathTool.choose(-1);
@@ -551,6 +606,31 @@
     );
   }
 
+  // Danced again and again: how its end turns into its start.
+  function renderRound(b) {
+    const box = el('div');
+    const show = () => {
+      box.replaceChildren();
+      if (!m.repeats) return;
+      if (m.record) return; // it's blended already: what came after isn't in it
+      const all = [0.5, 1, 2, 4].filter((n) => n <= m.beats / 2);
+      box.append(
+        chips('Blend the end into the start', all.map((n) => [n, n === 0.5 ? '½ beat' : n === 1 ? '1 beat' : `${n} beats`]), DM.ClipMove.leadOf(m.beats, m.blend), (v) => {
+          m.blend = Number(v);
+          changed();
+        }),
+        el('p', 'hint', 'Longer is smoother, but more of the end is changed. To dance back to where it began too: “Join the end to the start”, under Path.')
+      );
+    };
+    m.showRound = show;
+    b.append(section('Going round'), toggle('Repeats', m.repeats, (on) => {
+      m.repeats = on;
+      changed();
+      show();
+    }), el('p', 'hint', 'Turn this off for an ending: it’s danced once and holds its last pose.'), box);
+    show();
+  }
+
   function render(b) {
     const line = el('div', 'maker-line');
     line.append(m.playBtn, button(m.edits ? 'Save' : 'Save as a move', 'btn primary', m.edits ? saveEdit : save, 'check'));
@@ -569,7 +649,8 @@
           else delete m.path[v];
           reshape(m.shaped.base);
         },
-        head: () => (m.playing ? (((App.state.beat - m.songBeat) % m.beats) + m.beats) % m.beats : App.state.beat - m.songBeat),
+        head: headBeat,
+        scrub,
         look(at) {
           if (m.playing) return; // it's seen the next time round
           showStart();
@@ -579,7 +660,7 @@
       hint.textContent = v !== 'clip' ? DM.CurveTrack.KINDS[v].hint : clipHint;
       draw();
     };
-    const clipHint = (m.record ? 'This move isn’t joined to a clip, so you have just what’s in the move. Drag to choose where it starts.' : 'Drag to slide the clip under the beats. Pinch to stretch it.');
+    const clipHint = (m.record ? 'Drag the white handle to move through the move. This move isn’t joined to a clip, so you have just what’s in it: drag it to choose where it starts.' : 'Drag the white handle to move through the move. Drag the clip to slide it under the beats, and pinch to stretch it.');
     const tabs = DM.UI.seg([['clip', m.record ? 'Move' : 'Clip'], ['turns', 'Rotation'], ['speeds', 'Speed']], m.slot || 'clip', showTrack, 'Track');
     tabs.id = 'maker-tracks';
     b.append(tabs, slot, line, hint);
@@ -598,9 +679,10 @@
       centre.replaceChildren(DM.Icons.el(m.centre ? 'check' : 'target', 18), el('span', null, m.centre ? 'In the middle, facing front' : 'Put in the middle, facing front'));
     };
     showCentre();
-    b.append(section('Start frame'), el('p', 'hint', 'Pause to see it.'), start, centre,
+    b.append(section('Start frame'), el('p', 'hint', 'The arrows move it a frame at a time.'), start, centre,
       el('p', 'hint', 'The line on the floor is where the move goes. There’s a dot every half beat: the further apart, the faster.'));
     renderPath(b);
+    renderRound(b);
     m.lengthEl = el('div');
     b.append(m.lengthEl);
     showLength();
@@ -627,13 +709,7 @@
     if (!m.record) b.append(section('Match the beat'), m.tempoHint, taps); // a move is on the beat already
     showTempo();
 
-    b.append(section('More'),
-      toggle('Repeats', m.repeats, (on) => {
-        m.repeats = on;
-        changed();
-      }),
-      el('p', 'hint', 'Turn this off for an ending: it’s danced once and holds its last pose.'));
-    if (m.songs.length > 1) b.append(chips('Try it with', m.songs.map((s) => [s.id, s.name]), m.song && m.song.id, (id) => {
+    if (m.songs.length > 1) b.append(section('More'), chips('Try it with', m.songs.map((s) => [s.id, s.name]), m.song && m.song.id, (id) => {
       const was = songBpm();
       m.song = m.songs.find((s) => s.id === id);
       if (m.record) {

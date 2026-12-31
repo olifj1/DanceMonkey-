@@ -143,6 +143,7 @@
           if (done) changed();
         },
         head: () => ((b) => (b >= 0 && b <= block.beats ? b : null))(App.state.beat - block.beat),
+        scrub: (b) => hooks.seek(block.beat + Math.min(block.beats - 0.001, b)),
         look: (b) => !App.state.playing && hooks.seek(block.beat + Math.min(block.beats - 0.001, b)),
       }).el);
     };

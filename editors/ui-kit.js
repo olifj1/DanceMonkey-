@@ -198,5 +198,21 @@
   };
   const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-  DM.UI = { hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
+  // A pad to tap in time. `read()` is taken as the finger comes down, and used once it's sure it was a tap: a finger that goes
+  // on to scroll the page isn't one.
+  function tapPad(pad, read, tapped) {
+    let down = null;
+    pad.addEventListener('pointerdown', (e) => (down = { id: e.pointerId, x: e.clientX, y: e.clientY, value: read() }));
+    pad.addEventListener('pointercancel', () => (down = null));
+    pad.addEventListener('pointerup', (e) => {
+      const d = down;
+      down = null;
+      if (d && d.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) tapped(d.value);
+    });
+    pad.addEventListener('click', (e) => e.detail === 0 && tapped(read())); // from a keyboard
+    return pad;
+  }
+
+  DM.UI = {
+    tapPad, hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
 })();

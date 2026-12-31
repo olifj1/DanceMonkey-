@@ -80,7 +80,10 @@
       if (gap && out.length) out[out.length - 1].back = pull([0, 0]) && end;
       if (gap) end = [0, 0];
       if (waits && !out.length) end = line[0];
-      out.push({ block, colour: info ? info.colour : '#6b7280', start: line[0], from: pull(line[0]), back: null, line: beyond(line, limit) });
+      // Every half beat along it: further apart is faster.
+      const dots = [];
+      for (let k = STEP / 2; k < line.length - 1; k += STEP / 2) dots.push({ at: line[k], beat: k % STEP === 0 });
+      out.push({ block, colour: info ? info.colour : '#6b7280', start: line[0], from: pull(line[0]), back: null, line: beyond(line, limit), dots });
       end = line[line.length - 1];
       beat = block.beat + block.beats;
     });
@@ -135,6 +138,7 @@
     const inside = blank();
     const outside = blank();
     const pulls = blank();
+    const beats = blank();
     dot(inside, p.start, DOT, y + 0.0015);
     for (let i = 1, from = 0; i <= p.line.length; i++) {
       // A run on one side of the ring, up to the first point of the next.
@@ -142,10 +146,10 @@
       strip(p.line[from].out ? outside : inside, p.line.slice(from, i + 1).map((v) => v.at), LINE, y);
       from = i;
     }
-    for (const d of p.dots || []) dot(pulls, d.at, d.beat ? 0.021 : 0.013, y + 0.001);
+    for (const d of p.dots || []) dot(beats, d.at, d.beat ? 0.021 : 0.013, y + 0.001);
     if (p.from) dashes(pulls, p.from, p.start, y + 0.0005);
     if (p.back) dashes(pulls, p.back, [0, 0], y + 0.0005);
-    return [[inside, p.colour], [outside, RED], [pulls, PULL]].filter(([m]) => m.indices.length);
+    return [[inside, p.colour], [outside, RED], [pulls, PULL], [beats, PULL, true]].filter(([m]) => m.indices.length);
   }
 
   let routine = null;
@@ -173,7 +177,7 @@
         list: (single ? [line(single, limit), ...(single.was ? [{ ...line({ ...single, at: single.was }), dots: null, faint: true }] : [])] : paths(routine, limit)).map((p) => ({
           block: p.block,
           faint: p.faint,
-          parts: meshes(p, 0.006).map(([mesh, colour]) => ({ gpu: renderer.upload(mesh), colour: DM.Renderer.hex(colour), pull: colour === PULL })),
+          parts: meshes(p, 0.006).map(([mesh, colour, beats]) => ({ beats, gpu: renderer.upload(mesh), colour: DM.Renderer.hex(colour), pull: colour === PULL })),
         })),
       };
     }
@@ -182,7 +186,7 @@
     for (const it of made.list) {
       const on = (!!single && !it.faint) || (!single && it.block === bright);
       const model = new Float32Array([side, 0, 0, 0, 0, 1, 0, 0, 0, 0, stride, 0, 0, on ? 0.003 : 0, 0, 1]);
-      for (const part of it.parts) renderer.draw(part.gpu, model, part.colour, { unlit: true, receive: false, doubleSided: true, alpha: (on ? 1 : 0.35) * (part.pull ? 0.75 : 1) });
+      for (const part of it.parts) if (on || !part.beats) renderer.draw(part.gpu, model, part.colour, { unlit: true, receive: false, doubleSided: true, alpha: (on ? 1 : 0.35) * (part.pull ? 0.75 : 1) });
     }
   }
 

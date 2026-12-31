@@ -722,7 +722,7 @@
           changed();
           DM.Sheet.render();
         }));
-        DM.RoutinePath.section(b, routine, block, changed);
+        DM.RoutinePath.section(b, routine, block, pathHooks);
         const made = DM.Moves.isMade(block.moveId) && DM.Moves.get(block.moveId);
         if (made && !made.hold && !made.travel) b.append(el('p', 'hint', 'This move goes back to its start each time round: the clip it was made from isn’t here. Make it again from its clip to let it travel.'));
         const unit = snap === 4 ? 'bar' : 'beat';

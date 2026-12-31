@@ -388,7 +388,7 @@ ArrangeUs) have places and paths along the music, but no moves. We join the two.
    a. **The line and its dots in *Make a move*** (0.61.0).
    b. **The path of a move changed on the floor,** *turn with the path*, and a first foot planting, tried on the salsa clips (0.62.0: on two clips, an end 0.5 m away slides planted feet 4–6 cm, against 3 cm as filmed and 18–23 cm unplanted).
    c. **The same in a routine,** over the moves' own paths and only for that routine: drag the dots where moves join, bend what's between (0.63.0: done on the floor, no track needed; a dot that was placed stays there, the rest goes along).
-   d. **Rotation, then speed.**
+   d. **Rotation and speed** (0.64.0). Left and right are as the audience sees them.
    Flipping a travelling move still brings it back without any sliding: suggest it when a line leaves the ring.
 4. **Several dancers.** Each has its own moves (or shares them) and a path of their own; a formation is where everyone is at one beat. Lines show paths that cross at the same time.
 

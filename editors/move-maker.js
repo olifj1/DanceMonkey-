@@ -489,6 +489,13 @@
       line: (b) => m.shaped.line(b),
       path: (b) => m.shaped.path(b),
       fixed: (i) => i === 0,
+      // A repeating one comes back to how it faced by its end, so it isn't turned there.
+      facing: (b) => (m.repeats && b > m.beats - 0.5 ? null : m.shaped.facing(m.shaped.beatAt(b))),
+      turn(b, by) {
+        m.path.turns = DM.CurveTrack.nudge(m.path.turns, m.beats, m.shaped.beatAt(b), by);
+        reshape(m.shaped.base);
+        lookAt(b);
+      },
       change() {
         reshape(m.shaped.base);
         const p = m.path.points[DM.PathTool.chosen()];
@@ -515,7 +522,7 @@
   // Where it goes: changed on the floor itself (editors/path-tool.js); here is what goes with it.
   function renderPath(b) {
     const box = el('div');
-    b.append(section('Path'), el('p', 'hint', 'Drag the big dots on the floor to change where the move goes. Tap one for its handles, or tap the line for another dot.'), box);
+    b.append(section('Path'), el('p', 'hint', 'Drag the big dots on the floor to change where the move goes. Tap one for its handles, and an arrow that turns the dancer. Tap the line for another dot.'), box);
     m.pathBtns = () => {
       const i = DM.PathTool.chosen();
       const key = `${i > 0 && i < m.path.points.length - 1} ${!!pathOf()}`;
@@ -547,7 +554,36 @@
   function render(b) {
     const line = el('div', 'maker-line');
     line.append(m.playBtn, button(m.edits ? 'Save' : 'Save as a move', 'btn primary', m.edits ? saveEdit : save, 'check'));
-    b.append(m.canvas, line, el('p', 'hint', m.record ? 'This move isn’t joined to a clip, so you have just what’s in the move. Drag to choose where it starts.' : 'Drag to slide the clip under the beats. Pinch to stretch it.'));
+    // One track at a time in the same place: the clip, turning, and speed along the path.
+    const slot = el('div', 'maker-slot');
+    const hint = el('p', 'hint');
+    const showTrack = (v) => {
+      m.slot = v;
+      if (v === 'clip') slot.replaceChildren(m.canvas);
+      else slot.replaceChildren(DM.CurveTrack.make({
+        kind: v,
+        beats: () => m.beats,
+        list: () => m.path[v] || null,
+        set(list) {
+          if (list) m.path[v] = list;
+          else delete m.path[v];
+          reshape(m.shaped.base);
+        },
+        head: () => (m.playing ? (((App.state.beat - m.songBeat) % m.beats) + m.beats) % m.beats : App.state.beat - m.songBeat),
+        look(at) {
+          if (m.playing) return; // it's seen the next time round
+          showStart();
+          App.state.beat = m.songBeat + Math.min(m.beats - 0.001, at);
+        },
+      }).el);
+      hint.textContent = v !== 'clip' ? DM.CurveTrack.KINDS[v].hint : clipHint;
+      draw();
+    };
+    const clipHint = (m.record ? 'This move isn’t joined to a clip, so you have just what’s in the move. Drag to choose where it starts.' : 'Drag to slide the clip under the beats. Pinch to stretch it.');
+    const tabs = DM.UI.seg([['clip', m.record ? 'Move' : 'Clip'], ['turns', 'Rotation'], ['speeds', 'Speed']], m.slot || 'clip', showTrack, 'Track');
+    tabs.id = 'maker-tracks';
+    b.append(tabs, slot, line, hint);
+    showTrack(m.slot || 'clip');
     const start = el('div', 'maker-speed');
     start.append(iconButton('prev', 'One frame earlier', () => step(-1), 'btn'), m.startEl, iconButton('next', 'One frame later', () => step(1), 'btn'));
     const centre = button('Put in the middle, facing front', 'btn wide', () => {

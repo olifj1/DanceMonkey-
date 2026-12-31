@@ -17,9 +17,8 @@ Then look at, with real moves to work with: **big buttons for a chosen block** (
 
 ### Travel across the floor (agreed 30 Dec 2026, comes before the rest of stage 2)
 The whole plan, with the choices people get: `docs/PLAN.md` → *Travel across the floor*.
-1. *Travel lines: done in 0.59.0. Carry on from here: done in 0.60.0. The line and its dots in Make a move: done in 0.61.0. A move's path changed on the floor, with feet planted: done in 0.62.0. The same in a routine: done in 0.63.0.*
-2. **Rotation, then speed:** tracks with a flat line, points and handles, one at a time in one slot; an arrow on the floor for rotation.
-3. **Several dancers,** each with a path of their own.
+1. *Travel lines: done in 0.59.0. Carry on from here: done in 0.60.0. The line and its dots in Make a move: done in 0.61.0. A move's path changed on the floor, with feet planted: done in 0.62.0. The same in a routine: done in 0.63.0. Rotation and speed, with an arrow on the floor: done in 0.64.0.*
+2. **Several dancers,** each with a path of their own.
 
 ### Stage 3: a livelier dancer
 - **Idle** beside *Stand* and *T-pose* on the Dancer screen: breathing, shifting weight, a wave, a peace sign, now and then a move. (A pout needs a face that moves: see *Not now*.)
@@ -57,6 +56,12 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.64.0 rotation and speed:** (open the app twice after merging)
+  1. *Edit* a move, tap *Rotation*, tap the line and drag the point up. Is *Left* the way you'd expect? Pull a handle: is it easy to take hold of?
+  2. Pause, tap a dot on the floor and drag its arrow round. Is it easier than the track?
+  3. *Speed*: a point up, then play. Can you see it, and in the small dots on the line?
+  4. In a routine: tap a move twice → *Path*. The same there, only for that routine.
+  5. How do the feet look while turning?
 - **0.63.0 paths in a routine:** (open the app twice after merging)
   1. *Edit* a routine whose moves carry on, pause on a move and look from above. Drag its last dot across the stage. Do the next moves follow on from there?
   2. Place the end of another move, then change an earlier one. Does the one you placed stay put?

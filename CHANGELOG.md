@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.64.0 — 30 December 2026 (turning, and speed along the path)
+- ***Rotation* and *Speed* tracks,** in the same place as the clip in *Make a move*: a flat line is as filmed. Tap it for a point, drag it up or down, and pull its handles to ease in and out. *Flat again* undoes it.
+- **An arrow on the floor** at the dot you tapped: drag it round to turn the dancer there. It's the same as a point on the Rotation track.
+- **Speed is about the travel:** up is faster along the path, down slower. The end is still reached on the last beat, and the dancing stays on the beat. The small dots on the line show it: further apart is faster.
+- **The same in a routine,** just for that routine, in a move's page. The small dots are on the line of the move being looked at there too.
+
 ## 0.63.0 — 30 December 2026 (send the dancer round the stage)
 - **Change where the moves of a routine go, on the dance floor:** while changing a routine and paused, the move at the playhead (or the one you tapped) shows its dots. Drag them.
 - **A dot you place stays there,** whatever you do to the moves before it. Everything you haven't placed goes along: move the end of one move and the next ones carry on from there.

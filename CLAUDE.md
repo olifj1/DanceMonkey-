@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.63.0** (see `CHANGELOG.md`).
+Current version: **0.64.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -127,6 +127,7 @@ Current version: **0.63.0** (see `CHANGELOG.md`).
 | `game/path-shape.js` | `DM.PathShape`: a changed path's sums: points, curves, turning along, rotation and speed, planted feet (`loop`, `build`, `fresh`, `follow`) |
 | `game/block-path.js` | `DM.BlockPath`: a block's own path in a routine: stage dots ↔ the move's place (`shape`, `model`, `keep`, `letGo`) |
 | `editors/routine-path.js` | `DM.RoutinePath`: those dots on the Routine screen, and *Path* in a block's sheet |
+| `editors/curve-track.js` | `DM.CurveTrack`: a flat line with points and handles (`make`, `nudge`, `KINDS`): rotation (`turns`) and speed (`speeds`) |
 | `editors/path-tool.js` | `DM.PathTool`: dots and handles dragged on the dance floor (`edit(source)`), for a move or a routine |
 | `editors/move-maker.js` | `DM.MoveMaker`: the *Make a move* sheet (`open(take info)`) |
 | `editors/light-cards.js` | `DM.LightCards`: lights as pictures (`grid`), their ⋯ menu, and saving one under a name |
@@ -494,6 +495,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `inPlace` adds that back (`ClipMove.back`). Previews (`beats: 1e9`) have no `travel`, so they stay put. `MyMoves.learn` gives older moves their `step`, from their clip or by finding it (`ClipMove.find`).
 - **A changed path** (`move.path`, 0.62.0): the record keeps the frames as filmed; `PathShape.loop` bends them as they're danced, so nothing is lost. The path is a *difference* (`d`, metres) from the filmed one, so the sway stays.
   `free` points aren't held, they go along with the others. Feet: `FootLock.contacts` says when one is down; it stays where it is half way through that, and `reach` bends the leg. Fades out by the ends, so joins are as they were. While dots are placed the view keeps still (`state.holdView`).
+- **Rotation and speed** (0.64.0): `turns` (radians, + is towards the audience's right) and `speeds` (−1 to 1, log scale) in the same path. Speed only shares out the travel (`when`), never the dancing. The floor's arrow edits `turns`. A repeating move's turn comes back in its last beat (`loops`), so there is no arrow there.
 - **A path in a routine** (`block.path`, 0.63.0): dots that were placed are kept as places on the stage (`at`) at a part of the block (`k`, 0 to 1), so earlier moves and lengths can change under them. Dots nobody placed aren't stored.
   Only blocks that carry on (`BlockPath.can`). A block's start is the end of the one before (`k: 0` has an `at` only on the first). `Routines.places` gives each its `shaped`, worked out in the block's own place and kept while that's the same.
 - **Cameras** (`routine.cams`, `game/shots.js`): a shot's `view` is measured from the dancer. `DM.Cam.drive` sets the camera every frame while Dance cam is on and the dance has some;

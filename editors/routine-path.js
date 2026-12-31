@@ -117,7 +117,7 @@
     }
     const path = block.path || {};
     body.append(
-      el('p', 'hint', 'Drag the big dots on the floor. A dot you place stays there; the rest goes along. The arrow at the chosen one turns the dancer. It’s just for this routine.'),
+      el('p', 'hint', 'Tap a big dot on the floor, then drag it. A dot you place stays there; the rest goes along. The arrow at the chosen one turns the dancer. It’s just for this routine.'),
       toggle('Turn with the path', !!path.along, (v) => {
         P.set(block, { along: v });
         changed();

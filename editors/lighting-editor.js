@@ -191,5 +191,16 @@
     else if (DM.Sheet.isOpen('light')) DM.Sheet.close();
     DM.Editors.render(true);
   });
-  DM.LightingEditor = { lamps, forDance };
+  // The lighting is another one now (undone): the page of a lamp shows that one's.
+  function again() {
+    const id = App.state.selectedLight;
+    if (DM.Sheet.isOpen('light')) {
+      App.selectLight(null);
+      App.selectLight(id);
+      return;
+    }
+    if (DM.Sheet.isOpen()) DM.Sheet.render();
+    DM.Editors.render(true);
+  }
+  DM.LightingEditor = { lamps, forDance, again };
 })();

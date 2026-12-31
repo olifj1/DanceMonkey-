@@ -104,6 +104,7 @@
     scrub.id = 'take-scrub';
     scrub.setAttribute('aria-label', 'Where in the clip');
     const clock = el('span', 'tl-time', '0:00');
+    const scrubBox = DM.UI.slide(scrub);
     const fillScrub = () => scrub.style.setProperty('--p', `${(Number(scrub.value) / Number(scrub.max)) * 100}%`);
     scrub.addEventListener('input', () => {
       App.state.time = Number(scrub.value);
@@ -177,7 +178,7 @@
         };
         showKeep();
         const line = el('div', 'take-line');
-        line.append(playBtn, scrub);
+        line.append(playBtn, scrubBox);
         player.append(line, clock);
         b.append(player);
         b.append(

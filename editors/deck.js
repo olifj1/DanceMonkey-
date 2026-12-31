@@ -18,6 +18,7 @@
 // ✕, tapping the strip or swiping right slides back:
 //   DM.Sheet.open({ id, title, sub?, icon? | swatch?, render(bodyEl), onClose? })
 //   DM.Sheet.close(), DM.Sheet.render(), DM.Sheet.isOpen(id?), DM.Sheet.setTitle(title, sub)
+//   DM.Sheet.leave(then)   for everything a finger can press that would close it: with `unsaved()` in the sheet, it asks first
 // Opening another sheet replaces the one showing; onClose runs when it is
 // closed with ✕, or when the screen changes.
 (function () {
@@ -60,7 +61,7 @@
         b.dataset.screen = s.id;
         b.style.setProperty('--tab', s.accent || 'var(--accent)');
         b.append(DM.Icons.el(s.icon || 'sparkles', 22), el('span', null, s.label));
-        b.addEventListener('click', () => open(s.id));
+        b.addEventListener('click', () => Sheet.leave(() => open(s.id)));
         return b;
       })
     );
@@ -98,6 +99,7 @@
     barEl.className = 'deck-bar';
     if (current.bar) current.bar(barEl);
     else barEl.append(titleBlock(current.label));
+    if (!current.flush) barEl.append(DM.Undo.buttons()); // the Routine has them beside its name
   }
 
   // keep: stay where it was scrolled to.
@@ -191,11 +193,17 @@
       clearTimer = setTimeout(() => sheetBody.replaceChildren(), 220);
       if (was.onClose) was.onClose();
     },
+    async leave(then) {
+      const was = spec;
+      if (was && was.unsaved && was.unsaved() && !(await DM.Ask.sure('Leave without saving?', { text: 'What you changed here will be lost.', yes: 'Leave' }))) return;
+      if (spec === was) then();
+    },
     isOpen: (id) => !!spec && (id === undefined || spec.id === id),
     id: () => (spec ? spec.id : null),
   };
-  $('sheet-close').addEventListener('click', () => Sheet.close());
-  peek.addEventListener('click', () => Sheet.close());
+  $('sheet-close').addEventListener('click', () => Sheet.leave(Sheet.close));
+  $('sheet-close').before(DM.Undo.buttons());
+  peek.addEventListener('click', () => Sheet.leave(Sheet.close));
   // Swipe right on the sheet's header (or the strip) to slide back.
   (function swipeBack() {
     let x0 = null;
@@ -212,7 +220,7 @@
     startOn(peek);
     sheetBody.addEventListener('touchstart', (e) => {
       if (!spec || e.touches.length !== 1) return;
-      if (e.target.closest('input, canvas, .tap-pad, .chips, .seg, .who-row')) return; // these slide sideways themselves
+      if (e.target.closest('input, canvas, .slide, .tap-pad, .chips, .seg, .who-row')) return; // these slide sideways themselves
       x0 = e.touches[0].clientX;
       y0 = e.touches[0].clientY;
       dx = 0;
@@ -230,7 +238,7 @@
       x0 = null;
       sheetEl.classList.remove('dragging');
       sheetEl.style.transform = '';
-      if (dx > 80) Sheet.close();
+      if (dx > 80) Sheet.leave(Sheet.close);
     };
     window.addEventListener('pointermove', (e) => e.pointerType !== 'touch' && moveTo(e.clientX, e.clientY));
     window.addEventListener('pointerup', (e) => e.pointerType !== 'touch' && end());
@@ -257,7 +265,7 @@
     if (view === 'mini' && App.state.mode === 'make' && !DM.Deck.isOpen('routines')) DM.Deck.open('routines');
     App.emit('view');
   }
-  if (viewBtn) viewBtn.addEventListener('click', () => setView(VIEWS()[(VIEWS().indexOf(view) + 1) % VIEWS().length]));
+  if (viewBtn) viewBtn.addEventListener('click', () => Sheet.leave(() => setView(VIEWS()[(VIEWS().indexOf(view) + 1) % VIEWS().length])));
   // The games have no mini view, and the Dance layer has no deck at all.
   App.on((what) => what === 'mode' && (App.state.mode === 'dance' || (App.state.mode !== 'make' && view === 'mini')) && view !== 'deck' && setView('deck'));
 

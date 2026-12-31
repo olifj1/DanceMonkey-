@@ -398,7 +398,7 @@
     }
     const edit = button(editing ? 'Done' : 'Edit', 'btn edit-btn' + (editing ? ' on' : ''), () => (editing ? setEditing(false) : change()), editing ? 'check' : 'pencil');
     edit.id = 'tl-edit';
-    top.append(camBtn, edit);
+    top.append(...(editing ? [DM.Undo.buttons()] : []), camBtn, edit);
     barEl.classList.add('two');
     barEl.append(top, controls);
   }
@@ -960,5 +960,39 @@
     editing = edit;
     last = null; // from the top
   }
+  // Undo: all of the routine being changed (moves, lights, cameras, music, its look and its dancer), on any of its screens.
+  DM.Undo.add({
+    order: 50,
+    when: () => (App.state.mode === 'make' && DM.Project.active() && (editing || !active) ? DM.Project.active().id : null),
+    get: () => ({ routine: DM.Project.active(), fits: DM.Editors.isOpen('avatar') ? DM.Dressing.fits() : null }),
+    set({ routine: was, fits }) {
+      const r = DM.Project.active();
+      const at = selected ? blocks().indexOf(selected) : -1;
+      const [song0, dancer, light] = [r.songId, JSON.stringify(r.dancer), JSON.stringify([r.look, r.lighting])];
+      stopPreview();
+      DM.PathTool.choose(-1);
+      for (const k of Object.keys(r)) if (!(k in was)) delete r[k];
+      Object.assign(r, was);
+      DM.Routines.stale();
+      changed();
+      DM.TravelLines.refresh();
+      if (r.songId !== song0 || JSON.stringify([r.look, r.lighting]) !== light) App.emit('project');
+      if (JSON.stringify(r.dancer) !== dancer) DM.DanceDancer.show(r).then(() => App.emit('wardrobe'));
+      DM.Dressing.putFits(fits);
+      if (!active) {
+        DM.LightingEditor.again();
+        return;
+      }
+      // The block that was open, as it is now.
+      selected = blocks()[at] || null;
+      if (DM.Sheet.isOpen('block') || DM.Sheet.isOpen('cue')) {
+        if (selected) open(selected);
+        else DM.Sheet.close();
+      } else if (DM.Sheet.isOpen()) DM.Sheet.render();
+      DM.Editors.renderBar();
+      renderFoot();
+      tl.redraw();
+    },
+  });
   DM.RoutineEditor = { begin, setEditing, editing: () => editing, going, flow, track: () => track, setLoop, showRange, addMove, openBlock, timeline: tl, routine: () => routine, selected: () => selected, playing: () => playing, message: () => message, loop: () => loop };
 })();

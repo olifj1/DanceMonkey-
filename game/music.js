@@ -36,7 +36,7 @@
     }
   }
   audio.addEventListener('play', () => emit('play'));
-  audio.addEventListener('pause', () => !src && emit('pause')); // not when the exact loop takes over
+  audio.addEventListener('pause', () => !src && audio.paused && emit('pause')); // not when the exact loop takes over. It's told late: by then it may be playing again
   audio.addEventListener('ended', () => emit('ended'));
 
   // ---- A part repeated exactly -------------------------------------------------------

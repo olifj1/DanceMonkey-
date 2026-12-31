@@ -704,6 +704,23 @@ button.row:active { background: var(--surface-3); }
 .big-number small { font-size: 14px; font-weight: 600; color: var(--text-2); margin-left: 4px; }
 /* Make a move: the clip under the beats of the move. */
 .clip-strip { display: block; width: 100%; height: 122px; touch-action: none; border-radius: 12px; }
+/* What slides sleeps until it's tapped (DM.UI.arm): scrolling over it changes nothing. */
+.tap-first { position: relative; border-radius: 12px; }
+.tap-first.asleep canvas { touch-action: pan-y; opacity: .8; }
+.tap-first.awake { box-shadow: 0 0 0 2px var(--accent); }
+.tap-first.asleep::after { content: 'Tap to change'; position: absolute; left: 50%; top: 70px; transform: translate(-50%, -50%); padding: 4px 12px; border-radius: 99px; background: rgba(15, 12, 32, .78); color: var(--text); font-size: 12.5px; font-weight: 650; pointer-events: none; }
+.slide { display: block; flex: 1; min-width: 0; touch-action: pan-y; }
+.slide input { width: 100%; }
+.slide input { pointer-events: none; }
+.undo { display: flex; flex: none; gap: 4px; }
+.undo[hidden], .undo [hidden] { display: none; }
+.undo .btn:disabled { opacity: .35; }
+.deck-bar > .undo { gap: 2px; }
+.deck-bar > .undo .btn { width: 34px; min-width: 0; padding: 0; }
+.deck-bar > .btn.icon-only { flex: none; }
+/* No room for the title beside both buttons: it makes way without anything moving. */
+.deck-bar:has(> .undo > .btn:first-child:not([hidden])) > .bar-title { visibility: hidden; }
+@media (orientation: landscape) { .deck-bar > .undo .btn { width: 30px; } .deck-bar:has(> .undo:not([hidden])) > .seg button { padding-left: 5px; padding-right: 5px; } }
 #maker-tracks, #block-tracks { margin-bottom: 10px; }
 .curve-track .btn-row { margin-top: 8px; }
 .curve-track .btn-row:empty { display: none; }

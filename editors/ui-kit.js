@@ -87,8 +87,60 @@
       fill();
       onInput(v);
     });
-    wrap.append(top, input);
+    wrap.append(top, slide(input));
     return wrap;
+  }
+  // A slider moves only when a finger goes sideways on it, from where it was: not when it is touched, nor when the page is
+  // scrolled over it. (The phone's own would jump to the finger.)
+  function slide(input) {
+    const box = el('span', 'slide');
+    let d = null;
+    box.addEventListener('pointerdown', (e) => {
+      if (!d) d = { id: e.pointerId, x: e.clientX, y: e.clientY, was: Number(input.value), on: false };
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!d || d.id !== e.pointerId) return;
+      if (!d.on) {
+        const [x, y] = [Math.abs(e.clientX - d.x), Math.abs(e.clientY - d.y)];
+        if (y > 8 && y >= x) d = null;
+        if (!d || x < 8) return;
+        d.on = true;
+        d.x = e.clientX;
+        box.setPointerCapture(e.pointerId);
+      }
+      const { min, max } = input;
+      input.value = d.was + ((e.clientX - d.x) / (box.clientWidth - 24)) * (max - min); // it rounds to its own steps
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    for (const end of ['pointerup', 'pointercancel']) box.addEventListener(end, (e) => d && d.id === e.pointerId && (d = null));
+    box.append(input);
+    return box;
+  }
+
+  // Something that slides, asleep until it's tapped, so a finger scrolling over it changes nothing. It sleeps again when
+  // something else is touched (not the scene, Play or Undo).
+  //   arm(node, box, from = 0) → on(): is it awake? box: gets the look (.asleep / .awake); from: taps above this height don't count
+  let awake = null;
+  document.addEventListener('pointerdown', (e) => {
+    if (awake && !awake.contains(e.target) && !e.target.closest('#stage, #maker-play, .undo, .curve-track')) sleep();
+  }, true);
+  function sleep() {
+    if (awake) awake.classList.replace('awake', 'asleep');
+    awake = null;
+  }
+  function arm(node, box, from = 0) {
+    box.classList.add('tap-first', 'asleep');
+    let down = null;
+    node.addEventListener('pointerdown', (e) => (down = awake !== box && e.clientY - node.getBoundingClientRect().top >= from ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null));
+    node.addEventListener('pointercancel', () => (down = null));
+    node.addEventListener('pointerup', (e) => {
+      if (!down || down.id !== e.pointerId || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return;
+      down = null;
+      sleep();
+      awake = box;
+      box.classList.replace('asleep', 'awake');
+    });
+    return () => awake === box;
   }
 
   // An on / off switch with its label.
@@ -214,5 +266,5 @@
   }
 
   DM.UI = {
-    tapPad, hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
+    tapPad, slide, arm, hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
 })();

@@ -169,6 +169,18 @@
     }));
   }
 
+  // Undo: the player's own cameras; the light being changed by itself.
+  DM.Undo.add({ order: 20, when: () => (DM.Library.isOpen('cameras') ? 'cameras' : null), get: () => DM.Shots.mine(), set(shots) {
+    DM.Shots.putBack(shots);
+    DM.Cam.preview(null);
+    DM.Editors.render(true);
+  } });
+  DM.Undo.add({ order: 20, when: () => (editing && DM.Library.isOpen('lights') && App.lightShown() ? `light ${light}` : null), get: () => App.lighting, set(L) {
+    Object.assign(App.lighting, L);
+    App.lightingChanged();
+    DM.LightingEditor.again();
+  } });
+
   App.on((what) => what === 'moves' && DM.Library.isOpen('moves') && DM.Editors.render(true));
 
   const screen = {

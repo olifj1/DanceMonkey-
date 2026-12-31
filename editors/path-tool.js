@@ -101,7 +101,7 @@
       // The chosen point's handles before other points, if both are near.
       // Dots in a pile (danced on the spot): the end comes off first.
       const last = t.kind === 'point' && t.id === points().length - 1;
-      const d = Math.hypot(p[0] - e.clientX, p[1] - e.clientY) - (t.kind === 'handle' ? 4 : last ? 3 : 0) + (t.fixed ? 5 : 0);
+      const d = Math.hypot(p[0] - e.clientX, p[1] - e.clientY) - (t.on ? 6 : t.kind === 'handle' ? 4 : last ? 3 : 0) + (t.fixed ? 5 : 0);
       if (d < FINGER && (!best || d < best.d)) best = { ...t, d };
     }
     return best;
@@ -115,16 +115,16 @@
       return;
     }
     const t = under(e);
-    if (!t) {
-      press = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+    // Only what belongs to the dot that was chosen can be dragged: turning the view never moves one by accident.
+    if (!t || (t.kind === 'point' && !t.on)) {
+      press = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, dot: t ? t.id : -1 };
       return;
     }
     e.stopImmediatePropagation(); // not the camera's
     e.preventDefault();
     held = { ...t, pointer: e.pointerId, finger: floorAt(e), moved: false };
     App.camera.goal = null;
-    if (t.kind === 'point') choose(t.id);
-    else if (t.kind === 'spot' && src.pick) src.pick(t.id);
+    if (t.kind === 'spot' && src.pick) src.pick(t.id);
   }, true);
   document.addEventListener('pointermove', (e) => {
     if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) press = null;
@@ -177,17 +177,18 @@
         return;
       }
       if (moved && src) src.change(true);
+      else if (kind === 'handle' && e.type === 'pointerup') tapped(e); // it lies along the line: a tap there is for the line
       return;
     }
     if (press && e.pointerId === press.id) {
-      if (e.type === 'pointerup' && performance.now() - press.t < 350) tapped(e);
+      if (e.type === 'pointerup' && performance.now() - press.t < 350) press.dot >= 0 ? choose(press.dot) : tapped(e);
       press = null;
     }
   };
   document.addEventListener('pointerup', end, true);
   document.addEventListener('pointercancel', end, true);
 
-  // On the line: another point there. Beside everything: none chosen.
+  // On the line: another point there, or the nearest one chosen if none was. Beside everything: none chosen.
   function tapped(e) {
     let best = [18, 0];
     const n = Math.round(src.beats * 8);
@@ -199,6 +200,10 @@
     }
     const l = points();
     const b = Math.round(best[1] * 8) / 8;
+    if (best[1] && chosen < 0) {
+      choose(l.reduce((a, p, i) => (Math.abs(p.b - b) < Math.abs(l[a].b - b) ? i : a), 0));
+      return;
+    }
     if (!best[1] || l.some((p) => Math.abs(p.b - b) < 0.2)) {
       if (chosen >= 0) choose(-1);
       return;

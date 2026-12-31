@@ -10,7 +10,6 @@ Stage 1, names and tidying, is done in 0.50.0.
 1. *Capture from the Routines page: done in 0.51.0.*
 2. *Clip to move, and saved moves in the Library, Add move, backups and publishing: done in 0.53.0.*
 3. **Pictures on moves,** instead of only names.
-4. **Undo** for the timeline.
 
 Then look at, with real moves to work with: **big buttons for a chosen block** (longer, shorter, flip, swap, delete) in place of its page of settings, and **a hand shape for a move**
 (fist, point, open, peace), since filming can't see fingers.
@@ -56,6 +55,14 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.65.0 undo, and nothing by accident:** (open the app twice after merging)
+  1. *Make a move*: scroll the page with a finger on the clip. Nothing should change. Tap the clip, then drag it. Is it clear when it's awake?
+  2. *Undo* a few times, then *Redo*. Is it quick to find?
+  3. Delete a move in a routine, make one longer, change a light and a colour, then undo it all.
+  4. Tap a dot on the floor, then drag it. Turn the view with a finger that starts on another dot.
+  5. Lights: scroll with a finger on a slider, then slide it. Does it feel right?
+  6. Close *Make a move* with something changed: it should ask.
+  7. Is there anything left that changes by accident?
 - **0.64.1 the playhead in Make a move:** (open the app twice after merging)
   1. *Edit* a move and drag the white handle above the clip, playing and paused. Is it easy to take hold of? Does the dancer keep up?
   2. Drag the clip beside it: does it still slide?

@@ -17,8 +17,8 @@
   const TAU = Math.PI * 2;
   // most: the value at the top; way: 1 if up is more; stops: values it catches on; colour.
   const KINDS = {
-    turns: { name: 'Rotation', most: Math.PI, way: -1, stops: [0, Math.PI / 2, -Math.PI / 2], up: 'Left', down: 'Right', colour: '#fbbf24', hint: 'The line flat in the middle is as it was filmed. Tap it for a point, then drag: up turns to the left, down to the right. The arrow on the floor does the same.' },
-    speeds: { name: 'Speed', most: 1, way: 1, stops: [0], up: 'Faster', down: 'Slower', colour: '#34d399', hint: 'Tap the line for a point, then drag: up is faster along the path, down slower. It still ends on the last beat, so the rest makes up for it. The dancing stays on the beat.' },
+    turns: { name: 'Rotation', most: Math.PI, way: -1, stops: [0, Math.PI / 2, -Math.PI / 2], up: 'Left', down: 'Right', colour: '#fbbf24', hint: 'The line flat in the middle is as it was filmed. Tap the track, then tap the line for a point and drag it: up turns to the left, down to the right. The arrow on the floor does the same.' },
+    speeds: { name: 'Speed', most: 1, way: 1, stops: [0], up: 'Faster', down: 'Slower', colour: '#34d399', hint: 'Tap the track, then tap the line for a point and drag it: up is faster along the path, down slower. It still ends on the last beat, so the rest makes up for it. The dancing stays on the beat.' },
   };
   const GRIP = 24; // pixels
   const RULER = 30; // the numbers, and the playhead's handle under them: all of it moves the playhead
@@ -42,7 +42,10 @@
     const canvas = el('canvas', 'clip-strip');
     canvas.setAttribute('aria-label', `${kind.name} track`);
     const foot = el('div', 'btn-row');
-    box.append(canvas, foot);
+    const holder = el('div');
+    holder.append(canvas);
+    box.append(holder, foot);
+    const awake = DM.UI.arm(canvas, holder, RULER); // tapped first, or scrolling over it would change it
     let chosen = -1;
     let drag = null;
     let drawn = '';
@@ -180,10 +183,10 @@
       const l = points().map((p) => ({ ...p }));
       const { x, y } = at(e);
       if (o.scrub && y < RULER) {
-        drag = { scrub: true, id: e.pointerId };
-        o.scrub(beatAt(x, f), 'start');
+        drag = { scrub: true, id: e.pointerId, x, b: beatAt(x, f) };
         return;
       }
+      if (!awake()) return;
       let best = null;
       for (const h of handles(l, f)) {
         const d = Math.hypot(h.x - x, h.y - y) - 4;
@@ -219,7 +222,11 @@
       if (!drag || drag.id !== e.pointerId) return;
       const f = frame();
       if (drag.scrub) {
-        o.scrub(beatAt(at(e).x, f), 'move');
+        const { x } = at(e);
+        if (!drag.moved && Math.abs(x - drag.x) < 6) return;
+        if (!drag.moved) o.scrub(drag.b, 'start');
+        drag.moved = true;
+        o.scrub((drag.b = beatAt(x, f)), 'move');
         return;
       }
       const l = points().map((p) => ({ ...p }));
@@ -249,8 +256,11 @@
     for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
       if (!drag || drag.id !== e.pointerId) return;
       if (drag.scrub) {
+        const { b, moved } = drag;
         drag = null;
-        o.scrub(beatAt(at(e).x, frame()), 'end');
+        if (!moved && e.type === 'pointercancel') return; // the page was scrolled
+        if (!moved) o.scrub(b, 'start');
+        o.scrub(b, 'end');
         return;
       }
       drag = null;

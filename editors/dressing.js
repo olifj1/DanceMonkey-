@@ -167,17 +167,41 @@
     const arrow = (icon, label, by) => DM.UI.iconButton(icon, label, () => step(by), 'wear-arrow');
     strip.append(arrow('prev', 'The one before', -1), middle, arrow('next', 'The next one', 1));
     let x0 = null;
-    strip.addEventListener('touchstart', (e) => (x0 = e.touches.length === 1 ? e.touches[0].clientX : null), { passive: true });
+    let y0 = 0;
+    strip.addEventListener('touchstart', (e) => {
+      x0 = e.touches.length === 1 ? e.touches[0].clientX : null;
+      y0 = e.touches[0].clientY;
+    }, { passive: true });
     strip.addEventListener('touchend', (e) => {
       const dx = x0 === null ? 0 : e.changedTouches[0].clientX - x0;
       x0 = null;
-      if (Math.abs(dx) < 40) return;
+      if (Math.abs(dx) < 40 || Math.abs(e.changedTouches[0].clientY - y0) * 2 > Math.abs(dx)) return; // a scroll
       e.preventDefault(); // a swipe, not a tap
       step(dx < 0 ? 1 : -1);
     });
     show();
     box.append(strip);
   }
+
+  // Undo: what the dancer wears, its colours and how the pieces sit. In a routine it goes with the routine (`fits`,
+  // editors/routine-editor.js).
+  const fits = () => Object.fromEntries(W.dressed().wear.map((id) => [id, W.get(id)]).filter(([, p]) => p && p.fit).map(([id, p]) => [id, { ...p.fit }]));
+  function putFits(all) {
+    for (const [id, was] of Object.entries(all || {})) {
+      const p = W.get(id);
+      if (!p || JSON.stringify(p.fit) === JSON.stringify(was)) continue;
+      W.refit(id, { ...Object.fromEntries(Object.keys(p.fit).map((k) => [k, undefined])), ...was });
+    }
+  }
+  DM.Undo.add({ order: 60, when: () => (App.state.mode === 'dancer' ? 'dancer' : null), get: () => ({ dressed: W.dressed(), fits: fits() }), async set(s) {
+    const more = W.same(s.dressed, W.dressed()) ? null : W.putOn(s.dressed, true);
+    if (more && W.onChange) W.onChange();
+    await more;
+    putFits(s.fits);
+    App.emit('wardrobe');
+    if (DM.Sheet.isOpen()) DM.Sheet.render();
+    DM.Editors.render(true);
+  } });
 
   // ---- Outfits ------------------------------------------------------------------------------
   // A small picture of the dancer as dressed now.
@@ -403,5 +427,5 @@
     else pieces(box, more, s);
   }
 
-  DM.Dressing = { render, photo, looksRow, look, looking, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
+  DM.Dressing = { fits, putFits, render, photo, looksRow, look, looking, open: (id) => ((slot = id), look(), DM.Editors.render()), openPiece };
 })();

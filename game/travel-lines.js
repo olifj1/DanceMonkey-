@@ -4,7 +4,8 @@
 //   DM.TravelLines.show(routine, block)   every frame while they're wanted (null: none); block: the bright one
 //   DM.TravelLines.paths(routine, limit)  the sums: [{ block, colour, line: [{ at: [x, z], out }], start, from }]
 //        in the standard dancer's metres; from: where the dancer is pulled from (null: already there)
-//   DM.TravelLines.move(move)             one move on its own instead, while it's being made (null: none): { at: (b) => [x, z], beats, colour }.
+//   DM.TravelLines.move(move)             one move on its own instead, while it's being made (null: none): { at: (b) => [x, z], beats, colour, even?, was? }.
+//        even: already without the sway; was: where it went before it was changed, as `at` (faint).
 //        Along it are dots, one each half beat (bigger on the beat): further apart is faster
 //   DM.TravelLines.line(move, limit)      its sums: { colour, line, start, dots: [{ at, beat }] }
 //   DM.TravelLines.furthest(routine)      how far from the middle it goes, in metres
@@ -32,7 +33,8 @@
   const beyond = (path, limit) => path.map((at) => ({ at, out: Math.hypot(at[0], at[1]) > limit }));
   function line(move, limit = Infinity) {
     const n = Math.max(1, Math.round(move.beats * STEP));
-    const path = calm(Array.from({ length: n + 1 }, (_, k) => move.at((k / n) * move.beats)));
+    const raw = Array.from({ length: n + 1 }, (_, k) => move.at((k / n) * move.beats));
+    const path = move.even ? raw : calm(raw);
     const dots = [];
     for (let k = STEP / 2; k <= n; k += STEP / 2) dots.push({ at: path[k], beat: k % STEP === 0 });
     return { colour: move.colour, start: path[0], from: null, back: null, line: beyond(path, limit), dots };
@@ -158,8 +160,9 @@
       const limit = DM.Stage.RING.r / stride;
       made = {
         stride,
-        list: (single ? [line(single, limit)] : paths(routine, limit)).map((p) => ({
+        list: (single ? [line(single, limit), ...(single.was ? [{ ...line({ ...single, at: single.was }), dots: null, faint: true }] : [])] : paths(routine, limit)).map((p) => ({
           block: p.block,
+          faint: p.faint,
           parts: meshes(p, 0.006).map(([mesh, colour]) => ({ gpu: renderer.upload(mesh), colour: DM.Renderer.hex(colour), pull: colour === PULL })),
         })),
       };
@@ -167,7 +170,7 @@
     // Side to side the other way when all of it is mirrored; the bright one a hair above the rest.
     const side = App.state.mirror ? -stride : stride;
     for (const it of made.list) {
-      const on = !!single || it.block === bright;
+      const on = (!!single && !it.faint) || (!single && it.block === bright);
       const model = new Float32Array([side, 0, 0, 0, 0, 1, 0, 0, 0, 0, stride, 0, 0, on ? 0.003 : 0, 0, 1]);
       for (const part of it.parts) renderer.draw(part.gpu, model, part.colour, { unlit: true, receive: false, doubleSided: true, alpha: (on ? 1 : 0.35) * (part.pull ? 0.75 : 1) });
     }

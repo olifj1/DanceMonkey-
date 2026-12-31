@@ -3,6 +3,13 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.62.0 — 30 December 2026 (change where a move goes)
+- **Drag a move's path on the dance floor:** in *Make a move*, the line has big dots. Drag one and the path bends, with the old path faint behind. The dancer stands where that dot is. Dots you haven't moved go along evenly.
+- **Handles** on the dot you tapped bend the line through it. Tap the line for another dot; *Remove this dot* takes one away.
+- **The feet stay on the floor:** a foot that's down stays where it is and the leg reaches for it. A very big change still slides them. It can be turned off.
+- ***Turn with the path*:** the dancer turns to go on facing the way they're going.
+- ***Back to as filmed*:** the travel as it was filmed is always kept.
+
 ## 0.61.0 — 30 December 2026 (see where a move goes while making it)
 - **Make a move shows the move's line on the floor,** with a dot where it starts and one every half beat along it: the further apart, the faster.
 - **The dancer goes all the way along it,** then starts again from the beginning. Before, a repeating move slid back to its start in its last beat, which isn't what it does in a routine any more.

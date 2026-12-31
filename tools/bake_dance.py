@@ -125,6 +125,25 @@ KIND = {'lights': 'light', 'cameras': 'camera', 'looks': 'look'}
 MOVE = re.compile(r'move-[\w-]{1,60}')
 
 
+def check_path(p, beats, what):
+    # A path that was changed (game/path-shape.js): only the fields it has, all of them numbers.
+    need(isinstance(p, dict), f"{what}: its path can't be read")
+    out = {k: p[k] for k in ('along', 'feet') if isinstance(p.get(k), bool)}
+    for k, field in (('points', 'd'), ('turns', 'v'), ('speeds', 'v')):
+        rows = p.get(k)
+        if rows is None:
+            continue
+        need(isinstance(rows, list) and len(rows) < 200, f"{what}: its path can't be read")
+        out[k] = []
+        for r in rows:
+            need(isinstance(r, dict) and number(r.get('b'), 0, beats + 0.01), f'{what}: a point of its path is wrong')
+            pair = lambda v: isinstance(v, list) and len(v) == 2 and all(number(x, -100, 100) for x in v)
+            fine = pair if field == 'd' else (lambda v: number(v, -100, 100))
+            need(fine(r.get(field)) and (r.get('s') is None or fine(r['s'])), f'{what}: a point of its path is wrong')
+            out[k].append({**{n: r[n] for n in ('b', field, 's') if r.get(n) is not None}, **({'free': True} if r.get('free') is True else {})})
+    return out
+
+
 def check_move(m):
     need(isinstance(m, dict) and MOVE.fullmatch(str(m.get('id'))), 'a move without a proper id')
     check_name(m.get('name'), 'a move')
@@ -140,7 +159,9 @@ def check_move(m):
     need(size == {'root': frames * 6, 'rot': frames * len(bones) * 8}, f'{what}: part of its movement is missing')
     step = m.get('step')
     need(step is None or (isinstance(step, list) and len(step) == 2 and all(number(v, -100, 100) for v in step) and number(m.get('turn', 0), -4, 4)), f'{what}: its travel is wrong')
-    return only(m, 'id', 'name', 'beats', 'hold', 'colour', 'source', 'bones', 'frames', *(('step', 'turn') if step else ()), 'root', 'rot')
+    if m.get('path') is not None:
+        m = {**m, 'path': check_path(m['path'], m['beats'], what)}
+    return only(m, 'id', 'name', 'beats', 'hold', 'colour', 'source', 'bones', 'frames', *(('step', 'turn') if step else ()), 'path', 'root', 'rot')
 
 
 def check_dance(d, clips, songs, pieces, here, moves):

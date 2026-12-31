@@ -17,11 +17,10 @@ Then look at, with real moves to work with: **big buttons for a chosen block** (
 
 ### Travel across the floor (agreed 30 Dec 2026, comes before the rest of stage 2)
 The whole plan, with the choices people get: `docs/PLAN.md` → *Travel across the floor*.
-1. *Travel lines: done in 0.59.0. Carry on from here: done in 0.60.0. The line and its dots in Make a move: done in 0.61.0.*
-2. **The path of a move changed on the floor:** points and handles; *turn with the path*; a first foot planting. Try it on the salsa clips before going on: it says how far a path can be bent.
-3. **The same in a routine,** over the moves' own paths. (Instead of floor marks.)
-4. **Rotation, then speed:** tracks with a flat line, points and handles, one at a time in one slot; an arrow on the floor for rotation.
-5. **Several dancers,** each with a path of their own.
+1. *Travel lines: done in 0.59.0. Carry on from here: done in 0.60.0. The line and its dots in Make a move: done in 0.61.0. A move's path changed on the floor, with feet planted: done in 0.62.0.*
+2. **The same in a routine,** over the moves' own paths. (Instead of floor marks.)
+3. **Rotation, then speed:** tracks with a flat line, points and handles, one at a time in one slot; an arrow on the floor for rotation.
+4. **Several dancers,** each with a path of their own.
 
 ### Stage 3: a livelier dancer
 - **Idle** beside *Stand* and *T-pose* on the Dancer screen: breathing, shifting weight, a wave, a peace sign, now and then a move. (A pout needs a face that moves: see *Not now*.)
@@ -59,6 +58,12 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.62.0 changing a move's path:** (open the app twice after merging)
+  1. *Edit* a salsa move, pause, look down from above, and drag the last dot. Is it easy to take hold of? Does the path follow well?
+  2. Play it. How do the feet look with a small change? With a big one? Try *Keep the feet on the floor* off, to compare.
+  3. Tap a middle dot and pull its handles. Is it clear what they do?
+  4. *Turn with the path*: better or worse on a bent path?
+  5. *Save* → *Change*. Is it right in a routine that uses it? *Back to as filmed* puts it back.
 - **0.61.0 the line in Make a move:** (open the app twice after merging)
   1. *Edit* a salsa move. Is the line where the dancer goes? Drag the clip: does the line follow smoothly?
   2. Are the dots clear, further apart where the dancer is faster?

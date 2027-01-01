@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.70.0 — 1 January 2027 (the move editor, clean and the same throughout)
+- **The clip and what plays it are one block at the top:** start, play, end, how fast you watch, and *Save*.
+- **Under it, one line each, all laid out the same:** *Settings* (length, speed, start frame, matching the beat), *Loop*, *Centre* and *Path*. The switch, the “i” and the arrow are always in the same places.
+- *Start in the middle* is now called **Centre**.
+- The folded lines everywhere else in the app look the same too.
+
 ## 0.69.0 — 1 January 2027 (the dancer moves as you do)
 - **The dancer follows the stick figure over your camera view.** Before, it was made only from the tracker's rough guess in 3D. Now the picture leads: on a real filmed song the hands went from 24° to 4° off, forearms from 11° to 3°, legs from about 6° to 2°.
 - **Feet:** which way a foot points is found from where its heel and toes are on the floor, so pivots and raised heels show. A foot that is down stays put, and the body goes over it (they slid at 11 cm a second; now 2–3).

@@ -275,38 +275,48 @@
   }
 
   // ---- More to choose, folded away under its name until it's wanted. Open ones stay open while the app does.
-  //   fold('loop', 'Loop options', (body) => …, { about })     filled when it's opened; about: an explanation
-  //   fold('loop', 'Loop options', fill, { head: control })    one line: the control, and an arrow that opens the rest
-  // (without `fill`, the same line with no arrow, so that lines above and below each other match).
+  //   fold('loop', 'Loop', (body) => …, { about, control })     filled when it's opened; about: an explanation;
+  //   control: what goes with it on the same line (a `flip`, or a few words). Every one of these lines is laid out the
+  // same: its name, the control, the “i”, the arrow, each in its own place whether the others are there or not.
   const opened = new Set();
   function fold(id, label, fill, o = {}) {
     const wrap = el('div', 'fold');
     wrap.dataset.fold = id;
     const body = el('div', 'fold-body');
     const head = el('div', 'fold-head');
-    const b = button(o.head ? '' : label, o.head ? 'fold-btn fold-side' : 'fold-btn', () => {
+    const press = () => {
+      if (!fill) return;
       if (opened.has(id)) opened.delete(id);
       else opened.add(id);
       show();
       if (opened.has(id)) (body.offsetHeight > 260 ? head : wrap).scrollIntoView({ block: body.offsetHeight > 260 ? 'start' : 'nearest', behavior: 'smooth' });
-    }, 'next');
-    const show = () => {
-      const on = opened.has(id);
-      wrap.classList.toggle('open', on && !!fill);
-      b.setAttribute('aria-expanded', on);
-      body.hidden = !(on && fill);
-      body.replaceChildren();
-      if (on && fill) fill(body);
     };
-    if (o.head) {
-      wrap.classList.add('one-line');
-      b.setAttribute('aria-label', label);
-      b.title = label;
-      b.disabled = !fill;
-      head.append(o.head, b);
-    } else head.append(b, ...(o.about ? [info(o.about)] : []));
+    const b = button(label, 'fold-btn', press);
+    const arrow = iconButton('next', label, press, 'fold-arrow'); // the same thing, where the eye looks for it
+    arrow.disabled = b.disabled = !fill; // nothing more to it: the line alone
+    arrow.tabIndex = -1;
+    arrow.setAttribute('aria-hidden', 'true');
+    const show = () => {
+      const on = !!fill && opened.has(id);
+      wrap.classList.toggle('open', on);
+      b.setAttribute('aria-expanded', on);
+      body.hidden = !on;
+      body.replaceChildren();
+      if (on) fill(body);
+    };
+    const tell = el('span', 'fold-info');
+    if (o.about) tell.append(info(o.about, o.more));
+    head.append(b, ...(o.control ? [o.control] : []), tell, arrow);
     wrap.append(head, body);
     show();
+    return wrap;
+  }
+  // A switch by itself, for such a line (its name is there already).
+  function flip(label, on, onChange) {
+    const wrap = toggle(label, on, onChange);
+    wrap.classList.add('bare');
+    wrap.querySelector('span').remove();
+    wrap.querySelector('input').setAttribute('aria-label', label);
     return wrap;
   }
   // Opened from elsewhere (and by the smoke test).
@@ -338,5 +348,5 @@
   }
 
   DM.UI = {
-    info, about, fold, tapPad, slide, arm, hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
+    info, about, fold, flip, tapPad, slide, arm, hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
 })();

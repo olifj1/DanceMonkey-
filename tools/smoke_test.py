@@ -88,6 +88,7 @@ PAGES = [
     ('simple-landscape', 'play.html?mode=library', 'simple', (844, 390)),
     ('undo', 'play.html?mode=play', 'undo', (390, 844)),
     ('undo-landscape', 'play.html?mode=play', 'undo', (844, 390)),
+    ('same-view', 'play.html?mode=make', 'same-view', (414, 896)),
     ('routine-path', 'play.html?mode=play', 'routine-path', (390, 844)),
     ('routine-path-landscape', 'play.html?mode=play', 'routine-path', (844, 390)),
     ('capture-alone', 'play.html?mode=dance', 'capture-alone', (390, 844)),
@@ -1286,6 +1287,37 @@ with sync_playwright() as p:
             print(f'{name}: scrolled over, tapped ->', taps, ' going round ->', round_)
             if taps != [False, True] or not round_[0] > 0.2 or round_[1:] != [2, 0, 0, [2, 2, True, 2]]:
                 problems.append(f'{name}: tapping or going round wrong: {taps} {round_}')
+        if action == 'same-view':
+            # All of the dancer is as big, and in the same place, on every screen, whichever way the phone is held and however it
+            # got there: how much of the picture is free above the hair and below the toes.
+            free = '''() => { const c = DM.App.camera, h = DM.App.body().tall(), m = c.matrices(1).viewProj, [x, , z] = c.target;
+                const at = (y, out) => { const p = [x + Math.sin(c.yaw) * out, y, z + Math.cos(c.yaw) * out]; return (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / (m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]); };
+                return [+((1 - at(h, 0)) / 2).toFixed(3), +((1 + at(0, 0.17)) / 2).toFixed(3)]; }'''
+            page.wait_for_timeout(1500)
+            page.evaluate('''() => { const r = DM.Routines.create('View', 'builtin.seize-the-day'); r.blocks = [{ moveId: 'test.robot', beat: 0, beats: 64, mirror: false }];
+                DM.Routines.save(); DM.Routines.setCurrent(r.id); DM.App.emit('project'); DM.Deck.open('routines'); DM.RoutineEditor.setEditing(false); }''')
+            page.wait_for_timeout(1500)
+            goes = {
+                'watching': "DM.Deck.open('routines'), DM.RoutineEditor.setEditing(false)",
+                'changing': "DM.RoutineEditor.setEditing(true)",
+                'library': "DM.Deck.open('library'), DM.Library.open('moves')",
+                'capture': "DM.Deck.open('capture')",
+                'slowly in': "(DM.Routines.current().cams = [{ id: 'in', beat: 0, beats: 64, fade: 0 }], DM.Deck.open('routines'), DM.RoutineEditor.setEditing(false), DM.Music.seek(0), DM.App.state.beat = -1)",
+                'all round': "(DM.Routines.current().cams = [{ id: 'round', beat: 0, beats: 64, fade: 0 }])",
+                'library alone': "(DM.Routines.current().cams = [], DM.App.setMode('library'))",
+            }
+            seen = {}
+            for k, go in goes.items():
+                page.evaluate(f'() => {{ {go}; }}')
+                page.wait_for_timeout(2200)
+                for turn in ((896, 414), (414, 896)):
+                    page.set_viewport_size({'width': turn[0], 'height': turn[1]})
+                    page.wait_for_timeout(2200)
+                    seen[f"{k} {'wide' if turn[0] > turn[1] else 'tall'}"] = page.evaluate(free)
+                    page.screenshot(path=os.path.join(OUT, f"{name}-{k.replace(' ', '-')}-{'wide' if turn[0] > turn[1] else 'tall'}.png"))
+            print(f'{name}: free above and below ->', seen)
+            if any(abs(a - 0.19) > 0.012 or abs(b - 0.13) > 0.012 for a, b in seen.values()):
+                problems.append(f'{name}: the dancer is not the same everywhere: {seen}')
         if action == 'routine-path':
             # Where the moves of a routine go, changed on the floor: an end dragged, kept there when the one before is moved, a dot
             # tapped onto the line, put back, the block's page, and all of it there after a reload.

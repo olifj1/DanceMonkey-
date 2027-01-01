@@ -75,6 +75,7 @@
     applyLighting();
   }
 
+  let usual = true; // the last framing was all of the dancer, from the front
   const FRONT = 0; // the dance is made to be seen from here
 
   // Looking at one part of her: height, turn, tilt, distance.
@@ -88,17 +89,15 @@
   };
   // Those with three numbers reach from a height up to the top of the hair, whatever is worn: fitted to the
   // space between the clock and the deck.
-  function fitted(from, yaw, pitch, at) {
-    const r = canvas.getBoundingClientRect();
-    const home = $('scene-back').getBoundingClientRect(); // it sits below the clock
-    const h = r.height || 1;
-    const clear = Math.max(14, home.height ? home.top - r.top : 0);
+  const tall = () => {
     const body = dancer();
-    const top = (body.tall ? body.tall() : 1.5) + 0.02;
-    const want = [1 - (2 * clear) / h, -1 + 2 * (from > 0 ? 0 : 16 / h)]; // top and bottom, on the camera's scale of 1 to -1
-    const view = new DM.OrbitCamera({ target: [at[0], (from + top) / 2, at[2]], yaw, pitch, dist: 2.5, fov: 0.6 });
+    return body.tall ? body.tall() : 1.5;
+  };
+  // The camera that shows from one height to another between two places on the picture (1 its top, -1 its bottom).
+  function between(view, from, top, want) {
+    const [x, , z] = view.target;
     const up = (m, y, out) => {
-      const p = [at[0] + Math.sin(yaw) * out, y, at[2] + Math.cos(yaw) * out];
+      const p = [x + Math.sin(view.yaw) * out, y, z + Math.cos(view.yaw) * out];
       return (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / (m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]);
     };
     for (let i = 0; i < 14; i++) {
@@ -108,6 +107,17 @@
       view.target[1] += ((hi + lo - want[0] - want[1]) / 2) * view.dist * Math.tan(view.fov / 2);
       view.dist = Math.max(0.8, Math.min(camera.maxDist, (view.dist * (hi - lo)) / (want[0] - want[1])));
     }
+    return view;
+  }
+  function fitted(from, yaw, pitch, at) {
+    const r = canvas.getBoundingClientRect();
+    const home = $('scene-back').getBoundingClientRect(); // it sits below the clock
+    const h = r.height || 1;
+    const clear = Math.max(14, home.height ? home.top - r.top : 0);
+    const top = tall() + 0.02;
+    const want = [1 - (2 * clear) / h, -1 + 2 * (from > 0 ? 0 : 16 / h)]; // top and bottom, on the camera's scale of 1 to -1
+    const view = new DM.OrbitCamera({ target: [at[0], (from + top) / 2, at[2]], yaw, pitch, dist: 2.5, fov: 0.6 });
+    between(view, from, top, want);
     return { target: view.target, yaw, pitch, dist: view.dist, fov: view.fov };
   }
 
@@ -178,11 +188,33 @@
     }
   }
 
-  // Looking at the whole dancer from the front, in the space above the deck.
+  // All of the dancer, hair and shoes too, standing with the same share of the picture free above and below on every screen
+  // (the owner, 1 Jan 2027). Only where the picture is so narrow that stretched arms wouldn't fit is it from further away,
+  // and what is then free is shared out the same way.
+  const ABOVE = 0.19; // room for raised arms
+  const BELOW = 0.13;
+  const WIDE = 1.4; // metres
+  const framings = new Map(); // kept until the scene or the dancer changes
+  function framed({ pitch, fov }) {
+    const key = `${pitch}|${fov}`;
+    if (!framings.has(key)) {
+      const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
+      const view = (k) => {
+        const free = 1 - k * (1 - ABOVE - BELOW);
+        const [a, b] = [ABOVE, BELOW].map((v) => (free * v) / (ABOVE + BELOW));
+        return between(new DM.OrbitCamera({ target: [0, 0.75, 0], yaw: 0, pitch, dist: 2.8, fov }), 0, tall(), [1 - 2 * a, -1 + 2 * b]);
+      };
+      let v = view(1);
+      const wide = 2 * v.dist * Math.tan(fov / 2) * aspect;
+      if (wide < WIDE) v = view(wide / WIDE);
+      framings.set(key, { height: v.target[1], dist: v.dist });
+    }
+    return framings.get(key);
+  }
+  // From the front.
   function frontView() {
-    const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-    // A wide scene isn't very tall: closer there, with room left for raised arms.
-    return { target: [0, 0.74, 0], yaw: FRONT, pitch: 0.1, dist: Math.max(2.75, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
+    const f = framed({ pitch: 0.1, fov: 0.75 });
+    return { target: [0, f.height, 0], yaw: FRONT, pitch: 0.1, dist: f.dist, fov: 0.75 };
   }
 
   // The open dance's lights are being changed (the Library's Lights, inside a dance).
@@ -191,6 +223,7 @@
   const App = {
     state,
     frontView,
+    framed, // how far away and how high, for all of the dancer: { height, dist } for a { pitch, fov }
     syncMusic,
     parts,
     skel, // the standard skeleton: what dances are stored for
@@ -220,7 +253,10 @@
     // keep: only closer or further, from where you're looking now.
     frame(view, keep = false) {
       const at = camera.centre();
-      if (view !== 'fit') emit('frame');
+      if (view !== 'fit') {
+        emit('frame');
+        usual = view === 'dancer';
+      }
       if (view === 'face') camera.glideTo({ yaw: 0, pitch: 0.04, dist: 1.25, fov: 0.5, target: [at[0], 1.24, at[2]] });
       else if (PARTS[view]) {
         const [height, yaw, pitch, dist] = PARTS[view];
@@ -399,16 +435,27 @@
   // The dance or a saved light changed: the lights on the timeline may be different now.
   App.on((what) => ['routines', 'lights', 'lighting', 'project'].includes(what) && (cue = cue && 'again'));
   App.on((what) => (what === 'project' || what === 'lights' || (what === 'mode' && inScene())) && useSetup());
-  // The space above the deck changed shape (another view, or the phone turned): stay close, same angle.
-  // While she's being dressed, the part being changed stays in view.
+  // The space above the deck changed shape (another view, watching or changing, the phone turned), or the dancer's height
+  // did: the same share of it again, from the same angle. Looked at every frame, because a phone goes through several shapes as it
+  // turns. While the dancer is being dressed, the part being changed stays in view.
   const refit = () => {
-    if (!inScene() || dancesLights()) return;
+    if (!(inScene() || (state.mode === 'game' && usual)) || dancesLights()) return;
     if (DM.Cam && DM.Cam.isFree()) return; // it stays where it was put
     if (DM.Dressing && DM.Dressing.looking()) DM.Dressing.look();
     else App.frame('fit');
   };
-  App.on((what) => what === 'view' && requestAnimationFrame(refit));
-  window.addEventListener('resize', () => requestAnimationFrame(refit));
+  let shape = '';
+  let grown = 0;
+  App.on((what) => (what === 'dressed' || what === 'dancer') && grown++);
+  function sameShare() {
+    const now = `${canvas.clientWidth}x${canvas.clientHeight} ${grown}`;
+    if (now === shape || state.holdView || !canvas.clientWidth) return;
+    const turned = shape.split(' ')[0] !== now.split(' ')[0];
+    shape = now;
+    framings.clear();
+    // Other clothes while dressing: editors/dressing.js sees to it.
+    if (turned || !(DM.Dressing && DM.Dressing.looking())) refit();
+  }
 
   // ---- Playing (the Play screens in game/play-screens.js show these) ---------
   const hintEl = $('play-hint');
@@ -550,6 +597,7 @@
     if (body.swing) body.swing(mats, dt);
     for (const l of layers) l.update && l.update(dt, mats);
 
+    sameShare();
     // The camera keeps the dancer in view as they move about the stage.
     const lightingOpen = dancesLights();
     const hips = mats[skel.index.hips];

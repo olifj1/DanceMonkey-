@@ -165,7 +165,7 @@
       r.dataset.song = s.id;
       list.append(r);
     }
-    if (message) body.append(el('p', 'hint info', message));
+    if (message) body.append(el('p', 'hint news', message));
     message = '';
   }
 

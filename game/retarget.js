@@ -92,11 +92,14 @@
     return this.x;
   };
 
+  // Steady when still, quick when moving (a beat is over in half a second: lag shows). How near or far a point is is
+  // partly guessed, so that is evened more (DEPTH).
   const SMOOTHING = {
-    low: [3, 0.6],
-    medium: [1.5, 0.35],
-    high: [0.7, 0.15],
+    low: [3, 8],
+    medium: [1.5, 5],
+    high: [0.8, 1.5],
   };
+  const DEPTH = 0.4;
 
   function Smoother(level = 'medium') {
     this.setLevel(level);
@@ -110,7 +113,7 @@
   Smoother.prototype.apply = function (points, t) {
     const [minCutoff, beta] = SMOOTHING[this.level];
     if (!this.filters || this.lastT === null || t - this.lastT > 0.5) {
-      this.filters = points.map(() => [0, 1, 2].map(() => new OneEuro(minCutoff, beta)));
+      this.filters = points.map(() => [1, 1, DEPTH].map((k) => new OneEuro(minCutoff * k, beta * k * k)));
     }
     const dt = this.lastT === null ? 0 : t - this.lastT;
     this.lastT = t;

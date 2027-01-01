@@ -92,20 +92,20 @@
       const footY = Math.max(image[27].y, image[28].y); // the lower foot in the picture
       this.horizon = this.learnHorizon(hip[1]);
       while (this.feet.length && this.feet[0].t < t - JUMP_WINDOW) this.feet.shift();
-      if (!this.feet.length) this.feet.push({ t, y: footY, torso: torsoImg });
+      const now = { t, y: footY, L: image[27].y, R: image[28].y, hip: hip[1], torso: torsoImg };
+      if (!this.feet.length) this.feet.push(now);
       // (Raw body size here, not the smoothed one, so it matches the raw foot position.)
-      let ground = -Infinity;
-      for (const f of this.feet) {
-        // Where that foot would be now if only the distance had changed.
-        const predicted = this.horizon + (f.y - this.horizon) * (torsoImg / f.torso);
-        if (predicted > ground) ground = predicted;
-      }
-      const rise = (ground - footY) * this.mPerUnit;
+      // How far something has come up from its lowest lately. Counted both as it is and as if the distance had changed with
+      // the body's size: walking away rules out the first, bending and straightening (which changes the size too) the second.
+      const lowest = (key, size) => Math.max(...this.feet.map((f) => this.horizon + (f[key] - this.horizon) * (size ? torsoImg / f.torso : 1)));
+      const up = (key) => (Math.min(lowest(key, true), lowest(key, false)) - now[key]) * this.mPerUnit;
+      // A jump takes everything up: both feet, and the hips. In a step one foot stays; in a bounce both do.
+      const rise = Math.min(up('y'), up('L'), up('R'), up('hip'));
       if (rise > (this.horizonKnown ? JUMP_MIN : JUMP_MIN_UNSURE)) y = rise;
       else {
         // Only feet on the floor go into the history and the horizon fit,
         // so a jump keeps its reference.
-        this.feet.push({ t, y: footY, torso: torsoImg });
+        this.feet.push(now);
         this.addToFit(torsoImg, footY);
       }
     } else {

@@ -328,14 +328,66 @@ with sync_playwright() as p:
             page.wait_for_timeout(200)
             page.locator('input.clip-input').set_input_files(os.path.join(ROOT, 'tools', 'fixtures', 'test-clip.webm'))
             page.wait_for_timeout(2500)
-            info = page.locator('#deck-body .hint').all_text_contents()
-            kept = [t for t in info if 'video is kept' in t]
+            info = page.locator('#deck-body .clip-done:visible').all_text_contents()
+            kept = [t for t in info if 'safe in the Library' in t and 'Try again' in t]
+            wide = page.locator('#deck-body .clip-done:visible .clip-words').bounding_box()['width']
+            if wide < 200:
+                problems.append(f'{name}: the message is squashed: {wide}')
+            page.screenshot(path=os.path.join(OUT, f'{name}-trouble.png'))
             print(f'{name}: after importing offline ->', kept)
             if not kept:
-                problems.append(f'{name}: no "video is kept" message: {info}')
+                problems.append(f'{name}: no “safe in the Library” card: {info}')
             waiting = page.get_by_text('not processed').count()
             if waiting != 1:
                 problems.append(f'{name}: expected the video listed as not processed, saw {waiting}')
+            # Worked out with a stand-in tracker that sees a dance, while the page is left and come back to: then again, as the same
+            # clip, still in its routine, with the name it was given.
+            page.evaluate('''() => {
+                const { v3, m4 } = DM.Math, skel = DM.App.skel, LM = DM.Retarget.LM;
+                window.realTracker = DM.Tracker.landmarker;
+                let n = 0;
+                DM.Tracker.landmarker = async () => ({ lastStamp: 0, detectForVideo() {
+                    if (++n === 20) { // the phone is locked for a moment, and has taken the tracker away
+                        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+                        setTimeout(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }, 500);
+                        throw new Error('gone');
+                    }
+                    const p = DM.TestPoses.testDance(n / 15), mats = DM.Rig.worldMatrices(skel, p);
+                    const at = (b, o = [0, 0, 0]) => m4.point(mats[skel.index[b]], o);
+                    const pts = Array.from({ length: 33 }, () => at('head', [0, 0.13, 0.1]));
+                    for (const s of ['L', 'R']) for (const [k, b, o] of [['shoulder', 'upperArm'], ['elbow', 'lowerArm'], ['wrist', 'hand'], ['index', 'hand', [s === 'L' ? 0.09 : -0.09, 0, 0.02]], ['pinky', 'hand', [s === 'L' ? 0.09 : -0.09, 0, -0.02]], ['hip', 'upperLeg'], ['knee', 'lowerLeg'], ['ankle', 'foot'], ['heel', 'foot', [0, -0.06, -0.04]], ['toe', 'foot', [0, -0.06, 0.14]]]) pts[LM[k + s]] = at(`${b}.${s}`, o);
+                    const c = v3.scale(v3.add(pts[LM.hipL], pts[LM.hipR]), 0.5);
+                    return { worldLandmarks: [pts.map((q) => ({ x: q[0] - c[0], y: c[1] - q[1], z: c[2] - q[2], visibility: 0.95 }))],
+                        landmarks: [pts.map((q) => ({ x: 0.5 + 0.816 * q[0] / (2.2 - q[2]), y: 0.5 - 1.088 * (q[1] - 0.8) / (2.2 - q[2]), z: 0, visibility: 0.95 }))] };
+                } });
+            }''')
+            card = page.locator('#deck-body .clip-done:visible')
+            card.get_by_role('button', name='Try again').click()
+            card.get_by_role('button', name='Watch').wait_for(timeout=60000)
+            page.wait_for_timeout(400)
+            page.screenshot(path=os.path.join(OUT, f'{name}-done.png'))
+            page.locator('.clip-name').click()
+            page.locator('.ask input').fill('My clip')
+            page.locator('.ask .btn.primary').click()
+            page.wait_for_timeout(500)
+            same = page.evaluate('''async () => {
+                const [a] = await DM.Takes.list();
+                const r = DM.Project.create('With a clip', 'builtin.seize-the-day');
+                r.blocks.push({ moveId: `take:${a.id}`, beat: 0, beats: 4, takeFrom: 0, bpm: 120 });
+                const [v] = await DM.Takes.listVideos();
+                await DM.CaptureEditor.processVideo((await DM.Takes.getVideo(v.id)).blob, 'x', { videoId: v.id });
+                const list = await DM.Takes.list();
+                const out = [list.length, list[0].id === a.id, list[0].name, list[0].fit, DM.Routines.usesTake(a.id).includes('With a clip')];
+                DM.Project.remove(r.id);
+                await DM.Takes.save({ ...(await DM.Takes.get(a.id)), id: 'gone', videoId: null });
+                await DM.Takes.remove('gone');
+                DM.Tracker.landmarker = window.realTracker;
+                return out;
+            }''')
+            print(f'{name}: worked out again ->', same)
+            if same != [1, True, 'My clip', 2, True]:
+                problems.append(f'{name}: a clip worked out again wrong: {same}')
+            page.evaluate("DM.App.emit('takes')")
             # A processed video take shows its extra buttons; deleting the video keeps the dance.
             ok = page.evaluate('''async () => {
                 const vids = await DM.Takes.listVideos();
@@ -1646,7 +1698,7 @@ with sync_playwright() as p:
             page.evaluate("DM.CaptureEditor.pretend()")
             st.append(page.locator('#record-mode, .range-row').count())
             page.click('#record')
-            feed = "() => { window.__feed = setInterval(() => { const t = performance.now() / 1000; DM.CaptureEditor.frame({ t, pose: DM.TestPoses.testDance(t * 2), world: [], image: null }); }, 33); }"
+            feed = "() => { DM.App.state.covered = true; window.__feed = setInterval(() => { const t = performance.now() / 1000; DM.CaptureEditor.frame({ t, pose: DM.TestPoses.testDance(t * 2), world: [], image: null }); }, 33); }"
             page.evaluate(feed)
             page.wait_for_timeout(500)
             page.screenshot(path=os.path.join(OUT, f'{name}-counting.png'))
@@ -1654,7 +1706,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(1500)
             page.evaluate("DM.Music.seek(99.8)")
             page.wait_for_function("!DM.CaptureEditor.state().recording && document.querySelector('.clip-done:not([hidden])')", timeout=20000)
-            page.evaluate("clearInterval(window.__feed)")
+            page.evaluate("clearInterval(window.__feed); DM.App.state.covered = false")
             page.wait_for_timeout(300)
             page.screenshot(path=os.path.join(OUT, f'{name}-done.png'))
             st.append(page.evaluate("async () => { const l = await DM.Takes.list(); const t = await DM.Takes.get(l[0].id); return [l.length, t.projectId || null, t.song.id, t.song.start < 0.6, !!t.clip]; }"))
@@ -1668,8 +1720,27 @@ with sync_playwright() as p:
             page.wait_for_timeout(1200)
             st.append(page.evaluate("[DM.App.state.mode, DM.Project.active().songId, DM.Project.active().blocks.length]"))
             print(f'{name}: Capture on its own ->', st)
-            if st != [['capture', True, 'none'], ['Seize The Day'], False, 0, [1, None, 'builtin.seize-the-day', True, False], ['Watch', 'Make a move', 'Make a routine', 'Retake', 'Keep'], [['capture', True, True], 1], ['make', 'builtin.seize-the-day', 1]]:
+            if st != [['capture', True, 'none'], ['Seize The Day'], False, 0, [1, None, 'builtin.seize-the-day', True, False], ['Watch', 'Make a move', 'Make a routine', 'Retake', 'Delete', 'Keep'], [['capture', True, True], 1], ['make', 'builtin.seize-the-day', 1]]:
                 problems.append(f'{name}: Capture on its own wrong: {st}')
+            # Getting ready: walking back, then standing still; only then does it begin, in the middle. Record waits the same way.
+            page.evaluate("DM.Editors.open('capture'); DM.CaptureEditor.stopCamera(); DM.CaptureEditor.pretend(true)")
+            ready = page.evaluate('''() => {
+                const big = () => document.getElementById('countdown').hidden ? '' : document.getElementById('countdown').textContent;
+                let t = performance.now() / 1000;
+                const frame = (x, feet, move = 0) => { t += 1 / 30; const image = Array.from({ length: 33 }, (_, i) => ({ x: x + (i % 2 ? 0.05 : -0.05), y: i > 26 ? (feet ? 0.9 : 1.2) : i > 22 ? 0.6 : 0.3, visibility: 1 }));
+                    const pose = DM.TestPoses.stand(); pose.root = [0.8, 0, 0.5]; DM.CaptureEditor.frame({ t, pose, world: [], image }); };
+                const out = [];
+                DM.CaptureEditor.frame(null); out.push(big());
+                for (let i = 0; i < 30; i++) frame(0.5, false); out.push(big());
+                for (let i = 0; i < 60; i++) frame(0.3 + i * 0.005, true); out.push(big(), DM.App.state.livePose.root.slice());
+                for (let i = 0; i < 50; i++) frame(0.6, true); out.push(big(), DM.CaptureEditor.state().getting);
+                return out; }''')
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-in-place.png'))
+            print(f'{name}: getting ready ->', ready)
+            if [ready[0], ready[1], ready[2], ready[4], ready[5]] != ['Step into view', 'Step back', 'Stand still', 'Ready', False] or ready[3][0] or ready[3][2]:
+                problems.append(f'{name}: getting ready wrong: {ready}')
+            page.evaluate("DM.CaptureEditor.stopCamera()")
         if action == 'clip-record':
             # Clip mode with the loop on bar 2: counts in on the music, records just that bar,
             # stops by itself and puts the take into the routine at bar 2 (camera pretended).
@@ -1686,12 +1757,12 @@ with sync_playwright() as p:
             label = page.locator('.range-text').inner_text()
             page.screenshot(path=os.path.join(OUT, f'{name}-ready.png'))
             page.click('#record')
-            page.evaluate('''() => { window.__feed = setInterval(() => { const t = performance.now() / 1000; DM.CaptureEditor.frame({ t, pose: DM.TestPoses.testDance(t * 2), world: [], image: null }); }, 33); }''')
+            page.evaluate('''() => { DM.App.state.covered = true; window.__feed = setInterval(() => { const t = performance.now() / 1000; DM.CaptureEditor.frame({ t, pose: DM.TestPoses.testDance(t * 2), world: [], image: null }); }, 33); }''')
             page.wait_for_timeout(700)
             counting = page.evaluate("DM.CaptureEditor.state()")
             page.screenshot(path=os.path.join(OUT, f'{name}-counting.png'))
             page.wait_for_function("!DM.CaptureEditor.state().recording && !DM.CaptureEditor.state().counting && document.querySelector('.clip-done:not([hidden])')", timeout=20000)
-            page.evaluate("clearInterval(window.__feed)")
+            page.evaluate("clearInterval(window.__feed); DM.App.state.covered = false")
             page.screenshot(path=os.path.join(OUT, f'{name}-done.png'))
             res = page.evaluate('''async () => {
                 const takes = await DM.Takes.list();
@@ -1708,10 +1779,10 @@ with sync_playwright() as p:
             page.get_by_role('button', name='Retake').click()
             page.wait_for_timeout(300)
             page.click('#record')
-            page.evaluate('''() => { window.__feed = setInterval(() => { const t = performance.now() / 1000; DM.CaptureEditor.frame({ t, pose: DM.TestPoses.testDance(t * 2), world: [], image: null }); }, 33); }''')
+            page.evaluate('''() => { DM.App.state.covered = true; window.__feed = setInterval(() => { const t = performance.now() / 1000; DM.CaptureEditor.frame({ t, pose: DM.TestPoses.testDance(t * 2), world: [], image: null }); }, 33); }''')
             page.wait_for_timeout(700)
             page.wait_for_function("!DM.CaptureEditor.state().recording && !DM.CaptureEditor.state().counting && document.querySelector('.clip-done:not([hidden])')", timeout=20000)
-            page.evaluate("clearInterval(window.__feed)")
+            page.evaluate("clearInterval(window.__feed); DM.App.state.covered = false")
             page.wait_for_timeout(500)
             again = page.evaluate('''async () => { const l = await DM.Takes.list(); const b = DM.Project.active().blocks.filter((x) => String(x.moveId).startsWith('take:'));
                 return [l.length, l[0].id, b.length, b[0].moveId === 'take:' + l[0].id, (b[0].alts || []).length]; }''')
@@ -1740,7 +1811,7 @@ with sync_playwright() as p:
             # Deleting a clip takes it out of the dance.
             left = page.evaluate('''async () => { const n = DM.Project.active().blocks.length; const t = (await DM.Takes.list()).find((x) => x.name === 'No music'); await DM.Clips.remove(t.id); return n - DM.Project.active().blocks.length; }''')
             print(f'{name}: retake (takes, blocks, in place, spares) ->', [again[0]] + again[2:], buttons, 'listed', listed, 'added', added, 'after', end, 'taken out', left)
-            if again[0] != 1 or again[1] == old[0] or again[2:] != [1, True, 0] or buttons != ['Watch', 'Make a move', 'Retake', 'Keep'] or listed != 1 or not added[0] or added[1] < end or not added[2] or left != 1:
+            if again[0] != 1 or again[1] == old[0] or again[2:] != [1, True, 0] or buttons != ['Watch', 'Make a move', 'Retake', 'Delete', 'Keep'] or listed != 1 or not added[0] or added[1] < end or not added[2] or left != 1:
                 problems.append(f'{name}: retake or library wrong: {again} {buttons} {listed} {added} {left}')
         if action == 'pairing':
             # Two phones: the director shows a QR (read back from its canvas), the camera page opens its link,
@@ -1979,7 +2050,7 @@ with sync_playwright() as p:
                     travel = Math.max(travel, Math.hypot(p.root[0] - real[0], p.root[2] - real[2]));
                 }
                 DM.Fusion.testDetectors = null;
-                return { waitingBefore, source: take && take.source, by: take && take.views && take.views.by, bDone: !!(b && b.takeId === (a && a.takeId)), travel, info: document.querySelector('p.hint.info') ? document.querySelector('p.hint.info').textContent : '' };
+                return { waitingBefore, source: take && take.source, by: take && take.views && take.views.by, bDone: !!(b && b.takeId === (a && a.takeId)), travel, info: document.querySelector('p.hint.news') ? document.querySelector('p.hint.news').textContent : '' };
             }''', clip_b64)
             page.screenshot(path=os.path.join(OUT, f'{name}-done.png'))
             print(f'{name}: waited for the second, take source, placed by, second marked, travel error ->', res['waitingBefore'], res['source'], res['by'], res['bDone'], round(res['travel'], 3), '|', res['info'][:90])

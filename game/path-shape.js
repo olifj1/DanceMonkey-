@@ -128,6 +128,7 @@
   }
   // The leg reaching for its ankle moved by `by` (x, z), the foot turned by `yaw`: the knee stays in its own plane.
   function reach(pose, side, by, yaw) {
+    if (!skel) skel = DM.Rig.createSkeleton();
     const l = leg(pose, side);
     const want = [l.ankle[0] + by[0], l.ankle[1], l.ankle[2] + by[1]];
     const [a, b] = [v3.len(v3.sub(l.knee, l.top)), v3.len(v3.sub(l.ankle, l.knee))];

@@ -10,6 +10,8 @@
 //     times     Float32Array, seconds from the start, one per frame
 //     poses     Float32Array, per frame: root x, y, z then x, y, z, w per bone
 //     landmarks Float32Array, per frame: 33 × (x, y, z, visibility), MediaPipe axes, unsmoothed
+//     picture   Float32Array, per frame: 33 × (x, y) where those points are on the picture (0 to 1); from 0.69.0, with
+//               `aspect` (the picture's width / height) and `fit` 2: the pose was led by the picture (game/picture-fit.js)
 //     duration  seconds,
 //     speed     how fast it was kept, against how it came (1 if missing); roam, path: see `redo` in game/clip-move.js }
 // 'takeInfo' holds the small fields only, for quick listing.
@@ -37,6 +39,7 @@
     projectId: take.projectId || null,
     clip: take.clip || null,
     head: take.head || 1,
+    fit: take.fit || 1,
     speed: take.speed || 1,
     roam: take.roam ?? 1,
   });
@@ -155,10 +158,11 @@
     this.times = [];
     this.poses = [];
     this.landmarks = [];
+    this.picture = [];
     this.t0 = null;
   }
-  // t: seconds (any clock); pose: rig pose; world: raw MediaPipe world landmarks
-  Recorder.prototype.add = function (t, pose, world) {
+  // t: seconds (any clock); pose: rig pose; world: raw MediaPipe world landmarks; image: the same on the picture
+  Recorder.prototype.add = function (t, pose, world, image) {
     if (this.t0 === null) this.t0 = t;
     this.times.push(t - this.t0);
     const r = pose.root || [0, 0, 0];
@@ -170,6 +174,7 @@
     for (let i = 0; i < 33; i++) {
       const l = (world && world[i]) || { x: 0, y: 0, z: 0, visibility: 0 };
       this.landmarks.push(l.x, l.y, l.z, l.visibility ?? 1);
+      if (image) this.picture.push(image[i].x, image[i].y);
     }
   };
   Recorder.prototype.frames = function () {
@@ -190,6 +195,7 @@
       times: new Float32Array(this.times),
       poses: new Float32Array(this.poses),
       landmarks: new Float32Array(this.landmarks),
+      ...(this.picture.length === this.times.length * 66 ? { picture: new Float32Array(this.picture) } : {}),
       duration: this.duration(),
       head: 2, // how the head was worked out (1, or missing: before 0.32.0)
     };

@@ -56,6 +56,14 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.69.0 the dancer moves as you do:** (open the app twice after merging)
+  1. Library → Clips → Clip 5 → *Follow my moves better*. Lock the phone part of the way: does it carry on when you're back? Does the routine have the new one?
+  6. Mirrored to the TV: start the camera and walk back. Can you read the words from there, and is the dancer in the middle when you start? Is *Stand still* too fussy, or too quick?
+  2. Camera settings → Tracking options → *Compare the dancer with you*. Pivot a foot, turn your hands, lift a knee: does green stay on pink, and the dancer do the same?
+  3. Front and back camera, phone low and phone high: is the dancer upright, with feet flat?
+  4. Film a song. Is it in time? If not: *Timing with the music → Match the beat*.
+  5. Is live still smooth on the phone with *Accurate*?
+- **Tracking, next:** hands by the hand tracker (fingers, and turns of the wrist); the video beside the dancer in a clip's page; the picture-led body for two phones (`fusion.js` still has its own way).
 - **0.68.0 Make a move, tidier:** (open the app twice after merging)
   1. Do the down arrows by *Speed*, *Loop* and *Start in the middle* open their options? Is any arrow mistaken for *faster*?
   2. With the sheet just opened, is it clear the clip is there below? Is the scroll to it a nuisance?

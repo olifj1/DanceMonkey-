@@ -36,6 +36,10 @@
 
     // ---- Capture
     record: { title: 'Live or Video', text: 'Two ways to record your dancing.', list: [['Live', 'Records the dancer as it copies you. Ready at once.'], ['Video', 'Films you, then tracks every frame. More accurate, and takes a minute or two.']], tip: 'With two phones linked, both film a video.' },
+    'get-ready': { title: 'Wait until I’m in place', text: 'Gives you time to walk back from the phone. The dancer waits in the middle until all of you is in view and you stand still for a moment.', list: [['Start camera', 'The dancer then copies you from the middle.'], ['Record', 'The count begins once you’re in place.']] },
+    compare: { title: 'Compare the dancer with you', text: 'Draws the dancer’s bones over you in the camera view.', list: [['Pink', 'What the camera sees of you.'], ['Green', 'What the dancer does. Where it covers the pink, the dancer is doing just what you do.']] },
+    again: { title: 'Follow my moves better', text: 'This clip was made before the dancer learnt to follow your hands, feet and turns properly. Its video is worked out again, which takes a few minutes.', tip: 'It stays the same clip, and changes in your routines too.' },
+    timing: { title: 'Timing with the music', text: 'If the dancing is a touch early or late, move it against the song. It changes in your routines too.', list: [['Match the beat', 'Finds where you go down on the beat, and lines that up.']] },
     'capture-settings': { title: 'Good recordings', text: 'Prop the phone up, step back until your whole body is in view, and use good light.' },
     clip: { title: 'Clip length', text: 'Clip records just that part of the song, then stops by itself. It counts in for a bar on the music first.' },
     'put-in': { title: 'Put clips in my routine', text: 'What you record goes into your routine at that place. Record again to try again: the newest is used, and the others are kept.' },

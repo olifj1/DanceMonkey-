@@ -88,7 +88,8 @@
     App.state.beat = m.songBeat + Math.min(m.beats - 0.001, m.shaped.beatAt(b));
   }
   function changed() {
-    m.plan = DM.ClipMove.plan(m.take, m);
+    const filmed = DM.ClipMove.plan(m.take, m);
+    m.plan = DM.Feet.move(filmed, { beats: m.beats, seconds: seconds(), feet: m.feet, hold: !m.repeats, step: filmed.travel && filmed.travel.step, blend: m.blend });
     // Another length: its points stay where they are along it.
     if (m.pathBeats !== m.beats) for (const list of [m.path.points, m.path.turns, m.path.speeds]) for (const p of list || []) p.b *= m.beats / m.pathBeats;
     m.pathBeats = m.beats;
@@ -525,7 +526,7 @@
     const project = App.alone() ? null : await DM.Project.song().catch(() => null);
     const usual = project || songs[0] || null;
     const whole = record ? DM.ClipMove.asTake(record, usual ? usual.bpm : 120) : await DM.Takes.get(info.id);
-    const take = whole && { ...whole, hands: null }; // its hands as filmed: the move has its own way with them
+    const take = whole && { ...whole, hands: null, feet: null }; // its hands and feet as filmed: the move has its own way with them
     if (!take || !(take.duration > 0.5)) {
       DM.Ask.card({ title: 'This clip is too short', text: 'A move needs at least half a second.', yes: 'OK', no: 'Close' });
       return;
@@ -541,7 +542,7 @@
       known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: if the steps miss the beat, tap along.',
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
       lock: !!filmedTo,
-      start: 0, beats: 8, repeats: false, blend: 2, way: null, centre: false, hands: whole.hands || null, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
+      start: 0, beats: 8, repeats: false, blend: 2, way: null, centre: false, hands: whole.hands || null, feet: whole.feet || null, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
       watch: 1, speedBefore: App.state.speed, n: ++opened, playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
     };
     // A guess can be half or double: the one nearest the clip's own speed.
@@ -572,7 +573,7 @@
     // The path it was given, if it was.
     const kept = moveId && DM.MyMoves.record(moveId);
     if (kept && kept.path) m.path = JSON.parse(JSON.stringify(kept.path));
-    if (kept) m.hands = kept.hands || null;
+    if (kept) Object.assign(m, { hands: kept.hands || null, feet: kept.feet || null });
     m.pathBeats = kept ? kept.beats : m.beats;
     if (!kept) m.path = DM.PathShape.fresh(m.beats);
     else if (!kept.path) m.path = DM.PathShape.fresh(kept.beats);
@@ -849,6 +850,10 @@
     renderCentre(b);
     renderPath(b);
     b.append(DM.HandsLine.make(() => m.hands, (hands) => (m.hands = hands)));
+    b.append(DM.FeetLine.make(() => m.feet, (feet) => {
+      m.feet = feet;
+      changed();
+    }));
     requestAnimationFrame(draw);
   }
 
@@ -870,7 +875,7 @@
 
   // ---- Undo: everything on the sheet that belongs to the move ------------------------------
   let opened = 0;
-  const PARTS = ['start', 'bpm', 'beats', 'repeats', 'blend', 'way', 'centre', 'hands', 'lock', 'grid', 'known', 'path', 'pathBeats'];
+  const PARTS = ['start', 'bpm', 'beats', 'repeats', 'blend', 'way', 'centre', 'hands', 'feet', 'lock', 'grid', 'known', 'path', 'pathBeats'];
   const now = () => Object.fromEntries(PARTS.map((k) => [k, m[k] === undefined ? null : m[k]]));
   DM.Undo.add({
     order: 10,
@@ -894,8 +899,8 @@
     const { take } = m;
     const how = { ...m };
     const path = pathOf();
-    const { hands } = m;
-    return () => ({ ...DM.ClipMove.bake(take, how, ''), ...(path ? { path } : {}), ...(hands ? { hands } : {}), from: how.record ? null : DM.ClipMove.source(take, how) });
+    const { hands, feet } = m;
+    return () => ({ ...DM.ClipMove.bake(take, how, ''), ...(path ? { path } : {}), ...(hands ? { hands } : {}), ...(feet ? { feet } : {}), from: how.record ? null : DM.ClipMove.source(take, how) });
   }
   async function keep(fn) {
     try {

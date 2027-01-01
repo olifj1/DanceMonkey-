@@ -130,7 +130,8 @@
       seek(block.beat);
     },
   });
-  const moveAt = (beat) => routine.blocks.find((b) => beat >= b.beat && beat < b.beat + b.beats) || null;
+  // (Before the song's first beat it's the one that begins there.)
+  const moveAt = (beat) => routine.blocks.find((b) => Math.max(0, beat) >= b.beat && beat < b.beat + b.beats) || null;
   const nextMove = (beat) => routine.blocks.find((b) => b.beat > beat) || null;
   // While looping, the loop goes along to the move that was chosen.
   function loopHere(beat) {

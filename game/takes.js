@@ -41,6 +41,7 @@
     head: take.head || 1,
     fit: take.fit || 1,
     hands: take.hands || null,
+    feet: take.feet || null,
     speed: take.speed || 1,
     roam: take.roam ?? 1,
   });
@@ -216,8 +217,12 @@
   }
 
   // The pose at time t (seconds), blending between the two nearest frames.
-  // `take.hands`: its hands worked out from the arms (game/hands.js).
-  const sample = (take, t) => (take.hands ? DM.Hands.fix(asKept(take, t), take.hands) : asKept(take, t));
+  // `take.feet`: feet that are down held still (game/feet.js); `take.hands`: its hands worked out from the arms (game/hands.js).
+  const sample = (take, t) => {
+    let p = asKept(take, t);
+    if (take.feet) p = DM.Feet.clip(take, t, p);
+    return take.hands ? DM.Hands.fix(p, take.hands) : p;
+  };
   function asKept(take, t) {
     const T = take.times;
     const n = T.length;
@@ -237,5 +242,6 @@
 
   Takes.Recorder = Recorder;
   Takes.sample = sample;
+  Takes.asKept = asKept;
   DM.Takes = Takes;
 })();

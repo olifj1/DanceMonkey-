@@ -56,6 +56,11 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.72.0 Feet:**
+  1. Library → Clips → the salsa clip → *Feet* on. Do the feet stay put? Do any stick where they should slide, or snap from spot to spot?
+  2. The arrow: try *What's held* at both ends. Which place is best for salsa? For a clip you filmed?
+  3. *Make a move* from it: is *Feet* on already, and does the loop look clean?
+  4. Any routine: does the dancer stand naturally (the feet are about 2 cm wider apart)?
 - **0.71.1:** (open the app twice after merging)
   1. Open a routine and press play: does the song begin at its very start? And after *Back to the start*, and when it has finished?
   2. While watching, drag back to before the first beat.

@@ -217,7 +217,8 @@
           }, 'trash')
         );
         b.append(r);
-        b.append(DM.HandsLine.make(() => t.hands || null, (hands) => setHands(t, hands)));
+        b.append(DM.HandsLine.make(() => t.hands || null, (hands) => setPart(t, 'hands', hands)));
+        b.append(DM.FeetLine.make(() => t.feet || null, (feet) => setPart(t, 'feet', feet)));
         const old = /^(live|video|multi)$/.test(t.source) && (t.head || 1) < 2;
         if (v || old || song || (t.roam ?? 1) !== 1 || (t.speed || 1) !== 1) b.append(DM.UI.fold('take', 'Clip options', (box) => {
           if (song) {
@@ -283,19 +284,24 @@
     if (autoplay) playTake();
   }
 
-  // Its hands worked out from its arms, or as filmed: wherever the clip is used. Moves made from it have their own.
+  // Its hands worked out from its arms and its feet held (`hands`, `feet`), or as filmed: wherever the clip is used. Moves made from it have their own.
   let saving = Promise.resolve();
-  function setHands(t, hands) {
-    t.hands = hands;
-    if (App.state.clip && App.state.clip.id === t.id) App.state.clip.hands = hands;
-    // One after another, so the last one chosen is the one kept.
-    saving = saving.then(async () => {
-      const take = await DM.Takes.get(t.id);
-      if (!take) return;
-      take.hands = hands;
-      await DM.Takes.save(take);
-      DM.Routines.redoneTake(take);
-    }).catch((err) => console.warn('Hands', err));
+  const waiting = {};
+  function setPart(t, part, v) {
+    t[part] = v;
+    if (App.state.clip && App.state.clip.id === t.id) App.state.clip[part] = v;
+    // One after another, so the last one chosen is the one kept; once a slider has come to rest.
+    const key = `${t.id} ${part}`;
+    clearTimeout(waiting[key]);
+    waiting[key] = setTimeout(() => {
+      saving = saving.then(async () => {
+        const take = await DM.Takes.get(t.id);
+        if (!take) return;
+        take[part] = v;
+        await DM.Takes.save(take);
+        DM.Routines.redoneTake(take);
+      }).catch((err) => console.warn(part, err));
+    }, 250);
   }
 
   // Work its video out once more: it stays the same clip, wherever it's used.

@@ -13,7 +13,8 @@
 //
 // A character keeps its own proportions. Dances are stored for the standard skeleton
 // (engine/rig.js), so fit(pose) moves the body to suit: steps scale with the legs, and
-// the lowest foot is as far off the floor as the standard dancer's would be.
+// the lowest foot is as far off the floor as the standard dancer's would be. Each foot
+// stands where the standard dancer's would (so one that is still there is still here).
 // Bone order is the standard skeleton's, so bone indices are the same for everyone.
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -130,7 +131,12 @@
     if (this.room) pose = DM.ArmRoom.clear(this, this.room, pose, dt > 0 ? (this.eased = this.eased || {}) : null, dt);
     const root = pose.root || [0, 0, 0];
     const off = -DM.Retarget.groundOffset(this.standard, pose); // how far the standard dancer's feet are off the floor
-    const out = { root: [root[0] * this.stride, 0, root[2] * this.stride], rot: pose.rot };
+    const out = { root: [root[0] * this.stride, 0, root[2] * this.stride], rot: { ...pose.rot } };
+    // Each foot goes where the dance puts it: with narrower hips than the standard dancer's it would swing about as they turn.
+    for (const side of ['L', 'R']) {
+      const [want, is] = [DM.PathShape.leg({ root, rot: pose.rot }, side).ankle, DM.PathShape.leg(out, side, this.skel).ankle];
+      DM.PathShape.reach(out, side, [want[0] * this.stride - is[0], want[2] * this.stride - is[2]], 0, this.skel);
+    }
     out.root[1] = off - this.lowest(out);
     this.pose = out;
     return out;

@@ -152,14 +152,23 @@
     }
     return { root: [m.root[i * 3] / ROOT, m.root[i * 3 + 1] / ROOT, m.root[i * 3 + 2] / ROOT], rot };
   }
-  function pose(m, b) {
+  function asKept(m, b) {
     const steps = m.hold ? m.frames - 1 : m.frames;
     let x = (b / m.beats) * steps;
     if (m.hold) x = Math.max(0, Math.min(steps, x));
     else x = ((x % steps) + steps) % steps;
     const i = Math.min(m.frames - 1, Math.floor(x));
     const next = m.hold ? Math.min(m.frames - 1, i + 1) : (i + 1) % m.frames;
-    const p = DM.Rig.blendPoses(frame(m, i), frame(m, next), x - i);
+    return DM.Rig.blendPoses(frame(m, i), frame(m, next), x - i);
+  }
+  // Its feet held and its hands worked out from the arms, if it has those (game/feet.js, game/hands.js).
+  const steady = new WeakMap();
+  function pose(m, b) {
+    let p;
+    if (m.feet) {
+      if (!steady.has(m)) steady.set(m, DM.Feet.move((x) => asKept(m, x), { beats: m.beats, seconds: (m.hold ? m.frames - 1 : m.frames) / FPS, feet: m.feet, hold: m.hold, step: m.step, blend: m.blend }));
+      p = steady.get(m)(b);
+    } else p = asKept(m, b);
     return m.hands ? DM.Hands.fix(p, m.hands) : p;
   }
 

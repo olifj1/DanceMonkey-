@@ -2642,7 +2642,24 @@ with sync_playwright() as p:
             page.wait_for_timeout(1500)
             st = page.evaluate("[DM.RoutineEditor.going(), DM.Music.playing(), DM.App.state.beat]")
             print(f'{name}: at the end ->', st)
-            if st != [False, False, 0]:
+            # The song's very start is a little before its first beat: where it goes at the end, and with Back to the start; and a
+            # drag gets there too. The dancer fills a good part of the height, in a wide scene too.
+            first = page.evaluate("-DM.App.state.song.offset * DM.App.state.song.bpm / 60")
+            page.evaluate("DM.RoutineEditor.flow.o.onScrub(6, true)")
+            page.click('#tl-start')
+            top = [page.evaluate("DM.App.state.beat")]
+            page.evaluate("DM.RoutineEditor.flow.o.onScrub(0.5, true)")
+            box = page.locator('#watch-strip').bounding_box()
+            page.mouse.move(box['x'] + 100, box['y'] + box['height'] - 20)
+            page.mouse.down()
+            page.mouse.move(box['x'] + 300, box['y'] + box['height'] - 20, steps=5)
+            page.mouse.up()
+            top.append(page.evaluate("DM.App.state.beat"))
+            tall = page.evaluate("(() => { const v = DM.App.frontView(); return 1.45 / (2 * v.dist * Math.tan(v.fov / 2)); })()")
+            print(f'{name}: the very start, and how much of the height is the dancer ->', first, top, round(tall, 2))
+            if not first < -0.1 or any(abs(b - first) > 0.01 for b in top) or not 0.5 < tall < 0.7:
+                problems.append(f'{name}: the very start or the framing wrong: {first} {top} {tall}')
+            if st[:2] != [False, False] or abs(st[2] - first) > 0.01:
                 problems.append(f'{name}: did not finish: {st}')
             # Who dances, from the pictures, without stopping; it's this dance's dancer.
             page.click('#tl-play')

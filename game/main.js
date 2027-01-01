@@ -181,7 +181,8 @@
   // Looking at the whole dancer from the front, in the space above the deck.
   function frontView() {
     const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-    return { target: [0, 0.74, 0], yaw: FRONT, pitch: 0.1, dist: Math.max(3.1, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
+    // A wide scene isn't very tall: closer there, with room left for raised arms.
+    return { target: [0, 0.74, 0], yaw: FRONT, pitch: 0.1, dist: Math.max(2.75, Math.min(4.2, 2.2 / aspect)), fov: 0.75 };
   }
 
   // The open dance's lights are being changed (the Library's Lights, inside a dance).

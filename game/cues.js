@@ -52,6 +52,7 @@
   }
 
   function at(list, beat) {
+    beat = Math.max(0, beat); // the bit of the song before its first beat already has what's there at that beat
     let i = -1;
     for (let k = 0; k < list.length && list[k].beat <= beat; k++) i = k;
     const b = i >= 0 ? list[i] : null;

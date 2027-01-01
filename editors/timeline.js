@@ -255,7 +255,7 @@
         return;
       }
       if (g.type === 'flow') {
-        g.beat = Math.max(0, Math.min(this.o.totalBeats(), g.beat0 - dx / this.ppb));
+        g.beat = Math.max(this.minBeat(), Math.min(this.o.totalBeats(), g.beat0 - dx / this.ppb));
         this.o.onScrub(g.beat, false);
         this.dirty = true;
       } else if (g.type === 'scrub') this.scrub(p.x, false);

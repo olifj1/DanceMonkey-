@@ -56,6 +56,10 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.71.1:** (open the app twice after merging)
+  1. Open a routine and press play: does the song begin at its very start? And after *Back to the start*, and when it has finished?
+  2. While watching, drag back to before the first beat.
+  3. Landscape: is the dancer big enough now? Do raised arms and jumps stay in view?
 - **0.71.0 Hands:** (open the app twice after merging)
   1. Library → Clips → a salsa clip → *Hands* on. Do the hands look right? Is *Straight* too stiff, and *Halfway* better?
   2. Behind the arrow: *Fingers* and *Point when the arm stretches*. Is *Fully* too much?

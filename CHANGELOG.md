@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.68.0 — 1 January 2027 (*Make a move*, tidier)
+- **One line each:** *Length*, *Speed*, *Loop* and *Start in the middle*. The small down arrow on a line opens its options. The first three are at the top, above the clip.
+- **Playing bar** at the foot of the sheet, always in reach: go to the start, play / pause, go to the end, how fast you watch (1×, ¾×, ½×, ¼×; it doesn’t change the move) and *Save*.
+- *Speed* and *Length* are now ‹ and › buttons. The fixed speeds (½× to 2×) are in *Speed options*.
+
 ## 0.67.0 — 1 January 2027 (simple first, the rest when you look for it)
 - **Loop:** one switch in *Make a move* that turns on everything a clean loop needs: the end blends into the start, the dancer turns back the best way and finishes where they began. It stays so when you slide the clip. *Loop options* has each of them by itself.
 - **New moves start with Loop off:** danced once, just as filmed. Moves made before keep what they had.

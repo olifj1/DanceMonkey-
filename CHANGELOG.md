@@ -3,6 +3,14 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.66.0 — 1 January 2027 (moves that go round smoothly)
+- **No more flick or snap where a move goes round.** The end used to be mixed with another bit of the clip, and an arm, a leg or the whole dancer could turn over the wrong way. Now the real ending stays and comes round to the start little by little.
+- **Feet** that are on the floor stay there through the blend and across the join. Knees never bend backwards.
+- **The blend shows on the clip:** the light part at the end, with a line for how far it has got.
+- **Turn round to the start:** *Best way*, *Left* or *Right*, when a move ends facing another way than it starts. It says how far the dancer is seen to turn. A move that stops in the middle of a spin finishes it, where it used to whip round.
+- **New moves blend over 2 beats** (it was 1).
+- **Moves made before** keep their old loop until they are opened with *Edit* and saved again.
+
 ## 0.65.0 — 31 December 2026 (undo, and nothing by accident)
 - **Undo and Redo** wherever something is changed: routines (moves, lights, cameras, music, their paths and their dancer), *Make a move*, the dancer, saved lights and cameras, and a song's beat. Up to 80 steps, until the app is closed.
 - **Nothing slides by accident:** the clip in *Make a move*, and the *Rotation* and *Speed* tracks, are tapped first; only then can they be dragged. Scrolling over them just scrolls. The playhead can always be dragged.

@@ -49,12 +49,20 @@ Thought about on 29 Dec 2026 and put aside. Ask the owner before starting any of
 - **Sharing:** a routine sent and opened as a file; then decide about a community. A list for downloaded routines, and filters.
 - **Puppet:** music, choosing the dancer and lights, recording. More body games. Buttons pressed by waving. Rewards.
 - **Editors:** our own colour picker (SideScroll's `colour-picker.js`), ⓘ help texts, copying a few bars.
+- **Are *Repeats* needed?** (the owner, 1 Jan 2027: kept for now, may be reconsidered.) A routine shouldn't run out part way through a block, and repeating can add messy bits to a move. Perhaps
+  instead: clips layered in a move and blended by hand.
 - **For the app stores:** the final name, the tracker files in the repo (`vendor/mediapipe/…`), a font of our own (Inter, OFL).
 
 Dropped: the rig editor, dragging moves from the sheet onto the track, adding and removing shape parts (Shapes is gone), a simpler Lights screen (the pictures already come first).
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.66.0 moves that go round:** (open the app twice after merging)
+  1. Open the move that flicked with *Edit*, tap *Save*, then *Change*. Is the flick gone? Moves made before need this once.
+  2. In *Make a move*: the light part at the end of the clip is the blend. Does it grow and shrink with *Blend the end into the start*?
+  3. A move that ends facing another way: *Going round* has *Turn round to the start*. Try *Left* and *Right*: does the dancer turn the way it says, as you see it?
+  4. Everything on (repeats, blend, *Join the end to the start*, *Turn with the path*): any sliding feet left?
+  5. Dragging the clip under the beats: as smooth as before, or does it stutter?
 - **0.65.0 undo, and nothing by accident:** (open the app twice after merging)
   1. *Make a move*: scroll the page with a finger on the clip. Nothing should change. Tap the clip, then drag it. Is it clear when it's awake?
   2. *Undo* a few times, then *Redo*. Is it quick to find?

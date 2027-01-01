@@ -65,6 +65,7 @@
     m.pathBeats = m.beats;
     reshape();
     DM.UI.setText(m.startEl, `${m.start.toFixed(2)} s`);
+    if (m.showWay) m.showWay();
     draw();
   }
   // Another tempo, around the middle of what is showing.
@@ -291,6 +292,23 @@
     wave(m.start - x0 / pps, 1 / pps, 0, w, RULER, bottom - RULER);
     g.globalAlpha = 1;
     wave(m.start, 1 / pps, x0, x1, RULER, bottom - RULER);
+    // Where its end begins to turn into its start, and how far it has got.
+    if (m.repeats && !round) {
+      const lead = DM.ClipMove.leadOf(m.beats, m.blend);
+      const bx0 = x1 - (lead / m.beats) * (x1 - x0);
+      const high = bottom - RULER - 4;
+      const fade = g.createLinearGradient(bx0, 0, x1, 0);
+      fade.addColorStop(0, 'rgba(255,255,255,0.04)');
+      fade.addColorStop(1, 'rgba(255,255,255,0.42)');
+      g.fillStyle = fade;
+      g.fillRect(bx0, RULER, x1 - bx0, bottom - RULER);
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.beginPath();
+      for (let i = 0; i <= 24; i++) g.lineTo(bx0 + (i / 24) * (x1 - bx0), bottom - 2 - DM.ClipMove.back(m.beats, m.beats - lead * (1 - Math.min(i / 24, 0.9999)), m.blend) * high);
+      g.stroke();
+      g.lineWidth = 1;
+    }
     // Its beats.
     g.font = '600 11px -apple-system, system-ui, sans-serif';
     g.textBaseline = 'middle';
@@ -469,7 +487,7 @@
       known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: if the steps miss the beat, tap along.',
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
       lock: !!filmedTo,
-      start: 0, beats: 8, repeats: true, blend: undefined, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
+      start: 0, beats: 8, repeats: true, blend: 2, way: null, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
       n: ++opened, playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
     };
     // A guess can be half or double: the one nearest the clip's own speed.
@@ -490,6 +508,7 @@
     // A move made from it before: just as it was left.
     if (moveId) m.edits = { id: moveId, name: DM.Moves.get(moveId).name };
     if (record) Object.assign(m, { bpm: songBpm(), grid: 0, lock: false, start: 0, beats: record.beats, repeats: !record.hold, blend: record.blend });
+    else if (moveId) m.blend = undefined; // from before it could be chosen
     const from = info && moveId && DM.MyMoves.from(moveId);
     if (from) {
       const was = songs.find((s) => s.id === from.song);
@@ -620,6 +639,24 @@
   // Danced again and again: how its end turns into its start.
   function renderRound(b) {
     const box = el('div');
+    // Which way to turn, when it doesn't end facing as it starts.
+    const way = el('div');
+    way.id = 'maker-way';
+    m.showWay = () => {
+      const { short = 0, seen = 0 } = m.plan.round || {};
+      const key = Math.abs(short) > 0.25 ? `${m.way} ${Math.round((seen * 180) / Math.PI / 5) * 5}` : '';
+      if (way.dataset.key === key) return;
+      way.dataset.key = key;
+      if (!key) return way.replaceChildren();
+      const to = `${Math.abs(Number(key.split(' ')[1]))}° to the ${Number(key.split(' ')[1]) > 0 ? 'right' : 'left'}`;
+      way.replaceChildren(
+        chips('Turn round to the start', [['best', 'Best way'], ['left', 'Left'], ['right', 'Right']], m.way || 'best', (v) => {
+          m.way = v === 'best' ? null : v;
+          changed();
+        }),
+        el('p', 'hint', `It ends facing another way than it starts. As it blends, the dancer turns ${to}. “Best way” changes the dancing least.`)
+      );
+    };
     const show = () => {
       box.replaceChildren();
       if (!m.repeats) return;
@@ -630,8 +667,10 @@
           m.blend = Number(v);
           changed();
         }),
-        el('p', 'hint', 'Longer is smoother, but more of the end is changed. To dance back to where it began too: “Join the end to the start”, under Path.')
+        el('p', 'hint', 'The light part at the end of the clip: there, the dancer comes round to how the move starts. Longer is gentler. To dance back to where it began too: “Join the end to the start”, under Path.'),
+        way
       );
+      m.showWay();
     };
     m.showRound = show;
     b.append(section('Going round'), toggle('Repeats', m.repeats, (on) => {
@@ -755,7 +794,7 @@
 
   // ---- Undo: everything on the sheet that belongs to the move ------------------------------
   let opened = 0;
-  const PARTS = ['start', 'bpm', 'beats', 'repeats', 'blend', 'centre', 'lock', 'grid', 'known', 'path', 'pathBeats'];
+  const PARTS = ['start', 'bpm', 'beats', 'repeats', 'blend', 'way', 'centre', 'lock', 'grid', 'known', 'path', 'pathBeats'];
   const now = () => Object.fromEntries(PARTS.map((k) => [k, m[k] === undefined ? null : m[k]]));
   DM.Undo.add({
     order: 10,

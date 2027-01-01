@@ -159,7 +159,8 @@
     else x = ((x % steps) + steps) % steps;
     const i = Math.min(m.frames - 1, Math.floor(x));
     const next = m.hold ? Math.min(m.frames - 1, i + 1) : (i + 1) % m.frames;
-    return DM.Rig.blendPoses(frame(m, i), frame(m, next), x - i);
+    const p = DM.Rig.blendPoses(frame(m, i), frame(m, next), x - i);
+    return m.hands ? DM.Hands.fix(p, m.hands) : p;
   }
 
   // A kept move as a clip, `bpm` beats a minute, so one whose own clip is gone can still be changed. `round`: it goes on

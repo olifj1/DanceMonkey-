@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.71.0 — 1 January 2027 (Hands)
+- **Hands**, a new line on a clip's page and in *Make a move*: for clips where one hand is stuck up and the other down (many salsa ones). One switch makes the palm carry on the way the forearm goes, with the fingers naturally curled, pointing more as the arm stretches.
+- Each part is behind its arrow: *Wrists* (as filmed, halfway, straight), *Fingers* (soft, natural, curled) and *Point when the arm stretches* (off, a little, fully).
+- Nothing is lost: switch it off and the hands are as filmed. A move made from a clip starts with the clip's hands, and moves you already have can be given it with *Edit*.
+
 ## 0.70.0 — 1 January 2027 (the move editor, clean and the same throughout)
 - **The clip and what plays it are one block at the top:** start, play, end, how fast you watch, and *Save*.
 - **Under it, one line each, all laid out the same:** *Settings* (length, speed, start frame, matching the beat), *Loop*, *Centre* and *Path*. The switch, the “i” and the arrow are always in the same places.

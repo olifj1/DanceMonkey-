@@ -40,6 +40,12 @@ def number(v, low, high):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and low <= v <= high
 
 
+def check_hands(v, what):
+    # Hands worked out from the arms (game/hands.js).
+    need(isinstance(v, dict) and all(number(v.get(k), 0, 3) for k in ('wrist', 'curl', 'point')), f'{what}: its hands are wrong')
+    return {k: v[k] for k in ('wrist', 'curl', 'point')}
+
+
 def check_clip(c):
     need(isinstance(c, dict) and CLIP.fullmatch(str(c.get('id'))), 'a clip without a proper id')
     bones = c.get('bones')
@@ -50,7 +56,8 @@ def check_clip(c):
         raise Wrong(f"clip {c['id']}: its movement can't be read") from None
     n = size['times'] // 4
     need(n > 0 and size == {'times': n * 4, 'root': n * 6, 'rot': n * len(bones) * 8}, f"clip {c['id']}: part of its movement is missing")
-    return {k: c[k] for k in ('id', 'name', 'bones', 'head', 'duration', 'times', 'root', 'rot') if k in c}
+    return {k: c[k] for k in ('id', 'name', 'bones', 'head', 'duration', 'times', 'root', 'rot') if k in c}\
+        | ({'hands': check_hands(c['hands'], f"clip {c['id']}")} if c.get('hands') is not None else {})
 
 
 def check_name(v, what):
@@ -162,7 +169,9 @@ def check_move(m):
     need(m.get('blend') is None or number(m['blend'], 0.1, 64), f'{what}: its blend is wrong')
     if m.get('path') is not None:
         m = {**m, 'path': check_path(m['path'], m['beats'], what)}
-    return only(m, 'id', 'name', 'beats', 'hold', 'colour', 'source', 'bones', 'frames', *(('step', 'turn') if step else ()), *(('blend',) if m.get('blend') else ()), 'path', 'root', 'rot')
+    if m.get('hands') is not None:
+        m = {**m, 'hands': check_hands(m['hands'], what)}
+    return only(m, 'id', 'name', 'beats', 'hold', 'colour', 'source', 'bones', 'frames', *(('step', 'turn') if step else ()), *(('blend',) if m.get('blend') else ()), 'path', 'hands', 'root', 'rot')
 
 
 def check_block_path(p, what):

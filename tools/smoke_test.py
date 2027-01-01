@@ -84,6 +84,8 @@ PAGES = [
     ('make-move', 'play.html?mode=play', 'make-move', (390, 844)),
     ('make-move-landscape', 'play.html?mode=play', 'make-move', (844, 390)),
     ('maker-round', 'play.html?mode=library', 'maker-round', (414, 896)),
+    ('simple', 'play.html?mode=library', 'simple', (390, 844)),
+    ('simple-landscape', 'play.html?mode=library', 'simple', (844, 390)),
     ('undo', 'play.html?mode=play', 'undo', (390, 844)),
     ('undo-landscape', 'play.html?mode=play', 'undo', (844, 390)),
     ('routine-path', 'play.html?mode=play', 'routine-path', (390, 844)),
@@ -138,6 +140,9 @@ with sync_playwright() as p:
             continue
         ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block', device_scale_factor=2)
         page = ctx.new_page()
+        # What is folded away is open in the checks, but for the ones of the folding itself.
+        if action != 'simple':
+            page.add_init_script("window.addEventListener('DOMContentLoaded', () => window.DM && DM.UI && DM.UI.fold.open('loop', 'speed', 'start', 'path', 'block-path', 'clip', 'tracking', 'lamps', 'lamp-place', 'song-beat', 'take', 'fit'))")
         page.on('pageerror', lambda e, n=name: problems.append(f'{n}: page error {e}'))
         page.on('console', lambda m, n=name: m.type == 'error' and not expected(m.text + str(m.location)) and problems.append(f'{n}: console {m.text}'))
         page.on('response', lambda r, n=name: r.status >= 400 and not expected(r.url) and problems.append(f'{n}: {r.status} {r.url}'))
@@ -532,7 +537,7 @@ with sync_playwright() as p:
                 title = page.locator('#sheet-title').all_text_contents()
                 page.get_by_role('button', name='4 bars', exact=True).click()
                 page.wait_for_timeout(200)
-                page.get_by_text('Mirror (swap left and right)').click()
+                page.get_by_text('Mirror').click()
                 page.wait_for_timeout(200)
                 page.click('#sheet-close')
                 page.wait_for_timeout(300)
@@ -975,6 +980,56 @@ with sync_playwright() as p:
             print(f'{name}: making a move ->', made)
             if made != [True, True, True, True, 0, None]:
                 problems.append(f'{name}: undo while making a move wrong: {made}')
+        if action == 'simple':
+            # Make a move as it first is: one Loop switch, everything else folded away, and no explanations but behind an “i”.
+            page.wait_for_timeout(800)
+            page.evaluate('''async () => { const { q } = DM.Math, r = new DM.Takes.Recorder(DM.App.skel, { source: 'bvh' });
+                for (let i = 0; i <= 300; i++) { const p = DM.Moves.pose(DM.Moves.get('test.robot'), i / 15); p.root[0] += i / 300; p.rot.hips = q.mul(q.axisAngle([0, 1, 0], i / 190), p.rot.hips || q.ident()); r.add(i / 30, p, []); }
+                await DM.Takes.save(r.toTake('Turning'));
+                await DM.MoveMaker.open((await DM.Takes.list())[0]); }''')
+            page.wait_for_timeout(900)
+            page.screenshot(path=os.path.join(OUT, f'{name}-closed.png'))
+            how = "(() => { const m = DM.MoveMaker.state(), a = m.shaped.real(0).root, z = m.shaped.real(m.beats - 1e-4).root; return [m.repeats, !!m.path.join, Math.hypot(z[0] - a[0], z[2] - a[2]) < 0.02]; })()"
+            loop = [page.evaluate(how)]
+            looks = page.evaluate("[document.querySelectorAll('#sheet-body .hint').length, [...document.querySelectorAll('#sheet-body .fold-btn')].map((b) => b.textContent).join(), document.querySelectorAll('#sheet-body .fold.open').length]")
+            page.click('#maker-loop .info')
+            page.wait_for_timeout(200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-about.png'))
+            about = [page.locator('.ask h2').inner_text(), page.evaluate(how)[0]] # asking about it doesn't switch it
+            page.locator('.ask .btn').click()
+            page.click('#maker-loop > span')
+            page.wait_for_timeout(300)
+            loop.append(page.evaluate(how))
+            # Kept so when another part of the clip is chosen, and with Undo it is as it was.
+            page.evaluate("DM.UI.fold.open('start'); DM.Sheet.render()")
+            for _ in range(8):
+                page.get_by_label('One frame later').click()
+            page.wait_for_timeout(700)
+            loop.append(page.evaluate(how))
+            page.locator('.fold-btn', has_text='Loop options').click()
+            page.wait_for_timeout(600)
+            page.screenshot(path=os.path.join(OUT, f'{name}-options.png'))
+            opened = page.evaluate("document.querySelectorAll('[data-fold=loop] .fold-body .info').length")
+            page.click('#maker-loop > span')
+            page.wait_for_timeout(700)
+            loop.append(page.evaluate(how))
+            filmed = page.evaluate("DM.PathShape.changed(DM.MoveMaker.state().path)")
+            page.evaluate("DM.Undo.undo()")
+            page.wait_for_timeout(300)
+            loop.append(page.evaluate(how))
+            print(f'{name}: looping ->', loop, looks, about, opened, filmed)
+            on, off = [True, True, True], [False, False, False]
+            if loop != [off, on, on, off, on] or looks != [0, 'Speed options,Start options,Path options', 0] or about != ['Loop', False] or opened != 3 or filmed:
+                problems.append(f'{name}: the Loop switch or what is folded away wrong')
+            page.evaluate("DM.Sheet.close()")
+            # Every “i” in the app’s own pages opens its card.
+            for tab in ['moves', 'clips', 'songs', 'lights', 'cameras']:
+                page.evaluate("(t) => DM.Library.open(t)", tab)
+                page.wait_for_timeout(700)
+                page.screenshot(path=os.path.join(OUT, f'{name}-{tab}.png'))
+                n = page.locator('#deck-body .info').count() or page.locator('.deck .info').count()
+                if not n:
+                    problems.append(f'{name}: nothing tells about {tab}')
         if action == 'maker-round':
             # In the Library on its own. Songs: playing and stopping one, and going to another tab, never moves the dancer.
             page.wait_for_timeout(800)
@@ -1032,6 +1087,7 @@ with sync_playwright() as p:
                 for (let i = 0; i <= 300; i++) { const p = DM.Moves.pose(DM.Moves.get('test.robot'), i / 15); p.rot.hips = q.mul(q.axisAngle([0, 1, 0], i / 190), p.rot.hips || q.ident()); r.add(i / 30, p, []); }
                 await DM.Takes.save(r.toTake('Turning'));
                 await DM.MoveMaker.open((await DM.Takes.list()).find((t) => t.name === 'Turning')); DM.MoveMaker.state().bpm = 120; document.querySelector('.maker-speed .btn').click(); }''')
+            page.click('#maker-loop')
             page.wait_for_timeout(600)
             page.locator('#maker-way').scroll_into_view_if_needed()
             lean = "(() => { const m = DM.MoveMaker.state(); return [m.way, Math.sign(m.plan.round.seen), m.blend]; })()"
@@ -1063,6 +1119,7 @@ with sync_playwright() as p:
             taps = [page.evaluate("DM.MoveMaker.state().tapping")]
             page.locator('.tap-pad').click()
             taps.append(page.evaluate("DM.MoveMaker.state().tapping"))
+            page.click('#maker-loop')
             # Joined up: it dances back to where it began; and a longer blend.
             page.click('#maker-play')
             page.locator('#sheet-body .chip', has_text='2 beats').first.scroll_into_view_if_needed()
@@ -1070,12 +1127,14 @@ with sync_playwright() as p:
             page.screenshot(path=os.path.join(OUT, f'{name}-blend.png'))
             page.locator('#sheet-body .chip', has_text='2 beats').first.click()
             far = "(() => { const m = DM.MoveMaker.state(), a = m.shaped.real(0).root, z = m.shaped.real(m.beats - 1e-4).root; return +Math.hypot(z[0] - a[0], z[2] - a[2]).toFixed(1); })()"
-            join = page.get_by_role('button', name='Join the end to the start')
+            join = page.locator('.switch', has_text='Finish where it starts')
+            join.click() # Loop has turned it on
+            page.wait_for_timeout(300)
             round_ = [page.evaluate(far), page.evaluate("DM.MoveMaker.state().blend")]
             join.click()
             page.wait_for_timeout(400)
             page.screenshot(path=os.path.join(OUT, f'{name}-joined.png'))
-            round_ += [page.evaluate(far), join.count()]
+            round_ += [page.evaluate(far), 0]
             page.get_by_role('button', name='Save as a move').click()
             page.locator('.ask input').fill('Round')
             page.locator('.ask .btn.primary').click()
@@ -1198,7 +1257,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(800)
             page.screenshot(path=os.path.join(OUT, f'{name}-open.png'))
             # Where it goes is on the floor, and the dancer goes all the way along it.
-            goes = [page.evaluate("DM.TravelLines.shown()"), page.evaluate('''() => { const m = DM.MoveMaker.state(), step = m.plan.travel.step, r = DM.App.state.routine;
+            goes = [page.evaluate("DM.TravelLines.shown()"), page.evaluate('''() => { const m = DM.MoveMaker.state(), p0 = m.plan(0).root, p1 = m.plan(m.beats).root, step = m.plan.travel ? m.plan.travel.step : [p1[0] - p0[0], p1[2] - p0[2]], r = DM.App.state.routine;
                 const at = (b) => DM.Routines.sample(r, m.songBeat + b).root, a = at(0), z = at(m.beats - 1e-4);
                 return Math.hypot(z[0] - a[0] - step[0], z[2] - a[2] - step[1]) < 0.01; }''')]
             if goes != [1, True]:
@@ -1295,12 +1354,12 @@ with sync_playwright() as p:
                 f('pointerdown', 11, 100); f('pointerdown', 12, 200); f('pointermove', 12, 220); f('pointerup', 12, 220); f('pointerup', 11, 100); }''')
             made.append(page.evaluate("DM.MoveMaker.state().bpm"))
             # The speed: bigger is faster, a little at a time, and never more beats than the clip has. Then on the spot.
-            speeds = page.locator('#sheet-body .maker-speed + .field .chip')
+            speeds = page.locator('#sheet-body .field:has(#maker-speed) .chip')
             speeds.filter(has_text='½×').first.click()
             said = [page.locator('#maker-speed').inner_text(), page.evaluate("DM.MoveMaker.state().bpm")]
-            page.locator('.maker-speed').last.scroll_into_view_if_needed()
+            page.locator('#maker-speed').scroll_into_view_if_needed()
             page.screenshot(path=os.path.join(OUT, f'{name}-speed.png'))
-            page.locator('.maker-speed').last.get_by_role('button', name='Faster').click()
+            page.get_by_role('button', name='A bit faster').click()
             said.append(page.locator('#maker-speed').inner_text())
             speeds.filter(has_text='2×').last.click()
             said += [page.locator('#maker-speed').inner_text(), page.evaluate("DM.MoveMaker.state().bpm")]
@@ -1322,6 +1381,8 @@ with sync_playwright() as p:
             page.wait_for_function("DM.Music.looping()", timeout=20000)
             page.wait_for_timeout(2500)
             made.append(page.evaluate("(() => { const m = DM.MoveMaker.state(), s = DM.App.state; return [m.beats, s.beat >= m.songBeat && s.beat < m.songBeat + 4, m.songBeat]; })()"))
+            page.click('#maker-loop > span') # looped, but going on from where it ends
+            page.locator('.switch > span', has_text='Finish where it starts').click()
             page.get_by_role('button', name='Save as a move').click()
             page.keyboard.type('My robot')
             page.keyboard.press('Enter')
@@ -2506,7 +2567,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(400)
             page.evaluate("DM.App.lighting.ambient = 0.31; DM.App.lightingChanged()")
             lit = [two[3:], page.evaluate(amb, two[1]), page.evaluate(amb, two[2])]
-            page.get_by_label('New routines start with this').check(force=True)
+            page.get_by_role('checkbox', name='New routines start with this').check(force=True)
             lit.append(page.evaluate("(() => { const r = DM.Routines.create('Third', null); const is = r.look; DM.Routines.remove(r.id); return DM.Lights.get(is).name; })()"))
             page.screenshot(path=os.path.join(OUT, f'{name}-lights.png'))
             page.locator('.btn-row').get_by_role('button', name='Bright').click()
@@ -2737,7 +2798,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(700)
             page.locator('.take-row .row-trail .btn').first.click()
             page.wait_for_timeout(900)
-            page.get_by_role('button', name='Fix the head').click()
+            page.get_by_role('button', name='Fix the head', exact=True).click()
             page.wait_for_timeout(700)
             fixed = page.evaluate("async (id) => { const t = await DM.Takes.get(id); return [t.head, t.poses.every(Number.isFinite), document.querySelectorAll('.sheet button').length > 0 && ![...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Fix the head')]; }", take_id)
             print(f'{name}: fix the head ->', fixed)

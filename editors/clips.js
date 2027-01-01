@@ -188,13 +188,11 @@
             if (DM.Music) DM.Music.setRate(App.state.speed);
           }, 'Speed'),
           ...(keep ? [keep] : []),
-          toggle('Mirror (swap left and right)', App.state.mirror, (on) => App.setMirror(on))
+          DM.UI.about(toggle('Mirror', App.state.mirror, (on) => App.setMirror(on)), 'flip')
         );
         b.append(button('Make a move', 'btn primary wide', () => DM.MoveMaker.open(t), 'scissors'));
         if (App.alone()) b.append(button('Make a routine with it', 'btn wide', () => newDance(t), 'plus'));
         else b.append(button('Add to my routine', 'btn wide', () => addToRoutine(t), 'plus'));
-        if ((t.roam ?? 1) !== 1) b.append(section('Its movement'), el('p', 'hint', 'This clip was kept nearer the middle, which makes the feet slide.'), button('Back to how it was filmed', 'btn wide', () => redo(t, { asFilmed: true }), 'refresh'));
-        if ((t.speed || 1) !== 1) b.append(section('Its speed'), el('p', 'hint', `Kept at ${Math.round(t.speed * 100)}% of the speed it came at.`), button('Back to how it came', 'btn wide', () => redo(t, { speed: 1 }), 'refresh'));
         b.append(section('This clip'));
         const r = el('div', 'btn-row');
         r.style.marginTop = '0';
@@ -217,40 +215,46 @@
           }, 'trash')
         );
         b.append(r);
-        // Filmed before the head was tracked properly.
-        if (/^(live|video|multi)$/.test(t.source) && (t.head || 1) < 2) {
-          const fix = button('Fix the head', 'btn wide', async () => {
-            const take = await DM.Takes.get(t.id);
-            if (!take) return;
-            const done = DM.VideoProcess.redoHead(take, App.skel);
-            await DM.Takes.save(done);
-            t.head = 2;
-            App.state.clip = done;
-            App.emit('takes');
-            note.textContent = 'Done. It has changed wherever this clip is used.';
-            fix.remove();
-          }, 'wand');
-          const note = el('p', 'hint', 'This clip was made before heads were tracked properly. This works out just the head again.');
-          b.append(note, fix);
-        }
-        if (v) {
-          b.append(section('Its video'), el('p', 'hint', `The video it was made from is kept (${mb(v.size)}), so it can be processed again with today’s settings.`));
-          const extra = el('div', 'take-extra btn-row');
-          extra.append(
-            button('Process again', 'btn', async () => {
-              DM.Sheet.close();
-              const full = await DM.Takes.getVideo(v.id);
-              if (full) Capture().processVideo(full.blob, t.name, { videoId: v.id });
-            }, 'refresh'),
-            button('Delete the video', 'btn', async () => {
-              if (!(await DM.Ask.sure('Delete the video?', { text: 'The clip made from it is kept, but it can’t be processed again.', yes: 'Delete' }))) return;
-              await DM.Takes.removeVideo(v.id);
-              DM.Sheet.close();
+        const old = /^(live|video|multi)$/.test(t.source) && (t.head || 1) < 2;
+        if (v || old || (t.roam ?? 1) !== 1 || (t.speed || 1) !== 1) b.append(DM.UI.fold('take', 'Clip options', (box) => {
+          if ((t.roam ?? 1) !== 1) box.append(section('Its movement'), el('p', 'hint', 'This clip was kept nearer the middle, which makes the feet slide.'), button('Back to how it was filmed', 'btn wide', () => redo(t, { asFilmed: true }), 'refresh'));
+          if ((t.speed || 1) !== 1) box.append(section('Its speed'), el('p', 'hint', `Kept at ${Math.round(t.speed * 100)}% of the speed it came at.`), button('Back to how it came', 'btn wide', () => redo(t, { speed: 1 }), 'refresh'));
+          // Filmed before the head was tracked properly.
+          if (/^(live|video|multi)$/.test(t.source) && (t.head || 1) < 2) {
+            const fix = button('Fix the head', 'btn wide', async () => {
+              const take = await DM.Takes.get(t.id);
+              if (!take) return;
+              const done = DM.VideoProcess.redoHead(take, App.skel);
+              await DM.Takes.save(done);
+              t.head = 2;
+              App.state.clip = done;
               App.emit('takes');
-            }, 'trash')
-          );
-          b.append(extra);
-        }
+              note.textContent = 'Done. It has changed wherever this clip is used.';
+              row.remove();
+            }, 'wand');
+            const note = el('p', 'hint');
+            const row = DM.UI.about(fix, 'head');
+            box.append(row, note);
+          }
+          if (v) {
+            box.append(DM.UI.about(section(`Its video (${mb(v.size)})`), 'video'));
+            const extra = el('div', 'take-extra btn-row');
+            extra.append(
+              button('Process again', 'btn', async () => {
+                DM.Sheet.close();
+                const full = await DM.Takes.getVideo(v.id);
+                if (full) Capture().processVideo(full.blob, t.name, { videoId: v.id });
+              }, 'refresh'),
+              button('Delete the video', 'btn', async () => {
+                if (!(await DM.Ask.sure('Delete the video?', { text: 'The clip made from it is kept, but it can’t be processed again.', yes: 'Delete' }))) return;
+                await DM.Takes.removeVideo(v.id);
+                DM.Sheet.close();
+                App.emit('takes');
+              }, 'trash')
+            );
+            box.append(extra);
+          }
+        }));
         fillScrub();
       },
     });
@@ -278,16 +282,15 @@
       title: v.name,
       sub: `Video · not processed yet · ${mb(v.size)}`,
       icon: 'film',
+      about: 'process',
       render(b) {
         b.append(
-          el('p', 'hint', 'Processing tracks every frame carefully and turns the video into a clip. It takes a minute or two.'),
           ...(v.pair
             ? [
-                button('Put both views together', 'btn primary wide', () => {
+                DM.UI.about(button('Put both views together', 'btn primary wide', () => {
                   DM.Sheet.close();
                   Capture().processPair(v.pair.id, { name: v.name.replace(/ \(second camera\)$/, '') });
-                }, 'wand'),
-                el('p', 'hint', 'Filmed by two phones: putting both views together gives a truer clip (it takes about twice as long). Or process just this one:'),
+                }, 'wand'), 'both'),
               ]
             : []),
           button(v.pair ? 'Process this view only' : 'Process it now', v.pair ? 'btn wide' : 'btn primary wide', async () => {

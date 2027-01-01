@@ -9,7 +9,7 @@
   const DM = window.DM;
   const App = DM.App;
   if (!App || !DM.UI) return;
-  const { el, button, iconButton, section, chips, toggle } = DM.UI;
+  const { el, button, iconButton, chips, toggle, about, fold } = DM.UI;
   const LENGTHS = [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars'], [32, '8 bars']];
   const DRAFT = 'move-draft';
   const SIDE = 0.1; // of the strip, each side of the move
@@ -47,9 +47,37 @@
     const { travel } = m.plan;
     const as = (shape, base) => DM.PathShape.loop({ pose: m.plan, beats: m.beats, hold: !m.repeats, step: travel && travel.step, turn: travel ? travel.turn : 0, blend: m.blend }, shape, base);
     m.shaped = as(m.path, under);
+    // Looped on one spot: kept so, whatever changes under it. (Not while it is so already: its ends keep their handles.)
+    if (joined() && apart() > 0.001) {
+      DM.PathShape.join(m.path.points, m.shaped.base);
+      m.shaped = as(m.path, m.shaped.base);
+    }
     const changedIt = !!pathOf();
     DM.TravelLines.move({ colour: '#38bdf8', beats: m.beats, at: m.shaped.line, even: true, was: changedIt ? m.shaped.base.path : null });
     if (m.pathBtns) m.pathBtns();
+  }
+  const joined = () => m.repeats && !!m.path.join;
+  const apart = () => Math.hypot(...[0, 1].map((k) => m.shaped.path(m.beats)[k] - m.shaped.path(0)[k]));
+  function setJoin(on) {
+    if (on) {
+      m.path.join = true;
+      return;
+    }
+    if (!m.path.join) return;
+    delete m.path.join;
+    const l = m.path.points;
+    l[l.length - 1] = { b: m.beats, d: [0, 0] };
+    delete l[0].s;
+    DM.PathShape.follow(l);
+  }
+  // Everything a clean loop needs, or none of it: danced once, as it was filmed.
+  function setLoop(on) {
+    m.repeats = on;
+    setJoin(on);
+    if (on) Object.assign(m, { blend: 2, way: null });
+    DM.PathTool.choose(-1);
+    changed();
+    DM.Sheet.render();
   }
   // The dancer at a point of the path, still.
   function lookAt(b) {
@@ -445,7 +473,7 @@
     if (!m.tempoEl) return;
     const v = speed();
     DM.UI.setText(m.tempoEl, `${Number(v.toFixed(2))}×`);
-    DM.UI.setText(m.tempoHint, `${m.known} The dancing in the clip is at ${Math.round(m.bpm * 10) / 10} beats a minute${m.song ? `, “${m.song.name}” at ${Math.round(m.song.bpm * 10) / 10}` : ''}.`.trim());
+    m.tempoSays = () => `${m.known} The dancing in the clip is at ${Math.round(m.bpm * 10) / 10} beats a minute${m.song ? `, “${m.song.name}” at ${Math.round(m.song.bpm * 10) / 10}` : ''}.`.trim();
     m.speeds.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', Math.abs(Number(c.dataset.v) - v) < 0.005));
   }
   // The lengths the clip has room for at this speed.
@@ -460,7 +488,7 @@
       else showStart();
     });
     m.lengthEl.replaceWith(next);
-    if (m.showRound) m.showRound();
+    if (m.showBlend) m.showBlend();
     m.lengthEl = next;
   }
 
@@ -487,7 +515,7 @@
       known: filmedTo ? `Filmed to “${filmedTo.name}”, so its tempo is known.` : 'This is a guess: if the steps miss the beat, tap along.',
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
       lock: !!filmedTo,
-      start: 0, beats: 8, repeats: true, blend: 2, way: null, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
+      start: 0, beats: 8, repeats: false, blend: 2, way: null, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
       n: ++opened, playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
     };
     // A guess can be half or double: the one nearest the clip's own speed.
@@ -531,7 +559,6 @@
     m.strip = el('div');
     m.strip.append(canvas);
     touch(canvas, DM.UI.arm(canvas, m.strip, RULER));
-    m.opened = JSON.stringify(now());
     m.playBtn = iconButton('play', 'Play', () => (m.playing ? pause() : playOn()), 'btn round primary');
     m.playBtn.id = 'maker-play';
     m.startEl = el('span', 'maker-start');
@@ -547,6 +574,8 @@
     DM.MoveMaker.draft = { id: DRAFT, name: 'New move', beats: 1e9, colour: '#38bdf8', hold: true, make: (b) => Object.assign(travelled(b % m.beats), { air: 0, absolute: true }) };
     DM.Moves.setDraft(DM.MoveMaker.draft);
     changed();
+    if (kept && kept.path && m.repeats && apart() < 0.01) m.path.join = true; // joined before that was kept with it
+    m.opened = JSON.stringify(now());
 
     DM.Sheet.open({
       id: 'make-move',
@@ -566,7 +595,7 @@
       filmed: (b) => m.shaped.base.path(b),
       line: (b) => m.shaped.line(b),
       path: (b) => m.shaped.path(b),
-      fixed: (i) => i === 0,
+      fixed: (i) => i === 0 || (joined() && i === m.path.points.length - 1),
       // A repeating one comes back to how it faced by its end, so it isn't turned there.
       facing: (b) => (m.repeats && b > m.beats - 0.5 ? null : m.shaped.facing(m.shaped.beatAt(b))),
       turn(b, by) {
@@ -597,88 +626,141 @@
     m.songBeat = Math.max(0, Math.min(m.songBeat, Math.floor(last / 4) * 4));
   }
 
+  // ---- What is on the sheet. In view: what most moves need. The rest is folded away under its name (DM.UI.fold), and what
+  // things do is behind their “i” (editors/help.js).
+  function renderLoop(b) {
+    const loop = about(toggle('Loop', m.repeats, setLoop), 'loop');
+    loop.id = 'maker-loop';
+    b.append(loop);
+    m.showBlend = m.showWay = null;
+    if (!m.repeats) return;
+    b.append(fold('loop', 'Loop options', (box) => {
+      if (!m.record) { // without its clip it's blended already: what came after isn't in it
+        const blend = el('div');
+        m.showBlend = () => {
+          const all = [0.5, 1, 2, 4].filter((n) => n <= m.beats / 2);
+          blend.replaceChildren(about(chips('Blend', all.map((n) => [n, n === 0.5 ? '½ beat' : n === 1 ? '1 beat' : `${n} beats`]), DM.ClipMove.leadOf(m.beats, m.blend), (v) => {
+            m.blend = Number(v);
+            changed();
+          }), 'blend'));
+        };
+        m.showBlend();
+        // Which way to turn, when it doesn't end facing as it starts.
+        const way = el('div');
+        way.id = 'maker-way';
+        m.showWay = () => {
+          const { short = 0 } = m.plan.round || {};
+          const key = Math.abs(short) > 0.25 ? String(m.way) : '';
+          if (way.dataset.key === key) return;
+          way.dataset.key = key;
+          way.replaceChildren(...(!key ? [] : [about(chips('Turn back', [['best', 'Best way'], ['left', 'Left'], ['right', 'Right']], m.way || 'best', (v) => {
+            m.way = v === 'best' ? null : v;
+            changed();
+          }), 'way', () => {
+            const seen = Math.round(((m.plan.round || {}).seen * 180) / Math.PI / 5) * 5;
+            return `Now: ${Math.abs(seen)}° to the ${seen > 0 ? 'right' : 'left'}.`;
+          })]));
+        };
+        m.showWay();
+        box.append(blend, way);
+      }
+      box.append(about(toggle('Finish where it starts', joined(), (on) => {
+        setJoin(on);
+        DM.PathTool.choose(-1);
+        changed();
+      }), 'join'));
+    }));
+  }
+
+  function renderSpeed(b) {
+    m.speeds = about(chips('Speed', SPEEDS, 0, (v) => setSpeed(Number(v))), m.record ? 'speed-alone' : 'speed');
+    m.tempoEl = el('span', 'field-value');
+    m.tempoEl.id = 'maker-speed';
+    m.speeds.querySelector('.info').before(m.tempoEl);
+    m.lockEl = null;
+    b.append(m.speeds, fold('speed', 'Speed options', (box) => {
+      const line = el('div', 'maker-speed');
+      const by = (d) => () => setSpeed(Math.max(0.25, Math.min(4, Math.round((speed() + d) * 100) / 100)));
+      line.append(button('A bit slower', 'btn', by(-0.02)), button('A bit faster', 'btn', by(0.02)));
+      box.append(line);
+      if (!m.record) { // a move is on the beat already
+        const taps = el('div', 'tap-row');
+        taps.append(m.pad);
+        box.append(about(DM.UI.section('Match the beat'), 'beat', () => m.tempoSays()), taps);
+      }
+      m.lockEl = about(toggle('Slide by whole beats', m.lock, (on) => {
+        m.lock = on;
+        settle();
+        changed();
+      }), 'lock');
+      box.append(m.lockEl);
+      m.showLock();
+      if (m.songs.length > 1) box.append(chips('Try it with', m.songs.map((s) => [s.id, s.name]), m.song && m.song.id, trySong));
+    }));
+    showTempo();
+  }
+  function trySong(id) {
+    const was = songBpm();
+    m.song = m.songs.find((s) => s.id === id);
+    if (m.record) {
+      // A move goes as fast as its song.
+      const k = songBpm() / was;
+      m.take = DM.ClipMove.asTake(m.record, songBpm());
+      m.activity = DM.ClipMove.activity(m.take);
+      m.start /= k;
+      m.bpm *= k;
+    }
+    placeMusic();
+    setBpm(m.bpm);
+    play();
+  }
+
+  function renderStart(b) {
+    const centre = about(toggle('Start in the middle', m.centre, (on) => {
+      m.centre = on;
+      changed();
+    }), 'centre');
+    centre.id = 'maker-centre';
+    b.append(centre, fold('start', 'Start options', (box) => {
+      const start = el('div', 'maker-speed');
+      start.append(iconButton('prev', 'One frame earlier', () => step(-1), 'btn'), m.startEl, iconButton('next', 'One frame later', () => step(1), 'btn'));
+      box.append(about(DM.UI.section('Start frame'), 'frame'), start);
+    }));
+  }
+
   // Where it goes: changed on the floor itself (editors/path-tool.js); here is what goes with it.
   function renderPath(b) {
-    const box = el('div');
-    b.append(section('Path'), el('p', 'hint', 'Tap a big dot on the floor, then drag it to change where the move goes. It has handles, and an arrow that turns the dancer. With one chosen, tap the line for another dot.'), box);
+    const dot = el('div');
+    let back = null;
     m.pathBtns = () => {
       const i = DM.PathTool.chosen();
-      const l = m.path.points;
-      const open = m.repeats && Math.hypot(...[0, 1].map((k) => m.shaped.path(m.beats)[k] - m.shaped.path(0)[k])) > 0.01;
-      const key = `${open} ${i > 0 && i < l.length - 1} ${!!pathOf()}`;
-      if (box.dataset.key === key) return;
-      box.dataset.key = key;
-      const r = el('div', 'btn-row');
-      if (i > 0 && i < m.path.points.length - 1) r.append(button('Remove this dot', 'btn', () => DM.PathTool.remove(), 'trash'));
-      if (open) r.append(button('Join the end to the start', 'btn', () => {
-        DM.PathShape.join(m.path.points, m.shaped.base);
-        DM.PathTool.choose(-1);
-        reshape(m.shaped.base);
-      }, 'reset'));
-      if (pathOf()) r.append(button('Back to as filmed', 'btn', () => {
+      const mid = i > 0 && i < m.path.points.length - 1;
+      if (back) back.hidden = !pathOf();
+      if (dot.dataset.on === String(mid)) return;
+      dot.dataset.on = mid;
+      dot.replaceChildren(...(mid ? [button('Remove this dot', 'btn wide', () => DM.PathTool.remove(), 'trash')] : []));
+    };
+    b.append(dot, fold('path', 'Path options', (box) => {
+      back = button('Back to as filmed', 'btn wide', () => {
         m.path = { ...DM.PathShape.fresh(m.beats), feet: m.path.feet };
         DM.PathTool.choose(-1);
         reshape(m.shaped.base);
         DM.Sheet.render();
-      }, 'refresh'));
-      box.replaceChildren(...(r.children.length ? [r] : []));
-    };
-    m.pathBtns();
-    b.append(
-      toggle('Turn with the path', !!m.path.along, (on) => {
-        m.path.along = on;
-        reshape(m.shaped.base);
-      }),
-      toggle('Keep the feet on the floor', m.path.feet !== false, (on) => {
-        m.path.feet = on ? undefined : false;
-        reshape(m.shaped.base);
-      })
-    );
-  }
-
-  // Danced again and again: how its end turns into its start.
-  function renderRound(b) {
-    const box = el('div');
-    // Which way to turn, when it doesn't end facing as it starts.
-    const way = el('div');
-    way.id = 'maker-way';
-    m.showWay = () => {
-      const { short = 0, seen = 0 } = m.plan.round || {};
-      const key = Math.abs(short) > 0.25 ? `${m.way} ${Math.round((seen * 180) / Math.PI / 5) * 5}` : '';
-      if (way.dataset.key === key) return;
-      way.dataset.key = key;
-      if (!key) return way.replaceChildren();
-      const to = `${Math.abs(Number(key.split(' ')[1]))}° to the ${Number(key.split(' ')[1]) > 0 ? 'right' : 'left'}`;
-      way.replaceChildren(
-        chips('Turn round to the start', [['best', 'Best way'], ['left', 'Left'], ['right', 'Right']], m.way || 'best', (v) => {
-          m.way = v === 'best' ? null : v;
-          changed();
-        }),
-        el('p', 'hint', `It ends facing another way than it starts. As it blends, the dancer turns ${to}. “Best way” changes the dancing least.`)
-      );
-    };
-    const show = () => {
-      box.replaceChildren();
-      if (!m.repeats) return;
-      if (m.record) return; // it's blended already: what came after isn't in it
-      const all = [0.5, 1, 2, 4].filter((n) => n <= m.beats / 2);
+      }, 'refresh');
       box.append(
-        chips('Blend the end into the start', all.map((n) => [n, n === 0.5 ? '½ beat' : n === 1 ? '1 beat' : `${n} beats`]), DM.ClipMove.leadOf(m.beats, m.blend), (v) => {
-          m.blend = Number(v);
-          changed();
-        }),
-        el('p', 'hint', 'The light part at the end of the clip: there, the dancer comes round to how the move starts. Longer is gentler. To dance back to where it began too: “Join the end to the start”, under Path.'),
-        way
+        about(toggle('Turn with the path', !!m.path.along, (on) => {
+          m.path.along = on;
+          reshape(m.shaped.base);
+        }), 'along'),
+        about(toggle('Keep the feet on the floor', m.path.feet !== false, (on) => {
+          m.path.feet = on ? undefined : false;
+          reshape(m.shaped.base);
+        }), 'feet'),
+        back
       );
-      m.showWay();
-    };
-    m.showRound = show;
-    b.append(section('Going round'), toggle('Repeats', m.repeats, (on) => {
-      m.repeats = on;
-      changed();
-      show();
-    }), el('p', 'hint', 'Turn this off for an ending: it’s danced once and holds its last pose.'), box);
-    show();
+      m.pathBtns();
+    }, { about: 'path' }));
+    m.pathBtns();
   }
 
   function render(b) {
@@ -686,7 +768,6 @@
     line.append(m.playBtn, button(m.edits ? 'Save' : 'Save as a move', 'btn primary', m.edits ? saveEdit : save, 'check'));
     // One track at a time in the same place: the clip, turning, and speed along the path.
     const slot = el('div', 'maker-slot');
-    const hint = el('p', 'hint');
     const showTrack = (v) => {
       m.slot = v;
       if (v === 'clip') slot.replaceChildren(m.strip);
@@ -707,73 +788,23 @@
           App.state.beat = m.songBeat + Math.min(m.beats - 0.001, at);
         },
       }).el);
-      hint.textContent = v !== 'clip' ? DM.CurveTrack.KINDS[v].hint : clipHint;
+      tell.replaceChildren(DM.UI.info(v !== 'clip' ? v : m.record ? 'make-move-alone' : 'make-move'));
       draw();
     };
-    const clipHint = (m.record ? 'Drag the white handle to move through the move. This move isn’t joined to a clip, so you have just what’s in it: tap it, then drag it to choose where it starts.' : 'Drag the white handle to move through the move. Tap the clip, then drag it to slide it under the beats, or pinch to stretch it.');
+    const tell = el('span');
     const tabs = DM.UI.seg([['clip', m.record ? 'Move' : 'Clip'], ['turns', 'Rotation'], ['speeds', 'Speed']], m.slot || 'clip', showTrack, 'Track');
     tabs.id = 'maker-tracks';
-    b.append(tabs, slot, line, hint);
+    const top = el('div', 'with-info');
+    top.append(tabs, tell);
+    b.append(top, slot, line);
     showTrack(m.slot || 'clip');
-    const start = el('div', 'maker-speed');
-    start.append(iconButton('prev', 'One frame earlier', () => step(-1), 'btn'), m.startEl, iconButton('next', 'One frame later', () => step(1), 'btn'));
-    const centre = button('Put in the middle, facing front', 'btn wide', () => {
-      m.centre = !m.centre;
-      showCentre();
-      changed();
-    });
-    centre.id = 'maker-centre';
-    const showCentre = () => {
-      centre.classList.toggle('on', m.centre);
-      centre.setAttribute('aria-pressed', m.centre);
-      centre.replaceChildren(DM.Icons.el(m.centre ? 'check' : 'target', 18), el('span', null, m.centre ? 'In the middle, facing front' : 'Put in the middle, facing front'));
-    };
-    showCentre();
-    b.append(section('Start frame'), el('p', 'hint', 'The arrows move it a frame at a time.'), start, centre,
-      el('p', 'hint', 'The line on the floor is where the move goes. There’s a dot every half beat: the further apart, the faster.'));
-    renderPath(b);
-    renderRound(b);
+    renderLoop(b);
     m.lengthEl = el('div');
     b.append(m.lengthEl);
     showLength();
-    m.lockEl = toggle('Slide by whole beats', m.lock, (on) => {
-      m.lock = on;
-      settle();
-      changed();
-    });
-    b.append(m.lockEl);
-    m.showLock();
-
-    b.append(section('Speed of the dancer'));
-    const line2 = el('div', 'maker-speed');
-    m.tempoEl = el('span', 'big-number');
-    m.tempoEl.id = 'maker-speed';
-    const by = (d) => () => setSpeed(Math.max(0.25, Math.min(4, Math.round((speed() + d) * 100) / 100)));
-    line2.append(button('Slower', 'btn', by(-0.02)), m.tempoEl, button('Faster', 'btn', by(0.02)));
-    m.speeds = chips(null, SPEEDS, 0, (v) => setSpeed(Number(v)));
-    b.append(line2, m.speeds, el('p', 'hint', m.record ? '1× is as fast as the move is now.' : '1× is the speed of the clip.'));
-
-    m.tempoHint = el('p', 'hint');
-    const taps = el('div', 'tap-row');
-    taps.append(m.pad);
-    if (!m.record) b.append(section('Match the beat'), m.tempoHint, taps); // a move is on the beat already
-    showTempo();
-
-    if (m.songs.length > 1) b.append(section('More'), chips('Try it with', m.songs.map((s) => [s.id, s.name]), m.song && m.song.id, (id) => {
-      const was = songBpm();
-      m.song = m.songs.find((s) => s.id === id);
-      if (m.record) {
-        // A move goes as fast as its song.
-        const k = songBpm() / was;
-        m.take = DM.ClipMove.asTake(m.record, songBpm());
-        m.activity = DM.ClipMove.activity(m.take);
-        m.start /= k;
-        m.bpm *= k;
-      }
-      placeMusic();
-      setBpm(m.bpm);
-      play();
-    }));
+    renderSpeed(b);
+    renderStart(b);
+    renderPath(b);
     requestAnimationFrame(draw);
   }
 

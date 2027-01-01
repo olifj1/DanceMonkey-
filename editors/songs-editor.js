@@ -130,7 +130,7 @@
     const mine = project && project.songId;
     const top = el('div', 'list');
     const others = el('div', 'list');
-    body.append(section(project ? `${project.name}: its song` : 'Songs'), top);
+    body.append(DM.UI.about(section(project ? `${project.name}: its song` : 'Songs'), 'songs'), top);
     if (project && !songs.some((x) => x.id === mine)) top.append(el('p', 'hint', 'This routine has no song yet: choose one below.'));
     if (songs.some((x) => x.id !== mine)) body.append(section(project ? 'Other songs' : ''), others);
     for (const s of songs) {
@@ -167,7 +167,6 @@
     }
     if (message) body.append(el('p', 'hint info', message));
     message = '';
-    body.append(el('p', 'hint', 'Tap a song to check and fix its beat. Only add music you’re allowed to use: music from Pixabay is free to use in apps.'));
   }
 
   // ---- A song's sheet: check the beat by ear and eye, and fix it -------------------
@@ -179,7 +178,7 @@
     DM.Sheet.open({
       id: 'song',
       title: song.name,
-      sub: song.credit || song.artist || (song.builtIn ? 'Built in' : 'Added from Files'),
+      sub: [fmtBpm(song.bpm), song.credit || song.artist || (song.builtIn ? 'Preset' : 'From Files')].join(' · '),
       icon: 'note',
       onClose: () => {
         openId = null;
@@ -210,87 +209,88 @@
     listen.append(dots, el('div', 'beat-label', playing ? '' : 'Play to see the beat'));
     panel.append(listen, toggle('Click on every beat', clickOn, (on) => (clickOn = on)));
 
-    // Tempo.
-    panel.append(section('Tempo'));
-    const big = el('div', 'big-number');
-    big.append(document.createTextNode(String(Math.round(song.bpm * 100) / 100)), el('small', null, 'BPM'));
-    panel.append(big);
-    const nudge = el('div', 'chips');
-    nudge.style.marginTop = '10px';
-    for (const d of [-1, -0.1, 0.1, 1]) {
-      nudge.append(button(`${d > 0 ? '+' : '−'}${Math.abs(d)}`, 'chip', () => change(song, { bpm: Math.max(40, Math.round((song.bpm + d) * 100) / 100) })));
-    }
-    nudge.append(button('½×', 'chip', () => change(song, { bpm: song.bpm / 2 })), button('2×', 'chip', () => change(song, { bpm: song.bpm * 2 })));
-    panel.append(nudge);
-    const tapRow = el('div', 'tap-row');
-    tapRow.style.marginTop = '10px';
-    const tapBtn = el('button', 'tap-pad', 'Tap along');
-    tapBtn.type = 'button';
-    const useTap = button(tapped ? `Use ${fmtBpm(tapped)}` : 'Use it', 'btn', () => tapped && change(song, { bpm: tapped }));
-    useTap.hidden = !tapped;
-    DM.UI.tapPad(tapBtn, () => performance.now() / 1000, (at) => {
-      const bpm = tapper.tap(at);
-      if (bpm) {
-        tapped = bpm;
-        tapBtn.textContent = `${fmtBpm(bpm)} — keep tapping`;
-        useTap.textContent = `Use ${fmtBpm(bpm)}`;
-        useTap.hidden = false;
+    panel.append(DM.UI.fold('song-beat', 'Beat options', (box) => {
+      // Tempo.
+      box.append(section('Tempo'));
+      const big = el('div', 'big-number');
+      big.append(document.createTextNode(String(Math.round(song.bpm * 100) / 100)), el('small', null, 'BPM'));
+      box.append(big);
+      const nudge = el('div', 'chips');
+      nudge.style.marginTop = '10px';
+      for (const d of [-1, -0.1, 0.1, 1]) {
+        nudge.append(button(`${d > 0 ? '+' : '−'}${Math.abs(d)}`, 'chip', () => change(song, { bpm: Math.max(40, Math.round((song.bpm + d) * 100) / 100) })));
       }
-    });
-    tapRow.append(tapBtn, useTap);
-    panel.append(tapRow);
-
-    // First beat.
-    panel.append(section('First beat'));
-    const first = el('div', 'big-number');
-    first.append(document.createTextNode(song.offset.toFixed(2)), el('small', null, 'seconds in'));
-    panel.append(first);
-    const firstChips = el('div', 'chips');
-    firstChips.style.marginTop = '10px';
-    for (const d of [-0.05, -0.01, 0.01, 0.05]) {
-      firstChips.append(button(`${d > 0 ? '+' : '−'}${Math.abs(d)} s`, 'chip', () => change(song, { offset: Math.max(0, Math.round((song.offset + d) * 1000) / 1000) })));
-    }
-    panel.append(firstChips);
-    const barLen = (4 * 60) / song.bpm;
-    panel.append(
-      button('Tap here on a “1” (the start of a bar)', 'btn wide', () => {
-        if (previewing !== id) {
-          message = 'Play the song first, then tap on a “1”.';
-          DM.Sheet.render();
-          return;
+      nudge.append(button('½×', 'chip', () => change(song, { bpm: song.bpm / 2 })), button('2×', 'chip', () => change(song, { bpm: song.bpm * 2 })));
+      box.append(nudge);
+      const tapRow = el('div', 'tap-row');
+      tapRow.style.marginTop = '10px';
+      const tapBtn = el('button', 'tap-pad', 'Tap along');
+      tapBtn.type = 'button';
+      const useTap = button(tapped ? `Use ${fmtBpm(tapped)}` : 'Use it', 'btn', () => tapped && change(song, { bpm: tapped }));
+      useTap.hidden = !tapped;
+      DM.UI.tapPad(tapBtn, () => performance.now() / 1000, (at) => {
+        const bpm = tapper.tap(at);
+        if (bpm) {
+          tapped = bpm;
+          tapBtn.textContent = `${fmtBpm(bpm)} — keep tapping`;
+          useTap.textContent = `Use ${fmtBpm(bpm)}`;
+          useTap.hidden = false;
         }
-        const t = DM.Music.time();
-        change(song, { offset: Math.round((((t % barLen) + barLen) % barLen) * 1000) / 1000 });
-      }, 'hand')
-    );
+      });
+      tapRow.append(tapBtn, useTap);
+      box.append(tapRow);
+
+      // First beat.
+      box.append(section('First beat'));
+      const first = el('div', 'big-number');
+      first.append(document.createTextNode(song.offset.toFixed(2)), el('small', null, 'seconds in'));
+      box.append(first);
+      const firstChips = el('div', 'chips');
+      firstChips.style.marginTop = '10px';
+      for (const d of [-0.05, -0.01, 0.01, 0.05]) {
+        firstChips.append(button(`${d > 0 ? '+' : '−'}${Math.abs(d)} s`, 'chip', () => change(song, { offset: Math.max(0, Math.round((song.offset + d) * 1000) / 1000) })));
+      }
+      box.append(firstChips);
+      const barLen = (4 * 60) / song.bpm;
+      box.append(
+        button('Tap here on a “1” (the start of a bar)', 'btn wide', () => {
+          if (previewing !== id) {
+            message = 'Play the song first, then tap on a “1”.';
+            DM.Sheet.render();
+            return;
+          }
+          const t = DM.Music.time();
+          change(song, { offset: Math.round((((t % barLen) + barLen) % barLen) * 1000) / 1000 });
+        }, 'hand')
+      );
+      // Find it again, or back to how it came.
+      box.append(
+        button('Find the beat again', 'btn wide', async (e) => {
+          e.currentTarget.lastChild.textContent = 'Finding the beat…';
+          try {
+            const found = await DM.Songs.analyse(await DM.Songs.blobOf(song));
+            message = `Found ${fmtBpm(found.bpm)}${found.confidence < 0.4 ? ' (not sure — check it by ear)' : ''}.`;
+            await change(song, { bpm: found.bpm, offset: found.offset });
+          } catch (err) {
+            message = `Couldn’t find the beat: ${err.message || err}`;
+            DM.Sheet.render();
+          }
+        }, 'waveform')
+      );
+      if (song.builtIn && song.edited) {
+        box.append(
+          button('Put the beat back to how it came', 'btn wide', async () => {
+            await DM.Songs.resetBuiltIn(song.id);
+            if (App.state.songId === song.id) await App.refreshSong();
+            App.emit('songs');
+            openSong(id);
+          }, 'reset')
+        );
+      }
+    }, { about: 'song-beat' }));
     if (message) panel.append(el('p', 'hint', message));
     message = '';
 
-    // Find again, reset, rename, delete.
-    panel.append(section('More'));
-    panel.append(
-      button('Find the beat again', 'btn wide', async (e) => {
-        e.currentTarget.lastChild.textContent = 'Finding the beat…';
-        try {
-          const found = await DM.Songs.analyse(await DM.Songs.blobOf(song));
-          message = `Found ${fmtBpm(found.bpm)}${found.confidence < 0.4 ? ' (not sure — check it by ear)' : ''}.`;
-          await change(song, { bpm: found.bpm, offset: found.offset });
-        } catch (err) {
-          message = `Couldn’t find the beat: ${err.message || err}`;
-          DM.Sheet.render();
-        }
-      }, 'waveform')
-    );
-    if (song.builtIn && song.edited) {
-      panel.append(
-        button('Put the beat back to how it came', 'btn wide', async () => {
-          await DM.Songs.resetBuiltIn(song.id);
-          if (App.state.songId === song.id) await App.refreshSong();
-          App.emit('songs');
-          openSong(id);
-        }, 'reset')
-      );
-    }
     if (!song.builtIn) {
       panel.append(
         button('Rename', 'btn wide', async () => {

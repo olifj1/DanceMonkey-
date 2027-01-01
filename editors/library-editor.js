@@ -113,19 +113,20 @@
         stopEditing();
         DM.Editors.render();
       }, 'check'));
-      body.append(top, el('p', 'hint', used > 1 ? `Used in ${DM.LightCards.many(used)}: they all change.` : 'Every routine that uses these lights changes too.'));
+      body.append(top);
+      if (used) body.append(el('p', 'hint', `Used in ${DM.LightCards.many(used)}: ${used > 1 ? 'they all change' : 'it changes too'}.`));
       DM.LightingEditor.lamps(body);
       return;
     }
     const menu = (id) => DM.LightCards.menu(id, { done: again, edit: () => editLight(id) });
     // Above the pictures, so it is in view however many there are.
     const more = el('div', 'btn-row lights-top');
-    more.append(button('Edit', 'btn primary', () => editLight(light), 'sliders'), button(l.name, 'btn', () => menu(light), 'more'));
+    more.append(button('Edit', 'btn primary', () => editLight(light), 'sliders'), button(l.name, 'btn', () => menu(light), 'more'), DM.UI.info('lights'));
     body.append(
       more,
       DM.LightCards.grid({ on: light, pick: again, hold: menu }),
       el('p', 'hint', `${l.builtIn ? 'Preset. ' : l.app ? 'Preset, changed by you. ' : ''}${used ? `Used in ${DM.LightCards.many(used)}.` : 'None of your routines use it yet.'}`),
-      DM.UI.toggle('New routines start with this', DM.Lights.base() === light, (on) => DM.Lights.setBase(on ? light : DM.Lights.FIRST))
+      DM.UI.about(DM.UI.toggle('New routines start with this', DM.Lights.base() === light, (on) => DM.Lights.setBase(on ? light : DM.Lights.FIRST)), 'new-lights')
     );
   }
 
@@ -150,8 +151,7 @@
     DM.Cam.preview(shot);
     const menu = (id) => DM.ShotCards.menu(id, { done: lookAgain });
     body.append(
-      button('Save the view I see now', 'btn primary wide cam-new', newShot, 'camera'),
-      el('p', 'hint', 'Move the picture with your fingers: one to turn, two to zoom and slide.'),
+      DM.UI.about(button('Save the view I see now', 'btn primary wide cam-new', newShot, 'camera'), 'cameras'),
       DM.ShotCards.grid({ on: shot, pick: lookAgain, hold: menu })
     );
     const more = el('div', 'btn-row');
@@ -162,11 +162,11 @@
       lookAgain(shot);
     }, 'check'));
     body.append(more);
-    if (!s.builtIn) body.append(DM.UI.chips('How it moves', S.HOW, s.how, (how) => {
+    if (!s.builtIn) body.append(DM.UI.about(DM.UI.chips('How it moves', S.HOW, s.how, (how) => {
       S.change(shot, { how });
       DM.Cam.preview(null);
       lookAgain(shot);
-    }));
+    }), 'cam-how'));
   }
 
   // Undo: the player's own cameras; the light being changed by itself.
@@ -198,12 +198,12 @@
       if (tab === 'moves') {
         const mine = DM.MyMoves.list().filter((m) => m.mine);
         const on = mine.find((m) => m.id === DM.MovePicker.playing());
-        if (on) {
-          const more = el('div', 'btn-row lights-top');
-          more.append(button('Edit', 'btn primary', () => DM.MovePicker.edit(on.id), 'sliders'), button(on.name, 'btn', () => DM.MovePicker.menu(on.id), 'more'));
-          body.append(more);
-        } else if (mine.length) body.append(el('p', 'hint', 'Tap one of your moves to watch it, or to edit it.'));
-        else body.append(el('p', 'hint', 'Make your own from a clip: open one in Clips, then “Make a move”.'));
+        const top = el('div', 'btn-row lights-top');
+        if (on) top.append(button('Edit', 'btn primary', () => DM.MovePicker.edit(on.id), 'sliders'), button(on.name, 'btn', () => DM.MovePicker.menu(on.id), 'more'));
+        else top.append(el('strong', null, 'Moves'));
+        top.append(DM.UI.info('moves'));
+        body.append(top);
+        if (!mine.length) body.append(el('p', 'hint', 'To make your own, open a clip in Clips and tap “Make a move”.'));
         body.append(DM.MovePicker.tiles(DM.MovePicker.playing(), (m) => {
           DM.MovePicker.play(m.id);
           const top = body.scrollTop;
@@ -224,7 +224,9 @@
         DM.SongsPanel.render(body);
         return;
       }
-      body.append(...DM.CaptureEditor.progress(), DM.Clips.node, el('p', 'hint', 'Import takes videos of someone dancing, which are tracked frame by frame, and mocap files (.bvh).'));
+      const top = el('div', 'btn-row lights-top');
+      top.append(el('strong', null, 'Clips'), DM.UI.info('clips'));
+      body.append(...DM.CaptureEditor.progress(), top, DM.Clips.node);
       DM.Clips.refresh();
     },
     leave() {

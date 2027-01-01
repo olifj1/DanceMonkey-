@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.67.0 — 1 January 2027 (simple first, the rest when you look for it)
+- **Loop:** one switch in *Make a move* that turns on everything a clean loop needs: the end blends into the start, the dancer turns back the best way and finishes where they began. It stays so when you slide the clip. *Loop options* has each of them by itself.
+- **New moves start with Loop off:** danced once, just as filmed. Moves made before keep what they had.
+- **Explanations are behind an “i”**, in a card that looks the same everywhere. They are gone from the pages themselves.
+- **More to choose is folded away by name**, and stays open once opened: *Speed*, *Start* and *Path options* for a move; *Path options* for a move in a routine; *Clip* and *Tracking options* in Capture's settings; *Beat options* for a song; *Light* and *Position options* for lights; *Position options* for clothes; *Clip options* for a clip.
+
 ## 0.66.0 — 1 January 2027 (moves that go round smoothly)
 - **No more flick or snap where a move goes round.** The end used to be mixed with another bit of the clip, and an arm, a leg or the whole dancer could turn over the wrong way. Now the real ending stays and comes round to the start little by little.
 - **Feet** that are on the floor stay there through the blend and across the join. Knees never bend backwards.

@@ -160,6 +160,7 @@
       if (!spec || spec.id !== s.id) sheetBody.replaceChildren(); // from its top, not where the last one was scrolled to
       spec = s;
       Sheet.setTitle(s.title, s.sub);
+      aboutIt.replaceChildren(...(s.about ? [DM.UI.info(s.about)] : []));
       sheetIcon.replaceChildren();
       if (s.swatch) {
         const sw = el('span', 'swatch');
@@ -203,6 +204,8 @@
   };
   $('sheet-close').addEventListener('click', () => Sheet.leave(Sheet.close));
   $('sheet-close').before(DM.Undo.buttons());
+  const aboutIt = el('span', 'sheet-about');
+  sheetEl.querySelector('.sheet-head .undo').before(aboutIt);
   peek.addEventListener('click', () => Sheet.leave(Sheet.close));
   // Swipe right on the sheet's header (or the strip) to slide back.
   (function swipeBack() {

@@ -29,6 +29,7 @@ const at = (beat, l) => {
   return `${w.prev ? w.prev.id : '-'}>${w.block ? w.block.id : '-'} ${w.t.toFixed(2)}`;
 };
 const l = [b('a', 4, 4, 2), b('b', 8, 4, 0), b('c', 16, 4, 1)];
+check('before the first beat of the song: what is there at that beat', C.at([{ id: 'z', beat: 0, beats: 4, fade: 0 }], -1).index === 0);
 check('before the first', at(1, l) === '->- 1.00');
 check('coming in from a gap', at(5, l) === '->a 0.50', at(5, l));
 check('a straight cut', at(8, l) === 'a>b 1.00');

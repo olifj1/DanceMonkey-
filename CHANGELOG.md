@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.71.1 — 1 January 2027
+- **Songs play from their very start.** The bit before the first beat is heard when a routine opens, after *Back to the start*, and when it's danced again; and you can drag back to it while watching.
+- A light or camera placed at the very beginning is already on before the first beat.
+- **Landscape:** the view is a little closer, so the dancer is bigger.
+
 ## 0.71.0 — 1 January 2027 (Hands)
 - **Hands**, a new line on a clip's page and in *Make a move*: for clips where one hand is stuck up and the other down (many salsa ones). One switch makes the palm carry on the way the forearm goes, with the fingers naturally curled, pointing more as the arm stretches.
 - Each part is behind its arrow: *Wrists* (as filmed, halfway, straight), *Fingers* (soft, natural, curled) and *Point when the arm stretches* (off, a little, fully).

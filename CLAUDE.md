@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.71.0** (see `CHANGELOG.md`).
+Current version: **0.71.1** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -576,7 +576,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   makes the player's version of it (`DM.Dances.mine`, a routine with `from`); `DM.Dances.prune` forgets it again if nothing was changed (`KEEP` says what counts: add new
   per-dance fields there). A version takes the original's place in the list; copies of it lose `from`.
 - **Dance screen** (`editors/routine-editor.js`): watching and changing are one screen; *Edit* / *Done* (`editing`) swap what's under the shared controls and the deck's size
-  (`body.watching`). `begin({ edit })` before opening says which. It opens stopped. Play while watching counts down first (`countIn`; 0, 3, 5 or 10 seconds from `#tl-count`, kept in `dancemonkey.play.v1`). Buttons that switch something say so for a moment (`tell`). Watching shows the moves as named blocks (the owner's rule: never
+  (`body.watching`). `begin({ edit })` before opening says which. It opens stopped, at the very start of the song (`minBeat()`, a little before beat 0), which is also what *Back to the start* and the end go to. Play while watching counts down first (`countIn`; 0, 3, 5 or 10 seconds from `#tl-count`, kept in `dancemonkey.play.v1`). Buttons that switch something say so for a moment (`tell`). Watching shows the moves as named blocks (the owner's rule: never
   numbers) flowing past the playhead (`flow`: `DM.Timeline` with `follow`), and has *Who dances* (`openWho`: saved looks, without stopping); at the end it stops (`finish`).
   `DM.Music.prime()` runs inside the tap so iPhone allows the music after the count-in.
 - **One stage per dance, the same everywhere** (the owner's rule: the studio and the player must match). `DM.StageSetup.of(dance)` gives

@@ -233,7 +233,7 @@
     App.setHint('');
     if (editing) {
       if (App.state.beat >= totalBeats() - 0.5) seek(minBeat());
-    } else if (App.state.beat >= endBeat() - 0.5) seek(0);
+    } else if (App.state.beat >= endBeat() - 0.5) seek(minBeat());
     if (loop.on && (App.state.beat < loop.from || App.state.beat >= loop.to)) seek(loop.from);
     if (!editing && !counted && countFrom) {
       countIn();
@@ -282,7 +282,7 @@
   }
   function finish() {
     pause();
-    seek(0);
+    seek(minBeat());
     App.setHint('Well done! Tap ▶ to dance it again');
   }
 
@@ -428,14 +428,15 @@
     }, 1600);
   }
 
-  // All the way back. Playing goes on from there; repeating a part further on stops.
+  // All the way back: to where the song begins, which can be a little before its first beat. Playing goes on from there; repeating a part further on stops.
   function toStart() {
     stopPreview();
     if (counting) pause();
     if (loop.on && loop.from > 0) toggleLoop();
     App.setHint('');
-    seek(0);
-    tl.reveal(0);
+    const to = loop.on ? loop.from : minBeat();
+    seek(to);
+    tl.reveal(to);
   }
 
   // ---- Jumping from move to move ------------------------------------------------------
@@ -448,7 +449,7 @@
     let target;
     if (dir < 0) {
       const before = starts.filter((b) => b < beat - 0.25);
-      target = before.length ? before[before.length - 1] : 0;
+      target = before.length ? before[before.length - 1] : minBeat();
     } else {
       target = starts.find((b) => b > beat + 0.01);
       if (target === undefined) return;
@@ -603,7 +604,7 @@
     routine = r;
     selected = null;
     track = 'moves';
-    const from = last === r.id ? Math.max(0, DM.Project.cursor.beat || 0) : 0;
+    const on = last === r.id ? DM.Project.cursor.beat || 0 : null; // where it was, or (null) the start of the song
     if (last !== r.id) {
       App.setSpeed(1);
       App.setMirror(false);
@@ -624,6 +625,7 @@
     song = App.state.song;
     App.setPose('dance');
     App.state.playing = false;
+    const from = on === null ? minBeat() : Math.max(minBeat(), on);
     seek(from);
     tl.setPeaks(null);
     flow.setPeaks(null);

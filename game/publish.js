@@ -62,7 +62,7 @@
       for (let k = 0; k < 3; k++) root[i * 3 + k] = whole(take.poses[o + k] * ROOT);
       for (let k = 3; k < stride; k++) rot[i * (stride - 3) + k - 3] = whole(take.poses[o + k] * TURN);
     }
-    const c = { name: take.name, bones: take.bones.slice(), head: take.head || 1, duration: times[n - 1], times: to64(times), root: to64(root), rot: to64(rot) };
+    const c = { name: take.name, bones: take.bones.slice(), head: take.head || 1, duration: times[n - 1], times: to64(times), root: to64(root), rot: to64(rot), ...(take.hands ? { hands: take.hands } : {}) };
     c.id = `pub-${await hash(JSON.stringify(c))}`;
     return { clip: c, start: T[a] };
   }
@@ -82,7 +82,7 @@
         for (let j = 0; j < 4; j++) poses[o + 3 + k + j] = rot[at + j] / l;
       }
     }
-    return { id: c.id, name: c.name, builtIn: true, version: 1, source: 'built-in', bones: c.bones, times, poses, landmarks: new Float32Array(0), duration: c.duration, head: c.head };
+    return { id: c.id, name: c.name, builtIn: true, version: 1, source: 'built-in', bones: c.bones, times, poses, landmarks: new Float32Array(0), duration: c.duration, head: c.head, hands: c.hands || null };
   }
 
   // ---- What is in the app already -------------------------------------------------------------

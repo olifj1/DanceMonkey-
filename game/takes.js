@@ -40,6 +40,7 @@
     clip: take.clip || null,
     head: take.head || 1,
     fit: take.fit || 1,
+    hands: take.hands || null,
     speed: take.speed || 1,
     roam: take.roam ?? 1,
   });
@@ -215,7 +216,9 @@
   }
 
   // The pose at time t (seconds), blending between the two nearest frames.
-  function sample(take, t) {
+  // `take.hands`: its hands worked out from the arms (game/hands.js).
+  const sample = (take, t) => (take.hands ? DM.Hands.fix(asKept(take, t), take.hands) : asKept(take, t));
+  function asKept(take, t) {
     const T = take.times;
     const n = T.length;
     if (!n) return null;

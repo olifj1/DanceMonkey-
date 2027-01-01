@@ -56,6 +56,10 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.71.0 Hands:** (open the app twice after merging)
+  1. Library → Clips → a salsa clip → *Hands* on. Do the hands look right? Is *Straight* too stiff, and *Halfway* better?
+  2. Behind the arrow: *Fingers* and *Point when the arm stretches*. Is *Fully* too much?
+  3. A salsa move you already have: *Edit*, *Hands* on, *Save*. Has it changed in its routine?
 - **0.70.0 the move editor:** (open the app twice after merging)
   1. Is everything you use most in view when it opens: the clip, play, *Save*?
   2. *Settings*, *Loop*, *Centre*, *Path*: do they read as one clean list? Does a tap on a name or its arrow open it?

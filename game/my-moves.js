@@ -32,7 +32,7 @@
   };
   const from64 = (t) => new Int16Array(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)).buffer);
   const FIELDS = ['id', 'name', 'beats', 'hold', 'colour', 'source', 'bones', 'frames'];
-  const asJson = (m) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, m[k]])), ...(m.step ? { step: m.step, turn: m.turn || 0 } : {}), ...(m.blend ? { blend: m.blend } : {}), ...(m.path ? { path: m.path } : {}), root: as64(m.root), rot: as64(m.rot) });
+  const asJson = (m) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, m[k]])), ...(m.step ? { step: m.step, turn: m.turn || 0 } : {}), ...(m.blend ? { blend: m.blend } : {}), ...(m.path ? { path: m.path } : {}), ...(m.hands ? { hands: m.hands } : {}), root: as64(m.root), rot: as64(m.rot) });
   const read = (j) => ({ ...j, root: from64(j.root), rot: from64(j.rot) });
 
   // As DM.Moves wants them. One whose path was changed (`path`, game/path-shape.js) keeps the dancing as it was filmed and

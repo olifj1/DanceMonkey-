@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..');
 const ctx = { console, TextDecoder };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['engine/math.js', 'engine/rig.js', 'engine/glb.js', 'game/head-track.js', 'game/retarget.js', 'game/test-poses.js', 'game/moves.js', 'game/fingers.js', 'game/arm-room.js', 'game/character.js']) {
+for (const f of ['engine/math.js', 'engine/rig.js', 'engine/glb.js', 'game/head-track.js', 'game/retarget.js', 'game/test-poses.js', 'game/moves.js', 'game/fingers.js', 'game/path-shape.js', 'game/arm-room.js', 'game/character.js']) {
   if (f === 'game/character.js') ctx.DM.Renderer = { MAX_BONES: 44 };
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
 }

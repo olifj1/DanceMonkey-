@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.71.1** (see `CHANGELOG.md`).
+Current version: **0.72.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -69,6 +69,7 @@ Current version: **0.71.1** (see `CHANGELOG.md`).
 | `game/piece-fit.js` | `DM.PieceFit`: a piece put on a body: `place`, `shape`, `weights`, `under` (her own shape under it), `join` / `split` |
 | `game/fingers.js` | `DM.Fingers`: finger bones (`thumb1.L` … `pinky2.R`), hand `SHAPES`, `set(rot, side, shape)`, the relaxed hand |
 | `game/hands.js` | `DM.Hands`: hands worked out from the arms (`fix(pose, hands)`), for clips whose own are poor |
+| `game/feet.js` | `DM.Feet`: feet that stay put where they stand (`plan`, `clip`, `move`), for clips whose feet swim |
 | `game/arm-room.js` | `DM.ArmRoom`: keeps her arms out of her body when she's drawn (`measure`, `clear`) |
 | `game/head-track.js` | `DM.HeadTrack`: the head from a camera's face points (`fit`, `level`, `Tracker`) |
 | `game/swing.js` | `DM.Swing`: hair that swings: finds a piece's tail (`tail`), a chain of 5 links with its own bones (`step`, `bones`) |
@@ -132,6 +133,7 @@ Current version: **0.71.1** (see `CHANGELOG.md`).
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `fold` (more options, folded away), `info` / `about` (an “i”), `empty`, `setText`, `show`, `time`) |
 | `editors/help.js` | `DM.Help`: every explanation in the app, in one shape (title, a sentence or two, a list, a tip) |
 | `editors/hands-line.js` | `DM.HandsLine`: the *Hands* line (`make(get, set)`), the same on a clip's page and in *Make a move* |
+| `editors/feet-line.js` | `DM.FeetLine`: the *Feet* line, the same way |
 | `editors/ask.js` | `DM.Ask`: small cards that ask: `name`, `sure`, `menu`, `card` |
 | `game/dance-care.js` | `DM.DanceCare`: new (`start`: what the Routine button asks), rename, copy, delete the player's dances, the same everywhere |
 | `editors/undo.js` | `DM.Undo`: undo and redo for whatever is being changed (`add` a scope: `when`, `get`, `set`), and their `buttons` |
@@ -183,6 +185,7 @@ Current version: **0.71.1** (see `CHANGELOG.md`).
 | `publish/`, `.github/workflows/publish.yml` | A file put in the folder is built in and comes back as a pull request (`publish/README.md`) |
 | `tools/test_retarget.js` | Round-trip test of the retargeting (no camera needed) |
 | `tools/test_hands.js` | Hands on real mocap (or a file given): straight wrists, the palm's turn kept, pointing, nothing else touched |
+| `tools/test_feet.js` | Held feet on real mocap (or a file given) and the real dancer: still while down, legs no quicker; slides, spins, jumps and loops |
 | `tools/test_picture_fit.js` | A made-up camera with a real one's faults: a pivoting foot, the other still, knees, jumps, live and filmed; timing |
 | `tools/test_video_process.js` | After-filming processing against live, on made-up noisy readings with losses |
 | `tools/test_face.js` | Face maths test: head turns, expressions, mirroring, target matching |
@@ -236,6 +239,10 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   if its file did (`Recorder` option `more`). `Character.update` works them out from the hand's matrix.
 - **Hands from the arms** (0.71.0, the owner's rule): `hands` on a clip or a move (`{ wrist, curl, point }` or null) is done as it's danced, in `Takes.sample` and `ClipMove.pose`, never baked in, so it can always be switched off. *Make a move* works on the clip with its `hands` taken off and keeps its own. In CMU salsa (61_04) the recording itself
   has the left hand 43° up and the right 21° down: it isn't our import.
+- **Held feet** (0.72.0): `feet` on a clip or a move (`{ hold, still, flat }` or null), worked out the same way and never baked in. `Feet.plan` looks at the whole clip (or three times round a loop) once: a stretch where a foot is low and slow on one
+  spot is a plant, on the ball or the ankle, whichever moved least; a steady slide isn't. It gives each picture a correction per foot, reached by the leg (`PathShape.reach`), the body going down at most 5 cm. Kept in a `WeakMap`, so a changed clip must be a new object or have new `feet`.
+  Order: feet as filmed → loop → held feet → path → hands. *Make a move* and a kept move must give the same.
+- **Feet on the dancer:** `Character.fit` also puts each ankle where the standard skeleton's is (× `stride`), by bending the leg: with narrower hips a foot that is still on the skeleton swung about on the dancer.
 - **Arms out of the body:** `fit(pose, dt)` first runs `ArmRoom.clear`: slices (ellipses, 2 cm apart) of hips, spine, chest, thighs and head, plus half the
   thickness of her clothes (`Wardrobe` gives each piece `main`). The whole arm swings from its shoulder. With `dt` (the frame loop) the correction eases
   over 60 ms. Never stored.
@@ -492,7 +499,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Editing a move** (0.56.0): its record keeps `from` (`ClipMove.source`: the clip's id and speed, start, bpm, length, centre, song …), only a note for `MoveMaker.open(clip, moveId)`; never published (`FIELDS` in `my-moves.js`). `MyMoves.replace` keeps the id, so routines follow. With no clip (gone, or made before 0.56.0) `open(null, moveId)` works on the move itself (`ClipMove.asTake`; `round`: it can begin anywhere in the loop). Anything new in *Make a move* must go in `HOW` (`clip-move.js`).
 - **Loop** (0.67.0, `setLoop` in `move-maker.js`): one switch for `repeats`, `blend` 2, `way` null and `path.join` (finishes where it starts: `reshape` joins the path again whenever something under it changes). Off for a new move: danced once, as filmed.
 - **Speed on screen is always the dancer's** (0.54.0, the owner found the clip's tempo confusing): bigger is faster, song's bpm ÷ the clip's `bpm`.
-- **Its sheet** (0.70.0, the owner's layout): the clip and what plays it are one block at the top (`.maker-top`), then *Settings* (length, speed, start frame, the beat), *Loop*, *Centre*, *Path*, *Hands*, one line each. The 1× button (`m.watch`) is only how fast it's looked at.
+- **Its sheet** (0.70.0, the owner's layout): the clip and what plays it are one block at the top (`.maker-top`), then *Settings* (length, speed, start frame, the beat), *Loop*, *Centre*, *Path*, *Hands*, *Feet*, one line each. The 1× button (`m.watch`) is only how fast it's looked at.
 - **Make a move** (`editors/move-maker.js`): the beats stay put and the clip moves under them: drag = `start`, pinch = `bpm`. `grid` is the time of a beat in the clip, known from its song or from tapping; `lock` slides by whole
   beats. Paused, the dancer stays where the playhead is (`showAt`); sliding the clip or stepping its start shows the start frame. The playhead is dragged by its handle, its line or the numbers (`scrub`; drawn by `CurveTrack.playhead`). It's danced where it really goes (`travelled`), then cuts back to its start. The dancer does `move-draft` round and round to the song through `Music.setRange`. The tempo is guessed from the movement if it isn't known.
 - **Routines** (`game/routines.js`): `{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }`, positions in beats
@@ -621,7 +628,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   100 BPM test file imported), clips (placed, replaced, swapped, watched; a clip recorded with a pretend camera), the Routines tab (timeline shown, waveform, scrub, play, place / edit / drag / save a
   block) a routine dancing in Play, and two pages pairing (QR codes read back from their canvases, the link opens, messages both ways; mDNS hiding is off in the test browser), and two pages recording together (clock offset within 30 ms of the pages' real difference, the camera video sent with chunks dropped and asked for again, same size; both pages share one database, so the copies are told apart by `pair.clock`), and a line-up by sound of two real recordings of the song (checked against where each sits in the song), the printable sheet read back from a picture of it and both pages finding it, and both views put together (made-up trackers on the test clip twice: waits for the second, a `multi` take placed with the sheet, travel within a few cm). The `dancer` page checks the native dancer, her shadows on herself (a picture with and without) and that a phone with *Shapes* chosen gets the dancer. The `dressing` page checks colours and a piece from the dance list, the cards redrawn, and both kept. The `dance` pages check the song list, player, repeat, the end, *Edit* giving one copy, and the same stage in the player and the studio. `ONLY=name1,name2` runs just those pages. What is folded away is open in all of them but `simple`: give a new fold's id to `DM.UI.fold.open` there. It saves screenshots (default `.screenshots/`,
   git-ignored). Look at the screenshots.
-- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_picture_fit.js`, `node tools/test_hands.js`, `node tools/test_beat.js`, `node tools/test_clip_move.js` (after `clip-move.js` or `my-moves.js`), `node tools/test_loop_sound.js` (after `loop-sound.js`), `node tools/test_travel_lines.js` and `node tools/test_carry_on.js` and `node tools/test_path_shape.js` and `node tools/test_block_path.js` and `node tools/test_loop.js` (after `travel-lines.js`, `clip-move.js`, `go-round.js` or how blocks join) and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
+- `node tools/test_pieces.js` after any change to `paint.js`, `piece-fit.js`, `glb.js` or the dancer's files. `node tools/test_swing.js` after any change to `swing.js` or a piece that swings. `node tools/test_character.js` after any change to characters, the rig or moves. `node tools/test_retarget.js`, `node tools/test_bvh.js`, `node tools/test_travel.js`, `node tools/test_face.js`, `node tools/test_video_process.js`, `node tools/test_picture_fit.js`, `node tools/test_hands.js`, `node tools/test_feet.js`, `node tools/test_beat.js`, `node tools/test_clip_move.js` (after `clip-move.js` or `my-moves.js`), `node tools/test_loop_sound.js` (after `loop-sound.js`), `node tools/test_travel_lines.js` and `node tools/test_carry_on.js` and `node tools/test_path_shape.js` and `node tools/test_block_path.js` and `node tools/test_loop.js` (after `travel-lines.js`, `clip-move.js`, `go-round.js` or how blocks join) and `node tools/test_moves.js` (and `test_qr.js`, `test_link.js`, `test_audio_align.js`, `test_calibrate.js`, `test_fusion.js`, `test_foot_lock.js` for two phones and retargeting) after any change to tracking, faces, video processing, `game/bvh.js`, `game/travel.js` or the rig.
 - The real tracker can't run headless here (no network, no person in front of the fake camera), so tracking
   quality is only ever checked on the phone.
 - Headless Chromium is **not** iPhone acceptance. Always list the phone checks for the owner and add them to

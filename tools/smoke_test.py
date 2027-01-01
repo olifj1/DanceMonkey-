@@ -142,7 +142,7 @@ with sync_playwright() as p:
         page = ctx.new_page()
         # What is folded away is open in the checks, but for the ones of the folding itself.
         if action != 'simple':
-            page.add_init_script("window.addEventListener('DOMContentLoaded', () => window.DM && DM.UI && DM.UI.fold.open('settings', 'loop', 'path', 'hands', 'block-path', 'clip', 'tracking', 'lamps', 'lamp-place', 'song-beat', 'take', 'fit'))")
+            page.add_init_script("window.addEventListener('DOMContentLoaded', () => window.DM && DM.UI && DM.UI.fold.open('settings', 'loop', 'path', 'hands', 'feet', 'block-path', 'clip', 'tracking', 'lamps', 'lamp-place', 'song-beat', 'take', 'fit'))")
         page.on('pageerror', lambda e, n=name: problems.append(f'{n}: page error {e}'))
         page.on('console', lambda m, n=name: m.type == 'error' and not expected(m.text + str(m.location)) and problems.append(f'{n}: console {m.text}'))
         page.on('response', lambda r, n=name: r.status >= 400 and not expected(r.url) and problems.append(f'{n}: {r.status} {r.url}'))
@@ -1054,7 +1054,7 @@ with sync_playwright() as p:
                 if len({str(x[k]) for x in lines if x[k] is not None}) != 1:
                     problems.append(f'{name}: the lines of the move editor differ: {lines}')
             order = page.evaluate("[...document.querySelector('#sheet-body').children].map((n) => n.dataset.fold || n.className)")
-            if order[0] != 'maker-top' or [x for x in order if x in ('settings', 'loop', 'centre', 'path')] != ['settings', 'loop', 'centre', 'path'] or not page.evaluate("!!document.querySelector('#sheet-body > :last-child > [data-fold=hands]')"):
+            if order[0] != 'maker-top' or [x for x in order if x in ('settings', 'loop', 'centre', 'path')] != ['settings', 'loop', 'centre', 'path'] or not page.evaluate("!!document.querySelector('#sheet-body > :last-child > [data-fold=feet]')"):
                 problems.append(f'{name}: the move editor in another order: {order}')
             page.click('[data-fold=loop] .info')
             page.wait_for_timeout(200)
@@ -1083,7 +1083,7 @@ with sync_playwright() as p:
             loop.append(page.evaluate(how))
             print(f'{name}: looping ->', loop, looks, about, opened, filmed)
             on, off = [True, True, True], [False, False, False]
-            if loop != [off, on, on, off, on] or looks != [0, 'Settings,Loop,Path,Hands', 0] or about != ['Loop', False] or opened != 3 or filmed:
+            if loop != [off, on, on, off, on] or looks != [0, 'Settings,Loop,Path,Hands,Feet', 0] or about != ['Loop', False] or opened != 3 or filmed:
                 problems.append(f'{name}: the Loop switch or what is folded away wrong')
             # The playing bar: to the end (still), to the start, and watched slower without changing the move.
             bar = "(() => { const m = DM.MoveMaker.state(); return [m.playing, +(DM.App.state.beat - m.songBeat).toFixed(1), DM.App.state.speed, m.bpm]; })()"
@@ -1123,9 +1123,26 @@ with sync_playwright() as p:
             page.wait_for_timeout(200)
             page.screenshot(path=os.path.join(OUT, f'{name}-hands.png'))
             hands = page.evaluate("async () => { const t = (await DM.Takes.list())[0]; return [t.hands, (await DM.Takes.get(t.id)).hands.wrist, !!DM.Takes.sample(DM.App.state.clip, 1).rot['index1.L']]; }")
+            # Feet, the same way: on, one part changed, kept; the move starts with them and keeps its own.
+            page.click('#sheet-body #feet-on')
+            page.locator('[data-fold=feet] .fold-arrow').click()
+            page.locator('#feet-flat .chip', has_text='Halfway').click()
+            page.wait_for_timeout(900)
+            page.locator('[data-fold=feet]').evaluate("(e) => e.scrollIntoView({ block: 'end' })")
+            page.wait_for_timeout(200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-feet.png'))
+            feet = page.evaluate("async () => { const t = (await DM.Takes.list())[0]; return [t.feet, (await DM.Takes.get(t.id)).feet.flat, t.hands.wrist, page_legs()]; function page_legs() { const c = DM.App.state.clip; return JSON.stringify(DM.Takes.sample(c, 1).rot['foot.L']) !== JSON.stringify(DM.Takes.sample({ ...c, feet: null }, 1).rot['foot.L']); } }")
             page.evaluate("async () => DM.MoveMaker.open((await DM.Takes.list())[0])")
             page.wait_for_function("DM.MoveMaker.state() && DM.Sheet.isOpen('make-move')")
             page.wait_for_timeout(600)
+            still = "(() => { const f = DM.MoveMaker.state().feet; return f && f.flat; })()"
+            feet.append(page.evaluate(still))
+            page.click('#sheet-body #feet-on')
+            page.wait_for_timeout(600)
+            feet.append(page.evaluate(still))
+            page.evaluate("DM.Undo.undo()")
+            page.wait_for_timeout(300)
+            feet.append(page.evaluate(still))
             way = "(() => { const h = DM.MoveMaker.state().hands; return h && h.wrist; })()"
             hands.append(page.evaluate(way))
             page.click('#sheet-body #hands-on')
@@ -1139,6 +1156,10 @@ with sync_playwright() as p:
             page.keyboard.press('Enter')
             page.wait_for_function("DM.MyMoves.list().some((x) => /Handy/.test(x.name))")
             hands.append(page.evaluate("(() => { const id = DM.MyMoves.list().find((x) => /Handy/.test(x.name)).id; return [DM.MyMoves.record(id).hands.wrist, DM.MyMoves.json(id).hands.wrist, !!DM.Moves.get(id).make(1).rot['index1.L']]; })()"))
+            feet.append(page.evaluate("(() => { const id = DM.MyMoves.list().find((x) => /Handy/.test(x.name)).id; return [DM.MyMoves.record(id).feet.flat, DM.MyMoves.json(id).feet.flat]; })()"))
+            print(f'{name}: feet ->', feet)
+            if feet != [{'hold': 1, 'still': 0.5, 'flat': 0.5}, 0.5, 0.5, True, 0.5, None, 0.5, [0.5, 0.5]]:
+                problems.append(f'{name}: feet wrong: {feet}')
             page.mouse.click(5, 5)
             page.evaluate("DM.Sheet.close()")
             print(f'{name}: hands ->', hands)

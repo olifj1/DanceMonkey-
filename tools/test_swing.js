@@ -4,7 +4,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 global.window = global;
 window.DM = { Renderer: { MAX_BONES: 44 } };
-for (const f of ['engine/math.js', 'engine/rig.js', 'engine/glb.js', 'game/head-track.js', 'game/retarget.js', 'game/test-poses.js', 'game/moves.js', 'game/paint.js', 'game/piece-fit.js', 'game/fingers.js', 'game/arm-room.js', 'game/character.js', 'game/swing.js']) eval(fs.readFileSync(path.join(root, f), 'utf8'));
+for (const f of ['engine/math.js', 'engine/rig.js', 'engine/glb.js', 'game/head-track.js', 'game/retarget.js', 'game/test-poses.js', 'game/moves.js', 'game/paint.js', 'game/piece-fit.js', 'game/fingers.js', 'game/path-shape.js', 'game/arm-room.js', 'game/character.js', 'game/swing.js']) eval(fs.readFileSync(path.join(root, f), 'utf8'));
 const { v3, q } = DM.Math;
 const read = (f) => {
   const b = fs.readFileSync(path.join(root, f));

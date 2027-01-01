@@ -962,7 +962,7 @@
       if (song) take.song = song;
       take.projectId = projectId || dance();
       if (clip) take.clip = clip;
-      if (before) for (const k of ['id', 'name', 'created', 'song', 'projectId', 'clip', 'hands']) if (before[k] !== undefined) take[k] = before[k];
+      if (before) for (const k of ['id', 'name', 'created', 'song', 'projectId', 'clip', 'hands', 'feet']) if (before[k] !== undefined) take[k] = before[k];
       await DM.Takes.attachVideo(take, id);
       if (before) DM.Routines.redoneTake(take);
       const placed = !!(clip && take.song && songInfo && placeClip(take, clip, songInfo));

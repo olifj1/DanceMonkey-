@@ -3,6 +3,12 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.72.0 — 1 January 2027
+- **Feet that stay put.** *Feet*, a new line under *Hands* on a clip's page and in *Make a move*: it finds where a foot is standing and keeps it on that spot, flat on the floor, and the leg bends to reach it. It can still turn there, as in a spin. Switch it off and the filmed feet are back.
+- Behind its arrow: *What's held* (from only clear steps to slow slides too), *How firmly* and *Flat on the floor*.
+- **Every routine:** the dancer's feet now go exactly where the dance puts them. The dancer's hips are narrower than the skeleton dances are made on, so feet that stood still swung about 2 cm as the hips turned.
+- Fixed: opening a routine to edit it shows the first move's path dots straight away again.
+
 ## 0.71.1 — 1 January 2027
 - **Songs play from their very start.** The bit before the first beat is heard when a routine opens, after *Back to the start*, and when it's danced again; and you can drag back to it while watching.
 - A light or camera placed at the very beginning is already on before the first beat.

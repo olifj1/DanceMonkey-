@@ -86,16 +86,15 @@
 
   // ---- The dancing underneath ---------------------------------------------------------------
   let skel = null;
-  const HIPS = () => skel.bones[skel.index.hips].head;
   // Where a leg's joints are, and how its bones lie, in the world.
-  function leg(pose, side) {
-    const o = (name) => skel.bones[skel.index[`${name}.${side}`]].offset;
+  function leg(pose, side, body = skel) {
+    const o = (name) => body.bones[body.index[`${name}.${side}`]].offset;
     const r = (name) => pose.rot[name] || [0, 0, 0, 1];
     const hips = r('hips');
     const thigh = q.mul(hips, r(`upperLeg.${side}`));
     const shin = q.mul(thigh, r(`lowerLeg.${side}`));
     const foot = q.mul(shin, r(`foot.${side}`));
-    const top = v3.add(v3.add(HIPS(), pose.root), q.rotate(hips, o('upperLeg')));
+    const top = v3.add(v3.add(body.bones[body.index.hips].head, pose.root), q.rotate(hips, o('upperLeg')));
     const knee = v3.add(top, q.rotate(thigh, o('lowerLeg')));
     const ankle = v3.add(knee, q.rotate(shin, o('foot')));
     return { hips, thigh, shin, foot, top, knee, ankle };
@@ -126,11 +125,13 @@
       pose.rot[`foot.${side}`] = q.mul(inv(shin), l.foot);
     }
   }
-  // The leg reaching for its ankle moved by `by` (x, z), the foot turned by `yaw`: the knee stays in its own plane.
-  function reach(pose, side, by, yaw) {
+  // The leg reaching for its ankle moved by `by` (x, z, and up if given), the foot turned by `yaw` (or by any turn, a
+  // quaternion): the knee stays in its own plane.
+  // body: another skeleton than the standard one.
+  function reach(pose, side, by, yaw, body) {
     if (!skel) skel = DM.Rig.createSkeleton();
-    const l = leg(pose, side);
-    const want = [l.ankle[0] + by[0], l.ankle[1], l.ankle[2] + by[1]];
+    const l = leg(pose, side, body);
+    const want = [l.ankle[0] + by[0], l.ankle[1] + (by[2] || 0), l.ankle[2] + by[1]];
     const [a, b] = [v3.len(v3.sub(l.knee, l.top)), v3.len(v3.sub(l.ankle, l.knee))];
     const was = v3.sub(l.ankle, l.top);
     const to = v3.sub(want, l.top);
@@ -146,7 +147,7 @@
     const swing = q.fromTo(was, to);
     const thigh = q.mul(swing, q.mul(q.axisAngle(n, corner(a, d1, b) - s * corner(a, d0, b)), l.thigh));
     const shin = q.mul(swing, q.mul(q.axisAngle(n, s * corner(b, d0, a) - corner(b, d1, a)), l.shin));
-    const foot = q.mul(up(yaw), l.foot);
+    const foot = q.mul(Array.isArray(yaw) ? yaw : up(yaw), l.foot);
     const inv = (r) => [-r[0], -r[1], -r[2], r[3]];
     pose.rot[`upperLeg.${side}`] = q.mul(inv(l.hips), thigh);
     pose.rot[`lowerLeg.${side}`] = q.mul(inv(thigh), shin);
@@ -357,5 +358,9 @@
     if (!skel) skel = DM.Rig.createSkeleton();
     return leg(pose, side).ankle;
   };
-  DM.PathShape = { base, build, loop, curve, slope, lean, follow, join, held, fresh, changed, ankle, footAt, reach, knees, skel: () => skel || (skel = DM.Rig.createSkeleton()), swung };
+  const legOf = (pose, side, body) => {
+    if (!skel) skel = DM.Rig.createSkeleton();
+    return leg(pose, side, body);
+  };
+  DM.PathShape = { base, build, loop, curve, slope, lean, follow, join, held, fresh, changed, ankle, footAt, leg: legOf, reach, knees, skel: () => skel || (skel = DM.Rig.createSkeleton()), swung };
 })();

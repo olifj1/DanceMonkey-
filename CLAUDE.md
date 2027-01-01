@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.72.0** (see `CHANGELOG.md`).
+Current version: **0.72.1** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -596,6 +596,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Dance cam / Free cam** (`game/cam.js`, the owner's rule): Dance cam faces her (`FRONT`, yaw 0) and keeps with her. A drag or
   pinch (`camera.onMove`) is Free cam; its button, or any `App.frame` but `fit` (event `frame`), is Dance cam again. The button is in the Dance screen's
   bar; on other screens their own button in the row, tapped again, goes back to the usual view (`again`).
+- **The same view everywhere** (the owner, 1 Jan 2027): all of the dancer is always framed by `App.framed` (`game/main.js`): fitted to the real height, with `ABOVE` 19% and `BELOW` 13% of the picture free, whatever its shape; further away only where stretched arms wouldn't fit (`WIDE`: full screen in portrait).
+  `sameShare` looks every frame whether the scene or the dancer's height changed and fits again. Ready-made cameras that show all of the dancer have `all: true` and use it too. Never write a distance for a whole-dancer view by hand. The smoke test's `same-view` measures it. Dressing (*Looks*, *Extras*) is fitted closer on purpose.
 - **Camera:** `App.frame('hair' | 'skin' | 'top' | 'legs' | 'shoes')` looks at a part (`PARTS`). A framing forgets the slide (`camera.pan`); following her keeps it.
 - **Deck** (`editors/deck.js`): a stack (`.deck-pane`: `bar` + body; the sheet) over the navigation (`.deck-nav`): a button per
   screen of the mode, by `order`, all in view. Only register screens that work (no *Soon* tabs). A screen has `bar` (one row

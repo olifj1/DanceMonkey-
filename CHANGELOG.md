@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.72.1 — 1 January 2027
+- **The dancer is the same size, in the same place, on every screen.** The view is fitted to the dancer, hair and shoes included, with the same share of the picture free above and below: watching, changing, Library and Capture, in portrait and landscape.
+- Fixed: the view could be wrong after turning the phone, or after going between watching and changing a routine.
+- The cameras *Front*, *Side*, *Slowly in* and *All round* use the same framing.
+
 ## 0.72.0 — 1 January 2027
 - **Feet that stay put.** *Feet*, a new line under *Hands* on a clip's page and in *Make a move*: it finds where a foot is standing and keeps it on that spot, flat on the floor, and the leg bends to reach it. It can still turn there, as in a spin. Switch it off and the filmed feet are back.
 - Behind its arrow: *What's held* (from only clear steps to slow slides too), *How firmly* and *Flat on the floor*.

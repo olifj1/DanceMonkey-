@@ -56,6 +56,9 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.72.1 The same view everywhere:**
+  1. Go from a routine to the Library and Capture, then turn the phone on each: is the dancer as big, and in the same place?
+  2. A routine with arms up and jumps, in landscape: is anything cut off?
 - **0.72.0 Feet:**
   1. Library → Clips → the salsa clip → *Feet* on. Do the feet stay put? Do any stick where they should slide, or snap from spot to spot?
   2. The arrow: try *What's held* at both ends. Which place is best for salsa? For a clip you filmed?

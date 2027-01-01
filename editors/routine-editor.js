@@ -496,6 +496,7 @@
   function tick() {
     raf = requestAnimationFrame(tick);
     if (!routine || !timeEl) return;
+    DM.Routines.warm(routine);
     DM.TravelLines.show(editing && lines && !preview ? routine : null, selected && track === 'moves' ? selected : moveAt(App.state.beat));
     // Its dots, to drag: of the move chosen, or while paused the one at the playhead.
     const held = editing && lines && !preview && track === 'moves' && !going() ? selected || moveAt(App.state.beat) : null;
@@ -727,6 +728,8 @@
           DM.Sheet.render();
         }), 'starts'));
         DM.RoutinePath.section(b, routine, block, pathHooks);
+        const before = blocks()[blocks().indexOf(block) - 1];
+        if (before && before.beat + before.beats >= block.beat) b.append(DM.UI.row({ icon: 'link', title: 'Joins', meta: `How “${(DM.Routines.info(before) || { name: 'the last move' }).name}” goes into this`, onClick: () => openJoins(block) }));
         const made = DM.Moves.isMade(block.moveId) && DM.Moves.get(block.moveId);
         if (made && !made.hold && !made.travel) b.append(el('p', 'hint', 'This move goes back to its start each time round: the clip it was made from isn’t here. Make it again from its clip to let it travel.'));
         const unit = snap === 4 ? 'bar' : 'beat';
@@ -762,6 +765,7 @@
             delete block.takeFrom;
             delete block.bpm;
             delete block.alts;
+            delete block.begin;
             changed();
             openBlock(block);
           })
@@ -858,6 +862,29 @@
     if (DM.Sheet.isOpen('routine')) DM.Sheet.setTitle(routine.name, '');
     DM.Editors.render();
   }
+  // How its moves go over into each other, each join danced round and round; the loop is then as it was before.
+  function openJoins(block) {
+    const was = { ...loop };
+    DM.JoinsSheet.open(routine, {
+      changed,
+      going,
+      pause,
+      play(from, to) {
+        setLoop(from, to);
+        seek(from);
+        loopMusic(); // inside the tap, so the phone lets it sound
+        tl.reveal(from);
+        if (!playing) play();
+      },
+      done() {
+        pause();
+        Object.assign(loop, was);
+        DM.Project.cursor.loop = loop.on ? { ...was } : null;
+        loopMusic();
+        DM.Editors.renderBar();
+      },
+    }, block);
+  }
   async function openRoutineSheet() {
     const songs = await DM.Songs.list().catch(() => []);
     DM.Sheet.open({
@@ -882,6 +909,7 @@
           }, routine.from ? 'reset' : 'trash')
         );
         b.append(r);
+        b.append(DM.UI.row({ icon: 'link', title: 'Joins', meta: 'How one move goes into the next', onClick: () => openJoins() }));
         b.append(
           DM.UI.about(toggle('Moves carry on', !!routine.travel && routine.travel !== 'own', (on) => {
             if (on) routine.travel = 'carry';

@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 LEVELS = ('easy', 'medium', 'hard')
-FIELDS = ('id', 'name', 'songId', 'difficulty', 'look', 'lighting', 'picture', 'dancer', 'lights', 'cams', 'travel', 'blocks')
+FIELDS = ('id', 'name', 'songId', 'difficulty', 'look', 'lighting', 'picture', 'dancer', 'lights', 'cams', 'travel', 'joins', 'blocks')
 TRAVEL = (None, 'carry', 'turn', 'own')
 CLIP = re.compile(r'pub-[0-9a-f]{16}')
 MOST = 20_000_000  # bytes of a file
@@ -210,7 +210,13 @@ def check_dance(d, clips, songs, pieces, here, moves):
     blocks = d.get('blocks')
     need(isinstance(blocks, list) and blocks, f'{what}: the dance has no moves')
     need(d.get('travel') in TRAVEL and all(isinstance(b, dict) and b.get('travel') in TRAVEL for b in blocks), f'{what}: its travel is wrong')
+    if d.get('joins') is not None:
+        # How its moves go over into each other (game/joins.js).
+        j = d['joins']
+        need(isinstance(j, dict) and all(isinstance(j.get(k, False), bool) for k in ('line', 'hold', 'match')), f'{what}: its joins are wrong')
+        d['joins'] = {k: True for k in ('line', 'hold', 'match') if j.get(k)}
     for b in blocks:
+        need(isinstance(b, dict) and number(b.get('begin', 0), 0, 1e3), f'{what}: where a move in it begins is wrong')
         need(isinstance(b, dict) and isinstance(b.get('moveId'), str) and number(b.get('beat'), 0, 1e5) and number(b.get('beats'), 0, 1e5), f'{what}: a move in it is wrong')
         if b.get('path') is not None:
             b['path'] = check_block_path(b['path'], what)

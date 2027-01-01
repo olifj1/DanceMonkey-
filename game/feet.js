@@ -7,6 +7,7 @@
 //           flat (0 as filmed, 1 flat on the floor while it's down) }, or null
 //   DM.Feet.USUAL                     what switching it on gives
 //   DM.Feet.plan(pose, { seconds, feet, step })   looks at pose(t), t in seconds → { apply(pose, t), plants: { L: [{ from, to, on }], R } }
+//        edge: seconds at both ends over which it comes in and goes out
 //        step: [x, z] it goes round, so much further each time (pose(t) itself from 0 to `seconds`, really going that far)
 //   DM.Feet.clip(take, t, pose)       a clip's pose at t with its feet held
 //   DM.Feet.move(fn, { beats, seconds, feet, hold, real })   the same for a move: fn(b) → one with its feet held
@@ -199,7 +200,7 @@
     ...Object.fromEntries(SIDES.map((s) => [s, { by: a[s].by.map((v, j) => v + (b[s].by[j] - v) * k), turn: q.slerp(a[s].turn, b[s].turn, k) }])),
   });
 
-  function plan(pose, { seconds, feet, step = null }) {
+  function plan(pose, { seconds, feet, step = null, edge = 0 }) {
     const skel = DM.PathShape.skel();
     const n = Math.max(2, Math.round(seconds * FPS));
     const poses = Array.from({ length: step ? n : n + 1 }, (_, i) => pose((i / n) * seconds));
@@ -237,6 +238,9 @@
       // The middle one, its end led into what comes before its start, so it goes round without a jump.
       const over = Math.min(n, Math.round(0.4 * FPS));
       all = Array.from({ length: n }, (_, i) => between(all[n + i], all[i], smooth((i - (n - over)) / over)));
+    }
+    if (edge) {
+      all = all.map((c, i) => between({ down: 0, rise: 0, L: NONE, R: NONE }, c, smooth(Math.min(i, n - i) / FPS / edge)));
     }
     // As far off the floor as it was filmed.
     all.forEach((c, i) => {

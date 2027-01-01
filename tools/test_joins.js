@@ -1,0 +1,79 @@
+// How moves go over into each other (game/joins.js), on real mocap: the feet lined up, held still, and looped moves begun on another
+// beat. Less sliding, no jumps, nothing changed away from the joins or with all of it off.
+//   node tools/test_joins.js [file.bvh]
+const fs = require('fs');
+const path = require('path');
+global.window = global;
+window.DM = {};
+DM.DB = { tx: () => Promise.resolve([]), req: (x) => x };
+global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+for (const f of ['saved-data-migrations.js', 'engine/math.js', 'engine/rig.js', 'game/storage.js', 'game/fingers.js', 'game/hands.js', 'game/test-poses.js', 'game/head-track.js', 'game/retarget.js', 'game/moves.js', 'game/joins.js', 'game/routines.js', 'game/takes.js', 'game/foot-lock.js', 'game/go-round.js', 'game/path-shape.js', 'game/block-path.js', 'game/feet.js', 'game/clip-move.js', 'game/bvh.js']) (0, eval)(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+let bad = 0;
+const check = (ok, what) => {
+  console.log(ok ? 'ok  ' : 'FAIL', what);
+  if (!ok) bad++;
+};
+const C = DM.ClipMove;
+const R = DM.Routines;
+const file = process.argv[2] || path.join(__dirname, 'fixtures/cmu_60_01_start.bvh');
+const take = { ...DM.BVH.toTake(DM.BVH.parse(fs.readFileSync(file, 'utf8')), DM.Rig.createSkeleton(), path.basename(file)), id: 'clip' };
+const bpm = take.duration > 20 ? 122 : 130;
+const long = (8 * 60) / bpm;
+const many = take.duration > 20 ? 10 : 5;
+const made = Array.from({ length: many }, (_, i) => ({ ...C.bake(take, { start: 0.3 + (i * (take.duration - long - 0.6)) / (many - 1), bpm, beats: 8, repeats: i !== 2, centre: true, blend: i === 2 ? undefined : 2 }, `m${i}`), feet: DM.Feet.USUAL }));
+DM.Moves.setMade(made.map((m, i) => ({ id: `move-${i}`, name: `m${i}`, beats: 8, colour: '#fff', hold: m.hold, travel: m.step ? { step: m.step, turn: m.turn, blend: m.blend } : null, make: (b) => Object.assign(C.pose(m, b), { air: 0, absolute: true }) })));
+const order = [];
+for (let a = 0; a < many; a++) for (let b = 0; b < many; b++) if (a !== b && order[order.length - 1] !== a) order.push(a, b);
+const clean = order.filter((v, i) => v !== order[i - 1]).slice(0, take.duration > 20 ? 60 : 20);
+const routine = (joins, more = {}) => ({ id: 'r', travel: 'carry', ...(joins ? { joins } : {}), blocks: clean.map((m, i) => ({ moveId: `move-${m}`, beat: i * 8, beats: 8, mirror: i % 7 === 6 })), ...more });
+const mid = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
+const top = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length * 0.9)];
+const slides = (r) => r.blocks.slice(1).map((_, i) => DM.Joins.report(r, i + 1).slide);
+const plain = routine();
+const res = {};
+for (const [name, j] of Object.entries({ 'as it was': null, 'lined up': { line: true }, held: { hold: true }, matched: { match: true }, 'lined up and held': { line: true, hold: true }, 'all three': { line: true, hold: true, match: true } })) {
+  const t = Date.now();
+  const s = slides(routine(j));
+  res[name] = [mid(s), top(s)];
+  console.log(`     ${name}: usually ${mid(s).toFixed(1)} cm, at worst ${top(s).toFixed(1)} (${((Date.now() - t) / clean.length).toFixed(0)} ms a join)`);
+}
+check(res['lined up'][0] < res['as it was'][0] * 0.75, 'lining the feet up helps');
+check(res.matched[0] < res['as it was'][0], 'beginning on another beat helps');
+check(res['lined up and held'][0] < res['as it was'][0] * 0.45, 'lined up and held, most of the slide is gone');
+check(res['all three'][0] <= res['lined up and held'][0] + 0.5, 'all three are no worse');
+
+const turned = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.reduce((n, v, i) => n + v * b[i], 0)))) * 57.3;
+const BONES = ['hips', 'upperLeg.L', 'upperLeg.R', 'lowerLeg.L', 'lowerLeg.R', 'foot.L', 'foot.R'];
+const quickest = (r) => {
+  let [turn, go] = [0, 0];
+  let was = null;
+  for (let b = 0.1; b < clean.length * 8 - 0.1; b += 1 / 30) {
+    const p = R.sample(r, b);
+    if (was) {
+      for (const n of BONES) turn = Math.max(turn, turned(p.rot[n], was.rot[n]));
+      go = Math.max(go, Math.hypot(...p.root.map((v, i) => v - was.root[i])) * 100);
+    }
+    was = p;
+  }
+  return [turn, go];
+};
+const [a, b] = [quickest(plain), quickest(routine({ line: true, hold: true, match: true }))];
+check(b[0] < a[0] * 1.5 + 3 && b[1] < a[1] * 1.6 + 1, `no jumps (at most ${b[0].toFixed(0)}° and ${b[1].toFixed(1)} cm a picture; ${a[0].toFixed(0)}° and ${a[1].toFixed(1)} without)`);
+const all = routine({ line: true, hold: true, match: true });
+const places = R.places(all);
+check(places.every((p, i) => Number.isInteger(p.begin) && (!p.begin || R.turnsRound(all.blocks[i]))) && places.some((p) => p.begin), 'whole beats, and only what goes round');
+check(all.blocks.every((x) => !('begin' in x)), 'nothing of it is kept on the blocks');
+const by = { ...plain, blocks: plain.blocks.map((x, i) => (i === 1 ? { ...x, begin: 3 } : x)) };
+const own = R.sample(by, 8 + 2).rot['upperArm.L'];
+const want = C.pose(made[clean[1]], 5).rot['upperArm.L'];
+check(turned(own, want) < 0.5, 'a beat chosen by hand: the move begins there');
+const round = (b) => R.sample({ ...by, blocks: [by.blocks[0], { ...by.blocks[1], beats: 16 }] }, b).root;
+check(Math.hypot(...[0, 2].map((i) => round(8 + 5.001)[i] - round(8 + 4.999)[i])) < 0.01, 'and it goes round from there without a jump');
+check([3.3, 5, 12].every((x) => JSON.stringify(R.sample(plain, x)) === JSON.stringify(R.sample(routine({}), x))), 'all of it off: as it was');
+const far = routine({ hold: true });
+check(JSON.stringify(R.sample(plain, 4)) === JSON.stringify(R.sample(far, 4)), 'in the middle of a move nothing is held');
+let n = 0;
+while (R.warm(far) && n < 999) n++;
+check(n >= clean.length - 2 && !R.warm(far), 'every join can be worked out ahead');
+console.log(bad ? `${bad} failed` : 'All good.');
+process.exit(bad ? 1 : 0);

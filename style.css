@@ -490,6 +490,8 @@ body.mini .deck-nav, body.mini .tl-foot { display: none; }
 .maker-transport .maker-watch { flex: none; min-width: 50px; padding: 0 8px; font-variant-numeric: tabular-nums; }
 .maker-transport .maker-save { flex: 1; min-width: 0; padding: 0 10px; }
 @media (orientation: landscape) and (max-height: 500px) {
+  .maker-top { padding: 8px; }
+  .maker-top .seg button { padding: 0 6px; font-size: 13px; }
   .maker-transport { gap: 6px; }
   .maker-transport .btn.round { width: 40px; height: 40px; min-height: 40px; }
   .maker-transport .maker-watch { min-width: 42px; padding: 0 4px; }

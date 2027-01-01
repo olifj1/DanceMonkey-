@@ -1654,7 +1654,8 @@ with sync_playwright() as p:
             page.wait_for_function("DM.MoveMaker.state() && DM.Music.looping()", timeout=20000)
             page.wait_for_timeout(500)
             alone = [page.evaluate("(() => { const m = DM.MoveMaker.state(); return [!!m.record, m.beats, m.repeats, m.start < 0.001, DM.App.state.playing]; })()"), page.locator('#maker-speed').inner_text(), page.locator('.tap-pad').count()]
-            page.get_by_role('button', name='Go to the end').click() # the playhead out of the way
+            page.click('#maker-play')
+            page.get_by_role('button', name='Go to the start').click() # the playhead out of the way
             page.locator('#clip-strip').evaluate("(e) => e.scrollIntoView({ block: 'center' })")
             page.wait_for_timeout(300)
             box = page.locator('#clip-strip').bounding_box()
@@ -2504,6 +2505,8 @@ with sync_playwright() as p:
                 problems.append(f'{name}: watching and changing differ: {both} {asked} {watching} {changing}')
             # The strip: the playhead stays in the middle, a drag moves through the dance and it plays on from there,
             # a tap on a named block goes to it.
+            page.evaluate("DM.Music.seek(DM.App.state.song.offset + 17 * 60 / DM.App.state.song.bpm)") # the next block is near enough to tap
+            page.wait_for_timeout(600)
             box = page.locator('#watch-strip').bounding_box()
             mid = page.evaluate("(() => { const t = DM.RoutineEditor.flow; return Math.abs(t.xOf(DM.App.state.beat) - t.width / 2) < 3 && !!t.peaks; })()")
             y = box['y'] + box['height'] - 20

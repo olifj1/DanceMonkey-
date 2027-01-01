@@ -191,7 +191,13 @@
     DM.Editors.render();
   }
 
+  let shownSong = null;
+  DM.Undo.add({ order: 10, when: () => (openId && shownSong && shownSong.id === openId && DM.Sheet.isOpen('song') ? `song ${openId}` : null), get: () => ({ bpm: shownSong.bpm, offset: shownSong.offset, name: shownSong.name }), set(s) {
+    Object.assign(shownSong, s);
+    change(shownSong, s);
+  } });
   function songSheet(panel, song) {
+    shownSong = song;
     const id = song.id;
     const playing = previewing === id;
     // Listen: play / stop, the beat dots, the click.

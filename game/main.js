@@ -254,6 +254,7 @@
       emit('lighting');
     },
     // Put a saved light on the stage by itself; changing the lamps then changes that light. null: back to the dance's.
+    lightShown: () => showing,
     showLight(id) {
       const next = id && DM.Lights.get(id) ? id : null;
       if (next === showing) return;

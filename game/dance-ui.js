@@ -186,7 +186,7 @@
   sceneBack.addEventListener('click', (e) => {
     if (!toDances()) return;
     e.preventDefault();
-    App.setMode('dance');
+    DM.Sheet.leave(() => App.setMode('dance'));
   });
   App.on((what) => {
     if (what !== 'mode') return;

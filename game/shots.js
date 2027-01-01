@@ -103,6 +103,12 @@
       save();
     },
     uses: (id) => DM.Routines.list().filter((r) => (r.cams || []).some((b) => b.id === id)),
+    // All the player's own, to undo to (editors/shot-cards.js).
+    mine: () => copy(load().shots),
+    putBack(shots) {
+      load().shots = copy(shots);
+      save();
+    },
     look, mix, viewAt,
   };
   DM.Shots = Shots;

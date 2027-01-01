@@ -106,6 +106,7 @@ const CORE_SHELL = [
   './game/dance-care.js',
   './game/cam.js',
   './game/travel-lines.js',
+  './editors/undo.js',
   './editors/deck.js',
   './editors/editor-shell.js',
   './editors/move-picker.js',

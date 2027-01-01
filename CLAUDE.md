@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.64.1** (see `CHANGELOG.md`).
+Current version: **0.65.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -38,7 +38,9 @@ Current version: **0.64.1** (see `CHANGELOG.md`).
 7. **Per-frame code** may only write to the page when a value actually changes.
 8. **UK English** in all text (colour, centre). Nothing in code is named after a character; only display names.
    Nothing people read says she / her or he / his: other dancers will come. Say *the dancer*, or leave it out.
-9. **Keep files small.** One system per file in `engine/`, `game/` or `editors/`. If a file passes ~1,500 lines,
+9. **Nothing by accident** (the owner, 31 Dec 2026): scrolling, turning the view or finding the way about never presses, slides or changes a thing. What slides is tapped first (`DM.UI.arm`, or chosen, as blocks and dots are), sliders use `DM.UI.slide`,
+   taps count when the finger comes up (`click`, `tapPad`), and leaving something unsaved asks (`unsaved` in the sheet, `DM.Sheet.leave`). Never act on `pointerdown`. **And everything that can be changed can be undone** (`DM.Undo`).
+10. **Keep files small.** One system per file in `engine/`, `game/` or `editors/`. If a file passes ~1,500 lines,
    split it (SideScroll's main file reached 26k lines; don't repeat that).
 
 ## Layout
@@ -120,6 +122,7 @@ Current version: **0.64.1** (see `CHANGELOG.md`).
 | `editors/ui-kit.js` | `DM.UI`: shared pieces (`el`, `button`, `iconButton`, `row`, `section`, `slider`, `toggle`, `colourField`, `chips`, `seg`, `empty`, `setText`, `show`, `time`) |
 | `editors/ask.js` | `DM.Ask`: small cards that ask: `name`, `sure`, `menu`, `card` |
 | `game/dance-care.js` | `DM.DanceCare`: new (`start`: what the Routine button asks), rename, copy, delete the player's dances, the same everywhere |
+| `editors/undo.js` | `DM.Undo`: undo and redo for whatever is being changed (`add` a scope: `when`, `get`, `set`), and their `buttons` |
 | `editors/deck.js` | `DM.Deck` (screens per mode, their buttons, accent, full screen) and `DM.Sheet` (details sliding in from the right) |
 | `editors/editor-shell.js` | `DM.Editors`: the studio's screens on the deck; `register({id, label, icon, accent, order, bar?, render, flush?, enter?, leave?})` |
 | `editors/avatar-editor.js` | The Avatar screen, in the studio (`avatar`) and on its own (`dancer`, mode `dancer`) |
@@ -570,6 +573,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   over the deck (`.deck.detail`), leaving `--peek` of the screen showing (`#peek-back`: tap to go back); ✕, a swipe
   right on its header or body (not on sliders / chips), or changing screen closes it (runs `onClose`). It never covers
   the scene. Lists open sheets rather than new pages; keep long settings out of the deck body.
+- **Undo** (`editors/undo.js`): five times a second it compares the scope being changed with how it was; a difference made since the player last touched something, with no finger down, is a step. So new things in a routine or in `PARTS` (`move-maker.js`) are undone
+  without doing anything; a new *kind* of thing needs its own `DM.Undo.add` (first by `order`). `set` must also bring back the page that's open. Steps are never saved. Deleting whole things in the Library isn't covered: that asks first.
 - **Tap pads** use `DM.UI.tapPad`: the time is taken as the finger comes down, and counts only if it wasn't a scroll.
 - **Simple for children** (the owner's rule: it has to work for kids who won't look through menus). Name things where the name shows: a tap on it, `⋯` or a hold
   (`DM.UI.hold`). Never the browser's `prompt` / `confirm`: `DM.Ask`. Words on screen: a *routine* (never dance or project; the code and these notes often still say dance), a *clip* (never take), a *preset* (what comes with the app); the studio's

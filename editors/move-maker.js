@@ -331,7 +331,7 @@
   // One finger moves the playhead (by its handle, the numbers, or its line), slides the clip, or goes somewhere on the small
   // one; two stretch.
   const GRAB = 14; // pixels either side of the playhead's line
-  function touch(canvas) {
+  function touch(canvas, awake) {
     const fingers = new Map();
     let from = null;
     let head = null; // the finger on the playhead: { id, off: how far from the line it took hold }
@@ -368,11 +368,12 @@
         const { x0, pps, bottom } = shape();
         const off = p.x - (x0 + (m.head - m.start) * pps);
         if (p.y < RULER || (p.y < bottom && Math.abs(off) < GRAB)) {
-          head = { id: e.pointerId, off: Math.abs(off) < GRAB ? off : 0 };
-          scrub(beatAt(p.x - head.off), 'start');
+          head = { id: e.pointerId, off: Math.abs(off) < GRAB ? off : 0, x: p.x, tap: p.y < RULER, on: false };
+          head.b = beatAt(p.x - head.off);
           return;
         }
       }
+      if (!awake()) return; // tapped first, or scrolling over it would slide the clip
       fingers.set(e.pointerId, p);
       stopTapping();
       begin();
@@ -380,7 +381,11 @@
     });
     canvas.addEventListener('pointermove', (e) => {
       if (head && head.id === e.pointerId) {
-        scrub(beatAt(at(e).x - head.off), 'move');
+        const { x } = at(e);
+        if (!head.on && Math.abs(x - head.x) < 6) return;
+        if (!head.on) scrub(head.b, 'start');
+        head.on = true;
+        scrub((head.b = beatAt(x - head.off)), 'move');
         return;
       }
       if (!fingers.has(e.pointerId)) return;
@@ -404,9 +409,11 @@
     });
     for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
       if (head && head.id === e.pointerId) {
-        const { off } = head;
+        const { b, on, tap } = head;
         head = null;
-        scrub(beatAt(at(e).x - off), 'end');
+        if (!on && (!tap || e.type === 'pointercancel')) return;
+        if (!on) scrub(b, 'start');
+        scrub(b, 'end');
         return;
       }
       if (fingers.size === 2) showLength();
@@ -463,7 +470,7 @@
       grid: filmedTo ? filmedTo.offset - take.song.start : null, // the time in the clip of one of its beats
       lock: !!filmedTo,
       start: 0, beats: 8, repeats: true, blend: undefined, centre: false, path: DM.PathShape.fresh(8), pathBeats: 8, shaped: null,
-      playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
+      n: ++opened, playing: false, tapping: false, taps: [], head: 0, raf: 0, plan: null,
     };
     // A guess can be half or double: the one nearest the clip's own speed.
     if (!filmedTo) m.bpm = [m.bpm / 2, m.bpm, m.bpm * 2].sort((a, b) => Math.abs(Math.log(songBpm() / a)) - Math.abs(Math.log(songBpm() / b)))[0];
@@ -502,7 +509,10 @@
     canvas.id = 'clip-strip';
     canvas.setAttribute('aria-label', 'The clip under the beats of the move: drag to slide it, pinch to stretch it. Drag the numbers to move the playhead');
     m.canvas = canvas;
-    touch(canvas);
+    m.strip = el('div');
+    m.strip.append(canvas);
+    touch(canvas, DM.UI.arm(canvas, m.strip, RULER));
+    m.opened = JSON.stringify(now());
     m.playBtn = iconButton('play', 'Play', () => (m.playing ? pause() : playOn()), 'btn round primary');
     m.playBtn.id = 'maker-play';
     m.startEl = el('span', 'maker-start');
@@ -524,6 +534,7 @@
       title: m.edits ? 'Edit the move' : 'Make a move',
       sub: m.edits ? m.edits.name : take.name,
       icon: 'scissors',
+      unsaved: () => m && JSON.stringify(now()) !== m.opened,
       onClose: close,
       render,
     });
@@ -570,7 +581,7 @@
   // Where it goes: changed on the floor itself (editors/path-tool.js); here is what goes with it.
   function renderPath(b) {
     const box = el('div');
-    b.append(section('Path'), el('p', 'hint', 'Drag the big dots on the floor to change where the move goes. Tap one for its handles, and an arrow that turns the dancer. Tap the line for another dot.'), box);
+    b.append(section('Path'), el('p', 'hint', 'Tap a big dot on the floor, then drag it to change where the move goes. It has handles, and an arrow that turns the dancer. With one chosen, tap the line for another dot.'), box);
     m.pathBtns = () => {
       const i = DM.PathTool.chosen();
       const l = m.path.points;
@@ -639,7 +650,7 @@
     const hint = el('p', 'hint');
     const showTrack = (v) => {
       m.slot = v;
-      if (v === 'clip') slot.replaceChildren(m.canvas);
+      if (v === 'clip') slot.replaceChildren(m.strip);
       else slot.replaceChildren(DM.CurveTrack.make({
         kind: v,
         beats: () => m.beats,
@@ -660,7 +671,7 @@
       hint.textContent = v !== 'clip' ? DM.CurveTrack.KINDS[v].hint : clipHint;
       draw();
     };
-    const clipHint = (m.record ? 'Drag the white handle to move through the move. This move isn’t joined to a clip, so you have just what’s in it: drag it to choose where it starts.' : 'Drag the white handle to move through the move. Drag the clip to slide it under the beats, and pinch to stretch it.');
+    const clipHint = (m.record ? 'Drag the white handle to move through the move. This move isn’t joined to a clip, so you have just what’s in it: tap it, then drag it to choose where it starts.' : 'Drag the white handle to move through the move. Tap the clip, then drag it to slide it under the beats, or pinch to stretch it.');
     const tabs = DM.UI.seg([['clip', m.record ? 'Move' : 'Clip'], ['turns', 'Rotation'], ['speeds', 'Speed']], m.slot || 'clip', showTrack, 'Track');
     tabs.id = 'maker-tracks';
     b.append(tabs, slot, line, hint);
@@ -742,6 +753,27 @@
     App.setPose('stand');
   }
 
+  // ---- Undo: everything on the sheet that belongs to the move ------------------------------
+  let opened = 0;
+  const PARTS = ['start', 'bpm', 'beats', 'repeats', 'blend', 'centre', 'lock', 'grid', 'known', 'path', 'pathBeats'];
+  const now = () => Object.fromEntries(PARTS.map((k) => [k, m[k] === undefined ? null : m[k]]));
+  DM.Undo.add({
+    order: 10,
+    // A move without its clip goes at the speed of the song: another song starts afresh.
+    when: () => (m && DM.Sheet.isOpen('make-move') ? `maker ${m.n} ${m.record && m.song ? m.song.id : ''}` : null),
+    get: now,
+    set(was) {
+      const beats = m.beats;
+      DM.PathTool.choose(-1);
+      Object.assign(m, was, { blend: was.blend || undefined });
+      if (m.beats !== beats) placeMusic();
+      changed();
+      DM.Sheet.render();
+      if (!m.playing) showStart();
+      else if (m.beats !== beats) play(); // the music goes round the new length
+    },
+  });
+
   // What is on the sheet now, to be kept as a move.
   function ready() {
     const { take } = m;
@@ -783,6 +815,7 @@
     if (!name) return;
     const id = await keep(() => DM.MyMoves.add({ ...made(), name }));
     if (!id) return;
+    m.opened = JSON.stringify(now()); // nothing to lose now
     const items = [
       ['scissors', 'Make another from this clip', () => {}],
       ['folder', 'See it in the Library', () => {

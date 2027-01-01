@@ -84,6 +84,8 @@ PAGES = [
     ('make-move', 'play.html?mode=play', 'make-move', (390, 844)),
     ('make-move-landscape', 'play.html?mode=play', 'make-move', (844, 390)),
     ('maker-round', 'play.html?mode=library', 'maker-round', (414, 896)),
+    ('undo', 'play.html?mode=play', 'undo', (390, 844)),
+    ('undo-landscape', 'play.html?mode=play', 'undo', (844, 390)),
     ('routine-path', 'play.html?mode=play', 'routine-path', (390, 844)),
     ('routine-path-landscape', 'play.html?mode=play', 'routine-path', (844, 390)),
     ('capture-alone', 'play.html?mode=dance', 'capture-alone', (390, 844)),
@@ -851,6 +853,128 @@ with sync_playwright() as p:
                   and sheet[0] == 'Clip two' and sheet[1] == 2 and watch[0] and '"from":8' in watch[1] and watch[2])
             if not ok:
                 problems.append(f'{name}: clips wrong: {res} {sheet} {watch}')
+        if action == 'undo':
+            # Undo and redo on every screen that changes something, and nothing that slides without meaning to.
+            page.wait_for_timeout(800)
+            page.evaluate("DM.RoutineEditor.setEditing(true)")
+            page.wait_for_timeout(600)
+            class Press: # the one in view: the open page's, or the bar's
+                def __init__(self, label):
+                    self.label = label
+                def at(self):
+                    return page.locator(f'''{'#sheet' if page.evaluate("DM.Sheet.isOpen()") else '.deck-bar'} .undo button[aria-label="{self.label}"]''')
+                def click(self):
+                    self.at().click()
+            undo, redo = Press('Undo'), Press('Redo')
+            blocks = "DM.Routines.current().blocks.length"
+            n = page.evaluate(blocks)
+            steps = [undo.at().is_disabled(), redo.at().is_visible()]
+            page.evaluate("DM.RoutineEditor.openBlock(DM.Routines.current().blocks[1])")
+            page.wait_for_timeout(500)
+            page.locator('#sheet-body .chip', has_text='4 bars').click()
+            page.locator('#sheet-body .switch', has_text='Mirror').click()
+            page.locator('#sheet-body').get_by_role('button', name='Delete').click()
+            page.wait_for_timeout(700)
+            one = "(() => { const b = DM.Routines.current().blocks[1]; return [b.beats, !!b.mirror]; })()"
+            steps.append(page.evaluate(blocks) - n)
+            for _ in range(3):
+                undo.click()
+                steps.append([page.evaluate(blocks) - n, page.evaluate(one)])
+            steps.append(undo.at().is_disabled())
+            page.wait_for_timeout(200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-redo.png'))
+            redo.click()
+            page.wait_for_timeout(300)
+            steps.append(page.evaluate(one))
+            undo.click()
+            page.wait_for_timeout(300)
+            print(f'{name}: a routine ->', steps)
+            if steps != [True, False, -1, [0, [16, True]], [0, [16, False]], [0, [8, False]], True, [16, False]]:
+                problems.append(f'{name}: undo in a routine wrong: {steps}')
+            # Its lights: a finger down the page changes nothing, one across a slider does; its dancer.
+            page.evaluate("DM.Library.open('lights')")
+            page.wait_for_timeout(500)
+            page.evaluate("DM.App.selectLight(DM.App.lighting.lights[0].id)")
+            page.wait_for_timeout(500)
+            bright = "DM.App.lighting.lights[0].brightness"
+            was = page.evaluate(bright)
+            slide = page.locator('#sheet-body .slide').first
+            slide.scroll_into_view_if_needed()
+            page.wait_for_timeout(300)
+            r = slide.bounding_box()
+            x, y = r['x'] + r['width'] * 0.8, r['y'] + r['height'] / 2
+            page.mouse.click(x, y)
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + 2, y + 40, steps=5)
+            page.mouse.move(x - 60, y + 60, steps=5)
+            page.mouse.up()
+            lights = [page.evaluate(bright) == was]
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x - 60, y, steps=5)
+            page.mouse.up()
+            page.wait_for_timeout(600)
+            lights.append(page.evaluate(bright) < was - 0.1)
+            undo.click()
+            page.wait_for_timeout(500)
+            lights += [page.evaluate(bright) == was, page.evaluate("!!DM.Project.active().lighting"), page.evaluate("DM.Sheet.isOpen('light')")]
+            page.click('#sheet-close')
+            page.evaluate("DM.Deck.open('avatar')")
+            page.wait_for_timeout(900)
+            hair = "DM.Wardrobe.dressed().colours.hair || null"
+            was = page.evaluate(hair)
+            page.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true })), DM.Wardrobe.setColour('hair', '#2563eb')")
+            page.wait_for_timeout(900)
+            page.screenshot(path=os.path.join(OUT, f'{name}-dancer.png'))
+            undo.click()
+            page.wait_for_timeout(900)
+            lights += [page.evaluate(hair) == was, page.evaluate("!!DM.Project.active().dancer")]
+            redo.click()
+            page.wait_for_timeout(900)
+            lights.append(page.evaluate(hair))
+            undo.click()
+            page.wait_for_timeout(500)
+            page.screenshot(path=os.path.join(OUT, f'{name}-dancer-redo.png'))
+            print(f'{name}: lights and the dancer ->', lights)
+            if lights != [True, True, True, False, True, True, False, '#2563eb']:
+                problems.append(f'{name}: undo of lights or the dancer wrong: {lights}')
+            # Make a move: undone, and not left by accident.
+            page.evaluate('''async () => { const r = new DM.Takes.Recorder(DM.App.skel, { source: 'bvh' });
+                for (let i = 0; i <= 300; i++) { const p = DM.Moves.pose(DM.Moves.get('test.robot'), i / 15); p.root[0] += i / 300; r.add(i / 30, p, []); }
+                await DM.Takes.save(r.toTake('Along')); await DM.MoveMaker.open((await DM.Takes.list())[0]); }''')
+            page.wait_for_timeout(900)
+            state = "(() => { const m = DM.MoveMaker.state(); return m && [m.beats, +m.start.toFixed(2), m.centre]; })()"
+            first = page.evaluate(state)
+            strip = page.locator('#clip-strip').bounding_box()
+            y = strip['y'] + 70
+            for tap in (False, True):
+                if tap:
+                    page.mouse.click(strip['x'] + strip['width'] * 0.85, y)
+                page.mouse.move(strip['x'] + strip['width'] * 0.85, y)
+                page.mouse.down()
+                page.mouse.move(strip['x'] + strip['width'] * 0.6, y, steps=5)
+                page.mouse.up()
+                if not tap:
+                    made = [page.evaluate(state) == first]
+            made.append(page.evaluate(state)[1] > first[1])
+            page.click('#maker-centre')
+            page.wait_for_timeout(300)
+            page.click('#sheet-close')
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-leave.png'))
+            page.locator('.ask').get_by_role('button', name='Cancel').click()
+            made.append(page.evaluate(state)[2])
+            undo.click()
+            undo.click()
+            page.wait_for_timeout(300)
+            made.append(page.evaluate(state) == first)
+            page.click('#sheet-close')
+            page.wait_for_timeout(400)
+            made += [page.locator('.ask').count(), page.evaluate(state)]
+            print(f'{name}: making a move ->', made)
+            if made != [True, True, True, True, 0, None]:
+                problems.append(f'{name}: undo while making a move wrong: {made}')
         if action == 'maker-round':
             # In the Library on its own. Songs: playing and stopping one, and going to another tab, never moves the dancer.
             page.wait_for_timeout(800)
@@ -872,6 +996,25 @@ with sync_playwright() as p:
                 const make = AudioContext.prototype.createBufferSource;
                 AudioContext.prototype.createBufferSource = function () { window.ctx = this; return make.call(this); };
                 await DM.MoveMaker.open((await DM.Takes.list())[0]); }''')
+            page.wait_for_function("DM.Music.looping()", timeout=20000)
+            # The exact loop turned off the moment it takes over: the browser tells of the ordinary player's pause later, when it plays again.
+            late = page.evaluate('''async () => { const m = DM.MoveMaker.state(), at = (b) => m.song.offset + (b * 60) / m.song.bpm, range = [at(m.songBeat), at(m.songBeat + m.beats)];
+                const heard = []; DM.Music.on((what) => heard.push(what));
+                DM.Music.setRange();
+                await new Promise((r) => setTimeout(r, 300));
+                heard.length = 0;
+                const pause = HTMLMediaElement.prototype.pause;
+                let hit = false;
+                HTMLMediaElement.prototype.pause = function () { HTMLMediaElement.prototype.pause = pause; hit = true; pause.call(this); queueMicrotask(() => DM.Music.setRange()); };
+                DM.Music.setRange(...range);
+                for (let i = 0; i < 100 && !hit; i++) await new Promise((r) => setTimeout(r, 100));
+                await new Promise((r) => setTimeout(r, 400));
+                const out = [hit, heard.includes('pause'), DM.Music.playing()];
+                DM.Music.setRange(...range);
+                return out; }''')
+            print(f'{name}: the loop off as it starts ->', late)
+            if late != [True, False, True]:
+                problems.append(f'{name}: turning the loop off as it starts stops the music: {late}')
             page.wait_for_function("DM.Music.looping()", timeout=20000)
             page.evaluate("ctx.suspend()")
             page.wait_for_timeout(400)
@@ -928,6 +1071,9 @@ with sync_playwright() as p:
             blocks = "DM.Routines.current().blocks.map((b) => (b.path && b.path.points || []).map((p) => p.k))"
             def pull(i, dx, dy):
                 x, y = page.evaluate(here, i)
+                page.mouse.click(x, y) # chosen first: only then can it be dragged
+                page.wait_for_timeout(200)
+                x, y = page.evaluate(here, i)
                 page.mouse.move(x, y)
                 page.mouse.down()
                 page.mouse.move(x + dx, y + dy, steps=6)
@@ -966,7 +1112,8 @@ with sync_playwright() as p:
                 strip.scroll_into_view_if_needed()
                 page.wait_for_timeout(300)
                 t = strip.bounding_box()
-                x, y = t['x'] + t['width'] / 2, t['y'] + 20 + (t['height'] - 20) / 2
+                x, y = t['x'] + t['width'] / 2, t['y'] + 30 + (t['height'] - 30) / 2
+                page.mouse.click(x, y) # it wakes up, and nothing changes
                 page.mouse.move(x, y)
                 page.mouse.down()
                 page.mouse.move(x, y + dy, steps=6)
@@ -1033,11 +1180,18 @@ with sync_playwright() as p:
             at = "DM.MoveMaker.state().start"
             before = page.evaluate(at)
             # Away from the playhead, which would be taken hold of.
-            x = box['x'] + box['width'] * (0.9 if page.evaluate("DM.App.state.beat - DM.MoveMaker.state().songBeat < DM.MoveMaker.state().beats / 2") else 0.35)
-            page.mouse.move(x, y)
-            page.mouse.down()
-            page.mouse.move(x - 60, y, steps=4)
-            page.mouse.up()
+            away = lambda: box['x'] + box['width'] * (0.9 if page.evaluate("DM.App.state.beat - DM.MoveMaker.state().songBeat < DM.MoveMaker.state().beats / 2") else 0.35)
+            def drag60():
+                x = away()
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move(x - 60, y, steps=4)
+                page.mouse.up()
+            drag60()
+            if page.evaluate(at) != before:
+                problems.append(f'{name}: the clip slid without being tapped first')
+            page.mouse.click(away(), y)
+            drag60()
             slid = page.evaluate(at)
             page.mouse.click(box['x'] + box['width'] * 0.7, box['y'] + box['height'] - 10)
             jumped = page.evaluate(at)
@@ -1108,6 +1262,7 @@ with sync_playwright() as p:
             # Two fingers.
             page.evaluate('''() => { const c = document.getElementById('clip-strip'), r = c.getBoundingClientRect();
                 const f = (type, id, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x, clientY: r.top + 50, bubbles: true }));
+                f('pointerdown', 9, 300); f('pointerup', 9, 300);
                 f('pointerdown', 11, 100); f('pointerdown', 12, 200); f('pointermove', 12, 220); f('pointerup', 12, 220); f('pointerup', 11, 100); }''')
             made.append(page.evaluate("DM.MoveMaker.state().bpm"))
             # The speed: bigger is faster, a little at a time, and never more beats than the clip has. Then on the spot.
@@ -1216,6 +1371,18 @@ with sync_playwright() as p:
             page.wait_for_timeout(600)
             before = page.evaluate(view)
             x, y = page.evaluate(spot, 4)
+            untouched = page.evaluate("JSON.stringify(DM.MoveMaker.state().path)")
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + 30, y, steps=4) # not chosen: this only turns the view
+            page.mouse.up()
+            if page.evaluate("JSON.stringify(DM.MoveMaker.state().path)") != untouched:
+                problems.append(f'{name}: a dot that was not chosen was dragged')
+            page.wait_for_timeout(300)
+            page.mouse.click(*page.evaluate(spot, 4))
+            page.wait_for_timeout(200)
+            before = page.evaluate(view)
+            x, y = page.evaluate(spot, 4)
             page.mouse.move(x, y)
             page.mouse.down()
             page.mouse.move(x + 120, y + 10, steps=6)
@@ -1229,6 +1396,8 @@ with sync_playwright() as p:
             page.mouse.click(x, y)
             page.get_by_role('button', name='Remove this dot').click()
             path.append(page.evaluate("DM.MoveMaker.state().path.points.length"))
+            page.mouse.click(*page.evaluate(spot, 3)) # with another chosen
+            page.wait_for_timeout(200)
             page.mouse.click(x, y)
             path.append(page.evaluate("[DM.MoveMaker.state().path.points.length, DM.PathTool.chosen()]"))
             page.get_by_role('button', name='Save', exact=True).click()
@@ -1245,7 +1414,8 @@ with sync_playwright() as p:
                 strip.scroll_into_view_if_needed()
                 page.wait_for_timeout(300)
                 t = strip.bounding_box()
-                x, y = t['x'] + t['width'] / 2, t['y'] + 20 + (t['height'] - 20) / 2
+                x, y = t['x'] + t['width'] / 2, t['y'] + 30 + (t['height'] - 30) / 2
+                page.mouse.click(x, y) # it wakes up, and nothing changes
                 page.mouse.move(x, y)
                 page.mouse.down()
                 page.mouse.move(x, y + dy, steps=6)
@@ -1306,6 +1476,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(500)
             alone = [page.evaluate("(() => { const m = DM.MoveMaker.state(); return [!!m.record, m.beats, m.repeats, m.start < 0.001, DM.App.state.playing]; })()"), page.locator('#maker-speed').inner_text(), page.locator('.tap-pad').count()]
             box = page.locator('#clip-strip').bounding_box()
+            page.mouse.click(box['x'] + 200, box['y'] + 50)
             page.mouse.move(box['x'] + 200, box['y'] + 50)
             page.mouse.down()
             page.mouse.move(box['x'] + 140, box['y'] + 50, steps=4)

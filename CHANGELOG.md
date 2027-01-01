@@ -3,6 +3,14 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.65.0 — 31 December 2026 (undo, and nothing by accident)
+- **Undo and Redo** wherever something is changed: routines (moves, lights, cameras, music, their paths and their dancer), *Make a move*, the dancer, saved lights and cameras, and a song's beat. Up to 80 steps, until the app is closed.
+- **Nothing slides by accident:** the clip in *Make a move*, and the *Rotation* and *Speed* tracks, are tapped first; only then can they be dragged. Scrolling over them just scrolls. The playhead can always be dragged.
+- **Dots on the floor:** tap one, then drag it. Turning the view never moves one.
+- **Sliders** move only when a finger goes sideways on them, from where they were. Touching or scrolling past one changes nothing.
+- **Leaving *Make a move*** with changes that aren't saved asks first.
+- **Fixed:** turning the loop off just after it started could stop the music.
+
 ## 0.64.1 — 31 December 2026 (take hold of the playhead)
 - **The playhead can be dragged** in *Make a move*: by its white handle, its line or the numbers above the clip. The dancer goes with it. Dragging the clip itself still slides it.
 - **It stays where you leave it:** pausing no longer jumps back to the start, and Play goes on from there. Sliding the clip, or the *Start frame* arrows, shows the start.

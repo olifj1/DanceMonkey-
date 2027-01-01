@@ -154,7 +154,6 @@
     if (linked() && step !== 'linked') step = 'linked';
     if (step === 'choose') {
       body.append(
-        el('p', 'hint', 'Film from two sides at once: one phone runs the studio (the director), the other is a camera. Both need the same Wi-Fi.'),
         row({ icon: 'qr', title: 'Use another phone as a camera', meta: 'This phone is the director: it shows a code', onClick: startDirector }),
         row({ icon: 'scan', title: 'Be the camera for another phone', meta: 'Scan the code on the director phone', onClick: () => go('scan-offer') })
       );
@@ -220,7 +219,7 @@
   // Director: where the cameras are, from the printed sheet (game/calibrate.js).
   let finding = null; // { stream } while looking
   function sheetSection() {
-    const out = [section('Where the cameras are')];
+    const out = [DM.UI.about(section('Where the cameras are'), 'sheet')];
     const cal = DM.Duo.calibration();
     if (cal)
       out.push(
@@ -231,7 +230,6 @@
           on: true,
         })
       );
-    out.push(el('p', 'hint', 'For the best two-camera clips: print the sheet at actual size, hold it up at chest height where the dancer will be, facing between the two phones (each within about 3 m), and tap Find the sheet. Without it, the dancer’s body is used instead (less exact).'));
     if (finding) {
       const box = el('div', 'duo-box');
       box.append(finding.video);
@@ -278,6 +276,7 @@
       title: 'Two phones',
       sub: 'Link a second phone as a camera',
       icon: 'phone',
+      about: 'pair',
       render(b) {
         body = b;
         draw();

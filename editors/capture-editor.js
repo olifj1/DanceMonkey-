@@ -186,19 +186,12 @@
     if (made && !latest.hidden) fillLatest(); // it may have been filmed on the other Capture
     body.append(status, proc, recInfo, duoInfo, latest);
     const linked = DM.Link.state() === 'open';
-    const how = el('p', 'hint', '');
-    const explain = () =>
-      DM.UI.setText(how, linked ? 'With two phones linked, both film a video.' : settings.recordAs === 'video'
-        ? 'Films you, then tracks every frame carefully. More accurate; takes a minute or two.'
-        : 'Records the avatar as it copies you. Ready at once.');
     const as = DM.UI.seg([['live', 'Live'], ['video', 'Video']], linked ? 'video' : settings.recordAs, (v) => {
       settings.recordAs = v;
       saveSettings();
-      explain();
     }, 'Record as');
     as.id = 'record-as';
-    explain();
-    body.append(as, how);
+    body.append(DM.UI.about(as, 'record'));
     if (App.alone()) {
       const music = el('div', 'capture-music');
       body.append(music);
@@ -230,49 +223,52 @@
       title: 'Camera settings',
       sub: 'How the camera watches and records',
       icon: 'settings',
+      about: 'capture-settings',
       render(b) {
+        const { about, fold } = DM.UI;
         b.append(
           chips('Camera', [['user', 'Front'], ['environment', 'Back']], settings.facing, (v) => {
             settings.facing = v;
             saveSettings();
             restartIfRunning();
           }),
-          chips('Tracker', [['lite', 'Fast'], ['full', 'Accurate']], settings.model, (v) => {
-            settings.model = v;
-            saveSettings();
-            restartIfRunning();
-          }),
-          chips('Smoothing', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], settings.smoothing, (v) => {
-            settings.smoothing = v;
-            DM.Live.setSmoothing(v);
-            saveSettings();
-          }),
-          chips('Moving around', [[0, 'On the spot'], [1, 'Real size'], [2, '2×'], [3, '3×']], settings.travel, (v) => {
-            settings.travel = Number(v);
-            DM.Live.setTravel(settings.travel);
-            saveSettings();
-          }),
-          toggle('Copy like a mirror', settings.mirror, (on) => {
+          about(toggle('Copy like a mirror', settings.mirror, (on) => {
             settings.mirror = App.state.liveMirror = on;
             saveSettings();
-          }),
+          }), 'mirror'),
           button('Centre me here', 'btn wide', () => DM.Live.recentre(), 'target'),
-          section('Recording'),
           music,
-          ...(App.alone() ? [] : [chips('Clip length', [['loop', 'The loop in Routine'], [2, '2 bars'], [4, '4 bars'], [8, '8 bars'], [16, '16 bars']], settings.clipBars, (v) => {
-            settings.clipBars = v === 'loop' ? 'loop' : Number(v);
-            saveSettings();
-          }),
-          toggle('Put clips in my routine', settings.putInRoutine, (on) => {
-            settings.putInRoutine = on;
-            saveSettings();
-          }),
-          el('p', 'hint', 'Clip records just that part of the song (counting in on the music for a bar), stops by itself, and puts it into your routine at that place. Record it again to try again: the newest is used, the others are kept.')]),
           chips(App.alone() ? 'Count in' : 'Count in (no music)', [[0, 'Off'], [3, '3 s'], [5, '5 s'], [10, '10 s']], settings.countdown, (v) => {
             settings.countdown = Number(v);
             saveSettings();
           }),
-          el('p', 'hint', 'Prop the phone up, step back until your whole body is in view, and use good light.')
+          ...(App.alone() ? [] : [fold('clip', 'Clip options', (box) => box.append(
+            about(chips('Clip length', [['loop', 'The loop in Routine'], [2, '2 bars'], [4, '4 bars'], [8, '8 bars'], [16, '16 bars']], settings.clipBars, (v) => {
+              settings.clipBars = v === 'loop' ? 'loop' : Number(v);
+              saveSettings();
+            }), 'clip'),
+            about(toggle('Put clips in my routine', settings.putInRoutine, (on) => {
+              settings.putInRoutine = on;
+              saveSettings();
+            }), 'put-in')
+          ))]),
+          fold('tracking', 'Tracking options', (box) => box.append(
+            about(chips('Tracker', [['lite', 'Fast'], ['full', 'Accurate']], settings.model, (v) => {
+              settings.model = v;
+              saveSettings();
+              restartIfRunning();
+            }), 'tracker'),
+            about(chips('Smoothing', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], settings.smoothing, (v) => {
+              settings.smoothing = v;
+              DM.Live.setSmoothing(v);
+              saveSettings();
+            }), 'smoothing'),
+            about(chips('Moving around', [[0, 'On the spot'], [1, 'Real size'], [2, '2×'], [3, '3×']], settings.travel, (v) => {
+              settings.travel = Number(v);
+              DM.Live.setTravel(settings.travel);
+              saveSettings();
+            }), 'roam')
+          ))
         );
       },
     });

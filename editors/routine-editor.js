@@ -703,6 +703,7 @@
       title: move ? move.name : 'Missing move',
       sub: blockSub(block),
       swatch: move ? move.colour : '#888',
+      about: 'block',
       onClose: () => {
         // Still chosen, so it can be dragged or stretched straight away.
         renderFoot();
@@ -711,17 +712,17 @@
       render(b) {
         b.append(chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars']], block.beats, (v) => setLength(block, Number(v))));
         b.append(
-          toggle('Mirror (swap left and right)', !!block.mirror, (on) => {
+          DM.UI.about(toggle('Mirror', !!block.mirror, (on) => {
             block.mirror = on;
             changed();
             DM.Sheet.setTitle(move ? move.name : 'Missing move', blockSub(block));
-          })
+          }), 'flip')
         );
-        b.append(chips('Where it starts', [['carry', 'Carry on'], ['turn', 'Carry on, turned too'], ['own', 'Its own place']], DM.Routines.modeOf(routine, block), (v) => {
+        b.append(DM.UI.about(chips('Where it starts', [['carry', 'Carry on'], ['turn', 'Carry on, turned too'], ['own', 'Its own place']], DM.Routines.modeOf(routine, block), (v) => {
           block.travel = v;
           changed();
           DM.Sheet.render();
-        }));
+        }), 'starts'));
         DM.RoutinePath.section(b, routine, block, pathHooks);
         const made = DM.Moves.isMade(block.moveId) && DM.Moves.get(block.moveId);
         if (made && !made.hold && !made.travel) b.append(el('p', 'hint', 'This move goes back to its start each time round: the clip it was made from isn’t here. Make it again from its clip to let it travel.'));
@@ -747,7 +748,6 @@
           }, 'trash')
         );
         b.append(r2);
-        b.append(el('p', 'hint', 'Close this, then drag the block to move it, or drag its white handle to make it longer.'));
         if (DM.Routines.isTake(block)) {
           b.append(section('Its clips'));
           b.append(takeList(block));
@@ -880,12 +880,11 @@
         );
         b.append(r);
         b.append(
-          toggle('Moves carry on from each other', !!routine.travel && routine.travel !== 'own', (on) => {
+          DM.UI.about(toggle('Moves carry on', !!routine.travel && routine.travel !== 'own', (on) => {
             if (on) routine.travel = 'carry';
             else delete routine.travel;
             changed();
-          }),
-          el('p', 'hint', 'Each move starts where the last one ended, instead of going back to its own place.')
+          }), 'carry')
         );
         b.append(
           chips('Music', [['', 'No music'], ...songs.map((s) => [s.id, s.name])], routine.songId || '', (v) => {

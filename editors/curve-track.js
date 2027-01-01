@@ -17,8 +17,8 @@
   const TAU = Math.PI * 2;
   // most: the value at the top; way: 1 if up is more; stops: values it catches on; colour.
   const KINDS = {
-    turns: { name: 'Rotation', most: Math.PI, way: -1, stops: [0, Math.PI / 2, -Math.PI / 2], up: 'Left', down: 'Right', colour: '#fbbf24', hint: 'The line flat in the middle is as it was filmed. Tap the track, then tap the line for a point and drag it: up turns to the left, down to the right. The arrow on the floor does the same.' },
-    speeds: { name: 'Speed', most: 1, way: 1, stops: [0], up: 'Faster', down: 'Slower', colour: '#34d399', hint: 'Tap the track, then tap the line for a point and drag it: up is faster along the path, down slower. It still ends on the last beat, so the rest makes up for it. The dancing stays on the beat.' },
+    turns: { name: 'Rotation', most: Math.PI, way: -1, stops: [0, Math.PI / 2, -Math.PI / 2], up: 'Left', down: 'Right', colour: '#fbbf24' },
+    speeds: { name: 'Speed', most: 1, way: 1, stops: [0], up: 'Faster', down: 'Slower', colour: '#34d399' },
   };
   const GRIP = 24; // pixels
   const RULER = 30; // the numbers, and the playhead's handle under them: all of it moves the playhead

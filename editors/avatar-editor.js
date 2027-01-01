@@ -59,9 +59,9 @@
         const dance = DM.DanceDancer.open();
         if (dance) {
           const own = DM.DanceDancer.own();
-          b.append(section('In this routine'), el('p', 'hint', own
-            ? 'This routine has its own dancer. Changes here don’t touch your other routines.'
-            : 'This routine has your usual dancer. Change something and it gets its own.'));
+          b.append(DM.UI.about(section('In this routine'), 'own-dancer'), el('p', 'hint', own
+            ? 'This routine has its own dancer.'
+            : 'This routine has your usual dancer.'));
           if (own) {
             const done = (what) => async () => {
               await what();

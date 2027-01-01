@@ -25,7 +25,7 @@
   function forDance(body) {
     const now = setup();
     const light = DM.Lights.get(now.look);
-    body.append(DM.LightCards.grid({
+    body.append(DM.UI.about(section('Lights'), 'my-lights'), DM.LightCards.grid({
       on: now.look,
       pick: (id) => (id !== now.look || now.changed) && follow(id),
       hold: (id) => DM.LightCards.menu(id, { done: () => DM.Editors.render() }),
@@ -51,8 +51,7 @@
       App.resetLighting();
       DM.Editors.render();
     }, 'reset'));
-    body.append(keep, el('p', 'hint', 'Changes below are just for this routine, unless you save them into the lights.'));
-    lamps(body);
+    body.append(keep, DM.UI.fold('lamps', 'Light options', lamps));
   }
   App.on((what) => {
     if (what !== 'lighting' || !DM.Library.isOpen('lights')) return;
@@ -94,7 +93,7 @@
     body.append(list, section('Scene'));
     const scene = el('div', 'list');
     scene.append(
-      row({ icon: 'sun', title: 'Fill light', meta: `${Math.round(L.ambient * 100)}% · lights everything softly`, onClick: fillSheet, chevron: true }),
+      row({ icon: 'sun', title: 'Fill light', meta: `${Math.round(L.ambient * 100)}% `, onClick: fillSheet, chevron: true }),
       row({ swatch: L.backdrop, title: 'Backdrop', meta: 'The colour of the stage', onClick: () => colourSheet('backdrop', 'Backdrop', 'The curved wall and floor'), chevron: true }),
       row({ swatch: L.ring, title: 'Floor ring', meta: 'The bright line on the floor', onClick: () => colourSheet('ring', 'Floor ring', 'The bright line on the floor'), chevron: true })
     );
@@ -108,6 +107,7 @@
       title: 'Fill light',
       sub: 'Soft light from everywhere',
       icon: 'sun',
+      about: 'fill',
       render(b) {
         b.append(
           slider('Brightness', L.ambient, 0, 1, 0.01, pc, (v) => {
@@ -161,7 +161,7 @@
           toggle('On', light.on, (on) => change((t) => (t.on = on))),
           toggle('Shadows', light.shadows, (on) => change((t) => (t.shadows = on)))
         );
-        if (light.pair) flags.append(toggle('Both sides', App.state.bothLights, (on) => (App.state.bothLights = on)));
+        if (light.pair) flags.append(DM.UI.about(toggle('Both sides', App.state.bothLights, (on) => (App.state.bothLights = on)), 'both-sides'));
         b.append(flags);
         b.append(
           colourField('Colour', light.colour, (v) => change((t) => (t.colour = v))),
@@ -169,17 +169,19 @@
           slider('Beam width', light.beam, 4, 60, 0.5, deg2, (v) => change((t) => (t.beam = v))),
           slider('Soft edge', light.softness, 0, 1, 0.01, pc, (v) => change((t) => (t.softness = v)))
         );
-        b.append(section('Where the lamp hangs'));
-        b.append(
-          slider('Left / right', light.pos[0], -4, 4, 0.05, m, (v) => change((t, side) => (t.pos[0] = v * side))),
-          slider('Height', light.pos[1], 0.5, 6, 0.05, m, (v) => change((t) => (t.pos[1] = v))),
-          slider('Back / front', light.pos[2], -4, 4, 0.05, m, (v) => change((t) => (t.pos[2] = v)))
-        );
-        b.append(section('Where it points'));
-        b.append(
-          slider('Left / right', light.aim[0], -2, 2, 0.02, m, (v) => change((t, side) => (t.aim[0] = v * side))),
-          slider('Height', light.aim[1], 0, 2, 0.02, m, (v) => change((t) => (t.aim[1] = v)))
-        );
+        b.append(DM.UI.fold('lamp-place', 'Position options', (box) => {
+          box.append(section('Where the lamp hangs'));
+          box.append(
+            slider('Left / right', light.pos[0], -4, 4, 0.05, m, (v) => change((t, side) => (t.pos[0] = v * side))),
+            slider('Height', light.pos[1], 0.5, 6, 0.05, m, (v) => change((t) => (t.pos[1] = v))),
+            slider('Back / front', light.pos[2], -4, 4, 0.05, m, (v) => change((t) => (t.pos[2] = v)))
+          );
+          box.append(section('Where it points'));
+          box.append(
+            slider('Left / right', light.aim[0], -2, 2, 0.02, m, (v) => change((t, side) => (t.aim[0] = v * side))),
+            slider('Height', light.aim[1], 0, 2, 0.02, m, (v) => change((t) => (t.aim[1] = v)))
+          );
+        }));
       },
     });
   }

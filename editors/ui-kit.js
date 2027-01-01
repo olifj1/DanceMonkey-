@@ -241,6 +241,70 @@
     if (node && node.textContent !== text) node.textContent = text;
   }
 
+  // ---- Explanations (editors/help.js), shown only when asked for. more(): what is so just now, added under it.
+  function info(id, more) {
+    const b = iconButton('info', `About: ${DM.Help[id].title}`, (e) => {
+      e.preventDefault(); // it may be inside a switch's label
+      e.stopPropagation();
+      const h = DM.Help[id];
+      const body = el('div', 'about');
+      body.append(el('p', null, h.text));
+      if (h.list) {
+        const list = el('dl');
+        for (const [what, does] of h.list) list.append(el('dt', null, what), el('dd', null, does));
+        body.append(list);
+      }
+      for (const t of [h.tip, more && more()]) if (t) body.append(el('p', null, t));
+      DM.Ask.card({ title: h.title, body, yes: null, no: 'OK' });
+    }, 'info');
+    b.dataset.about = id;
+    return b;
+  }
+  // The same, put where it belongs on a switch, a choice, a slider or a heading; beside anything else. Gives what to show.
+  function about(node, id, more) {
+    const i = info(id, more);
+    const label = node.matches('.field') && node.querySelector('.field-label');
+    if (label) label.append(i);
+    else if (node.matches('.switch, .section-title, .btn-row')) node.append(i);
+    else {
+      const r = el('div', 'with-info');
+      r.append(node, i);
+      return r;
+    }
+    return node;
+  }
+
+  // ---- More to choose, folded away under its name until it's wanted. Open ones stay open while the app does.
+  //   fold('loop', 'Loop options', (body) => …, { about })     filled when it's opened; about: an explanation
+  const opened = new Set();
+  function fold(id, label, fill, o = {}) {
+    const wrap = el('div', 'fold');
+    wrap.dataset.fold = id;
+    const body = el('div', 'fold-body');
+    const head = el('div', 'fold-head');
+    const b = button(label, 'fold-btn', () => {
+      if (opened.has(id)) opened.delete(id);
+      else opened.add(id);
+      show();
+      if (opened.has(id)) (body.offsetHeight > 260 ? head : wrap).scrollIntoView({ block: body.offsetHeight > 260 ? 'start' : 'nearest', behavior: 'smooth' });
+    }, 'next');
+    const show = () => {
+      const on = opened.has(id);
+      wrap.classList.toggle('open', on);
+      b.setAttribute('aria-expanded', on);
+      body.hidden = !on;
+      body.replaceChildren();
+      if (on) fill(body);
+    };
+    head.append(b, ...(o.about ? [info(o.about)] : []));
+    wrap.append(head, body);
+    show();
+    return wrap;
+  }
+  // Opened from elsewhere (and by the smoke test).
+  fold.open = (...ids) => ids.forEach((id) => opened.add(id));
+  fold.close = () => opened.clear();
+
   const show = {
     cm: (v) => `${Math.round(v * 100)} cm`,
     cm2: (v) => `${Math.round(v * 200)} cm`, // a radius or half size, shown as the full width
@@ -266,5 +330,5 @@
   }
 
   DM.UI = {
-    tapPad, slide, arm, hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
+    info, about, fold, tapPad, slide, arm, hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
 })();

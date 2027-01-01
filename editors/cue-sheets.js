@@ -17,7 +17,6 @@
       add: 'Add lights',
       empty: 'Lights: tap to change them along the song',
       emptyNow: 'Press “Add lights” to change them from the playhead on.',
-      gap: 'Between blocks the routine has its own lights.',
       info(b) {
         const L = b.lighting || (DM.Lights.get(b.id) ? DM.Lights.lighting(b.id) : null);
         if (!L) return { name: 'Missing lights', colour: '#888' };
@@ -37,7 +36,6 @@
       add: 'Add camera',
       empty: 'Cameras: tap to change the view along the song',
       emptyNow: 'Press “Add camera” to change the view from the playhead on.',
-      gap: 'Between blocks the camera looks from the front.',
       fade: 0,
       info(b) {
         const s = b.shot ? b : DM.Shots.get(b.id);
@@ -50,7 +48,7 @@
         box.append(button('Use the view I see now', 'btn primary wide', async () => {
           const s = await DM.ShotCards.save();
           if (s) pick(s.id);
-        }, 'camera'), el('p', 'hint', 'Move the picture above with your fingers first, or choose one of these.'));
+        }, 'camera'));
         return box;
       },
       set(b, id) {
@@ -83,6 +81,7 @@
       title: kind.add,
       sub: `From bar ${Math.floor(on.at() / 4) + 1}`,
       icon: 'plus',
+      about: `add-${track}`,
       render(b) {
         const pick = (id) => {
           const beat = on.at();
@@ -94,7 +93,7 @@
           put(track, block, on);
         };
         if (kind.first) b.append(kind.first(pick));
-        b.append(kind.cards(null, pick), el('p', 'hint', kind.gap));
+        b.append(kind.cards(null, pick));
         if (kind.more) b.append(kind.more());
       },
     });
@@ -121,10 +120,10 @@
       onClose: on.close,
       render(b) {
         b.append(
-          chips('How it starts', [[0, 'Cut'], [1, 'Quick blend'], [4, 'Slow blend']], block.fade, (v) => {
+          DM.UI.about(chips('How it starts', [[0, 'Cut'], [1, 'Quick blend'], [4, 'Slow blend']], block.fade, (v) => {
             block.fade = Number(v);
             on.changed();
-          }),
+          }), 'fade'),
           chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars'], [32, '8 bars']], block.beats, (v) => {
             block.beats = Number(v);
             put(track, block, on);

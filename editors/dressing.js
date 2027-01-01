@@ -116,9 +116,8 @@
     const add = button(busy ? 'Opening it…' : 'Add a 3D piece', 'btn wide', () => fileInput.click(), 'plus');
     add.disabled = busy;
     add.id = 'piece-add';
-    more.append(add);
+    more.append(DM.UI.about(add, 'piece'));
     if (problem) more.append(el('p', 'hint warn', problem));
-    else if (!list.length) more.append(el('p', 'hint', 'A .glb file from Files, made to fit the dancer.'));
   }
 
   function together(box, list) {
@@ -373,12 +372,14 @@
         if (item.triangles > 40000) b.append(el('p', 'hint warn', 'It’s very detailed, so routines may stutter. Under 15,000 triangles is best.'));
         b.append(section('Fit'));
         const f = item.fit;
-        const move = (label, key, min, max, step, show, none = 0) => b.append(slider(label, f[key] ?? none, min, max, step, show, (v) => W.refit(id, { [key]: v })));
+        const move = (label, key, min, max, step, show, none = 0, to = b) => to.append(slider(label, f[key] ?? none, min, max, step, show, (v) => W.refit(id, { [key]: v })));
         move('Size', 'size', 0.5, 1.6, 0.01, DM.UI.show.pc, 1);
         if (item.slot !== 'hair' && item.slot !== 'extras') move('Looser', 'loose', 0, 0.04, 0.001, cm);
-        move('Up / down', 'y', -0.25, 0.25, 0.002, cm);
-        move('Back / front', 'z', -0.2, 0.2, 0.002, cm);
-        move('Left / right', 'x', -0.2, 0.2, 0.002, cm);
+        b.append(DM.UI.fold('fit', 'Position options', (box) => {
+          move('Up / down', 'y', -0.25, 0.25, 0.002, cm, 0, box);
+          move('Back / front', 'z', -0.2, 0.2, 0.002, cm, 0, box);
+          move('Left / right', 'x', -0.2, 0.2, 0.002, cm, 0, box);
+        }, { about: 'fit' }));
         const r = el('div', 'btn-row');
         r.append(
           button('Reset the fit', 'btn', async () => {

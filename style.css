@@ -437,6 +437,41 @@ body.mini .deck-nav, body.mini .tl-foot { display: none; }
 .section-title:first-child { margin-top: 4px; }
 .hint { margin: 8px 2px; color: var(--text-2); font-size: 13.5px; line-height: 1.45; }
 .hint:empty { display: none; }
+
+/* An explanation's button (DM.UI.info), always at the right; a finger has more room than the picture shows. */
+.info { position: relative; flex: none; width: 28px; height: 28px; margin: -5px -4px -5px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); display: grid; place-items: center; }
+.info::after { content: ''; position: absolute; inset: -8px; }
+.info:active { color: var(--accent); }
+.field-label { align-items: center; }
+.field-label > .info { margin-left: auto; }
+.field-label > .field-value:has(+ .info) { margin-left: auto; margin-right: 6px; }
+.field-label > .field-value + .info { margin-left: 0; }
+.section-title:has(> .info) { display: flex; align-items: center; justify-content: space-between; }
+.switch > span { flex: 1; }
+.switch > .info { order: 1; margin-right: 0; }
+.btn-row > .info, .with-info > .info { align-self: center; }
+.with-info { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.with-info > :first-child { flex: 1; min-width: 0; margin: 0; }
+.with-info:first-child { margin-top: 0; }
+.switches .switch:has(> .info) { grid-column: 1 / -1; }
+.sheet-about:empty { display: none; }
+.sheet-about { flex: none; }
+@media (orientation: landscape) { .sheet-head { gap: 8px; } .sheet-head:has(.sheet-about:not(:empty)) .sheet-icon { display: none; } }
+.about dl { margin: 4px 0 0; }
+.about dt { margin-top: 12px; font-weight: 700; font-size: 15px; color: var(--text); }
+.about dd { margin: 2px 0 0; font-size: 15px; color: #cfcae2; }
+.about dl + p { margin-top: 14px; }
+
+/* More to choose, folded away (DM.UI.fold). */
+.fold { margin: 8px 0; border: 1px solid var(--line); border-radius: var(--r); }
+.fold-head { display: flex; align-items: center; padding-right: 14px; }
+.fold-btn { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; border: 0; background: none; color: var(--text-2); display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14.5px; text-align: left; }
+.fold-btn .icon { flex: none; transition: transform 0.2s; }
+.fold.open .fold-btn { color: var(--text); }
+.fold.open .fold-btn .icon { transform: rotate(90deg); }
+.fold-body { padding: 2px 12px 12px; }
+.fold-body[hidden] { display: none; }
+.fold-body > :first-child { margin-top: 2px; }
 .field { display: block; margin: 12px 0; }
 .field-label { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--text-2); margin-bottom: 8px; }
 .field-value { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -511,8 +546,8 @@ input[type='range']::-moz-range-thumb { width: 24px; height: 24px; border: 0; bo
 }
 .switch input:checked { background: var(--accent); }
 .switch input:checked::before { transform: translateX(18px); }
-.switches { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
-.switches .switch { margin: 4px 0; }
+.switches { display: grid; grid-template-columns: auto auto; gap: 0 8px; }
+.switches .switch { margin: 4px 0; padding: 0 10px; gap: 8px; }
 
 .colour-field input[type='color'] {
   -webkit-appearance: none;

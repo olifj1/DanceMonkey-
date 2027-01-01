@@ -49,19 +49,24 @@ Thought about on 29 Dec 2026 and put aside. Ask the owner before starting any of
 - **Sharing:** a routine sent and opened as a file; then decide about a community. A list for downloaded routines, and filters.
 - **Puppet:** music, choosing the dancer and lights, recording. More body games. Buttons pressed by waving. Rewards.
 - **Editors:** our own colour picker (SideScroll's `colour-picker.js`), ⓘ help texts, copying a few bars.
-- **Are *Repeats* needed?** (the owner, 1 Jan 2027: kept for now, may be reconsidered.) A routine shouldn't run out part way through a block, and repeating can add messy bits to a move. Perhaps
-  instead: clips layered in a move and blended by hand.
+- **Layering:** clips layered in a move and blended by hand (the owner, 1 Jan 2027: later). *Loop* may be thought about again then, as a routine shouldn't run out part way through a block.
 - **For the app stores:** the final name, the tracker files in the repo (`vendor/mediapipe/…`), a font of our own (Inter, OFL).
 
 Dropped: the rig editor, dragging moves from the sheet onto the track, adding and removing shape parts (Shapes is gone), a simpler Lights screen (the pictures already come first).
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.67.0 simple first:** (open the app twice after merging)
+  1. *Make a move*: turn *Loop* on. Does the move go round cleanly? Slide the clip: does it stay so? Turn it off: back to as filmed?
+  2. Tap the “i” by *Loop*: does only the card open, without the switch changing? Are the “i”s easy to hit?
+  3. Open *Loop options*, then *Speed*, *Start* and *Path options*. Is everything you used before easy to find?
+  4. The same in a routine (tap a move twice), Capture's settings, a song, lights and clothes. Anything folded away that you want in view, or the other way round?
+  5. A name you can't place? Say which.
 - **0.66.0 moves that go round:** (open the app twice after merging)
   1. Open the move that flicked with *Edit*, tap *Save*, then *Change*. Is the flick gone? Moves made before need this once.
-  2. In *Make a move*: the light part at the end of the clip is the blend. Does it grow and shrink with *Blend the end into the start*?
-  3. A move that ends facing another way: *Going round* has *Turn round to the start*. Try *Left* and *Right*: does the dancer turn the way it says, as you see it?
-  4. Everything on (repeats, blend, *Join the end to the start*, *Turn with the path*): any sliding feet left?
+  2. In *Make a move*: the light part at the end of the clip is the blend. Does it grow and shrink with *Loop options* → *Blend*?
+  3. A move that ends facing another way: *Loop options* has *Turn back*. Try *Left* and *Right*: does the dancer turn the way it says, as you see it?
+  4. *Loop* on, and *Turn with the path*: any sliding feet left?
   5. Dragging the clip under the beats: as smooth as before, or does it stutter?
 - **0.65.0 undo, and nothing by accident:** (open the app twice after merging)
   1. *Make a move*: scroll the page with a finger on the clip. Nothing should change. Tap the clip, then drag it. Is it clear when it's awake?
@@ -77,7 +82,7 @@ Steps for versions before 0.32 that describe screens since changed were cleared 
   3. Pause half way, then play. Does it go on from there, with the music?
   4. The same on *Rotation* and *Speed*, and in a move's page in a routine.
   5. Does the music keep playing in *Make a move*, round and round, with the silent switch on and off? If it stops: Back to the start screen → *Dev* → *Sound log*, and send a picture of it. (It couldn't be made to fail in a test browser.)
-  6. *Going round*: try *Blend the end into the start* at ½ beat and 4 beats, then *Path* → *Join the end to the start*.
+  6. *Loop* on: try *Loop options* → *Blend* at ½ beat and 4 beats.
   7. Scroll with a finger on *Tap along*: nothing should start. Then tap along: is the tempo still right?
   8. Library → *Songs*: play, stop, and go to *Cameras*. The dancer stays standing and the music stops.
 - **0.64.0 rotation and speed:** (open the app twice after merging)
@@ -124,7 +129,7 @@ Steps for versions before 0.32 that describe screens since changed were cleared 
 - **0.55.0 where a move starts:** (open the app twice after merging)
   1. 61_04 → *Make a move* → pause. Drag the clip, and use the arrows, until the start looks right. *Put in the middle, facing front*. Is it really facing the front?
   2. *Save as a move*, add it to a routine: does it start there every time?
-  3. A move that travels, with *Repeats* on: is coming back in the last beat all right, or should it do something else?
+  3. A move that travels, with *Loop* on: is coming back in the last beat all right, or should it do something else?
 - **0.54.0 mocap speed:** (open the app twice after merging)
   1. *Library* → *Clips* → import 61_04 again: it should last about 31 seconds and look right at full speed. Or, on the clip you have: *½ speed* → *Always play this clip at ½ speed*.
   2. *Make a move*: is *Speed of the dancer* clear now? Is *Slower* / *Faster* a good size of step?

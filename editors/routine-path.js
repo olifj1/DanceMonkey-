@@ -109,30 +109,28 @@
   let backRow = null;
   let open = 'turns';
   function part(body, routine, block, hooks) {
+    // Only a move that carries on has a path of its own here (*Where it starts*).
+    if (P.can(routine, routine.blocks.indexOf(block))) body.append(DM.UI.fold('block-path', 'Path options', (box) => fill(box, block, hooks), { about: 'block-path' }));
+  }
+  function fill(body, block, hooks) {
     const { changed } = hooks;
-    body.append(section('Path'));
-    if (!P.can(routine, routine.blocks.indexOf(block))) {
-      body.append(el('p', 'hint', 'To change where this move goes, let it carry on from the one before (above).'));
-      return;
-    }
     const path = block.path || {};
     body.append(
-      el('p', 'hint', 'Tap a big dot on the floor, then drag it. A dot you place stays there; the rest goes along. The arrow at the chosen one turns the dancer. It’s just for this routine.'),
-      toggle('Turn with the path', !!path.along, (v) => {
+      DM.UI.about(toggle('Turn with the path', !!path.along, (v) => {
         P.set(block, { along: v });
         changed();
-      }),
-      toggle('Keep the feet on the floor', path.feet !== false, (v) => {
+      }), 'along'),
+      DM.UI.about(toggle('Keep the feet on the floor', path.feet !== false, (v) => {
         P.set(block, { feet: v });
         changed();
-      })
+      }), 'feet')
     );
     // Turning and speed along it, one at a time.
     const slot = el('div', 'maker-slot');
-    const hint = el('p', 'hint');
+    const tell = el('span');
     const showTrack = (kind) => {
       open = kind;
-      hint.textContent = DM.CurveTrack.KINDS[kind].hint;
+      tell.replaceChildren(DM.UI.info(kind));
       slot.replaceChildren(DM.CurveTrack.make({
         kind,
         beats: () => block.beats,
@@ -149,20 +147,20 @@
     };
     const tabs = DM.UI.seg([['turns', 'Rotation'], ['speeds', 'Speed']], open, showTrack, 'Track');
     tabs.id = 'block-tracks';
-    body.append(tabs, slot, hint);
+    const top = el('div', 'with-info');
+    top.append(tabs, tell);
+    body.append(top, slot);
     showTrack(open);
-    {
-      const r = el('div', 'btn-row');
-      r.hidden = !P.changed(block);
-      backRow = { r, block }; // shown as soon as there is something to go back from
-      r.append(button('Back to how the move goes', 'btn', () => {
-        P.clear(block);
-        DM.PathTool.choose(-1);
-        changed();
-        DM.Sheet.render();
-      }, 'refresh'));
-      body.append(r);
-    }
+    const r = el('div', 'btn-row');
+    r.hidden = !P.changed(block);
+    backRow = { r, block }; // shown as soon as there is something to go back from
+    r.append(button('Back to how the move goes', 'btn', () => {
+      P.clear(block);
+      DM.PathTool.choose(-1);
+      changed();
+      DM.Sheet.render();
+    }, 'refresh'));
+    body.append(r);
   }
 
   DM.RoutinePath = { show, section: part, dot, putBack, state: () => on };

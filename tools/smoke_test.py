@@ -2520,8 +2520,7 @@ with sync_playwright() as p:
             moved = page.evaluate("[DM.App.state.beat, DM.RoutineEditor.playing(), DM.Music.playing()]")
             x, start = page.evaluate("(() => { const b = DM.Project.active().blocks.find((k) => k.beat > DM.App.state.beat + 1); return [DM.RoutineEditor.flow.xOf(b.beat + 1.5), b.beat]; })()")
             page.mouse.click(box['x'] + x, y)
-            page.wait_for_timeout(200)
-            tapped = page.evaluate("DM.App.state.beat")
+            tapped = page.evaluate("async (from) => { for (let i = 0; i < 40 && DM.App.state.beat < from - 0.1; i++) await new Promise((r) => setTimeout(r, 25)); return DM.App.state.beat; }", start)
             strip = [mid, holding, 8 < moved[0] - b0 < 14, moved[1:], start - 0.1 < tapped < start + 1.4]
             print(f'{name}: the strip (centred, held, dragged on, plays on, tapped) ->', strip)
             if strip != [True, False, True, [True, True], True]:

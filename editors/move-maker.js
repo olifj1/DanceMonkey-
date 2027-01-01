@@ -9,7 +9,7 @@
   const DM = window.DM;
   const App = DM.App;
   if (!App || !DM.UI) return;
-  const { el, button, iconButton, chips, toggle, about, info, fold } = DM.UI;
+  const { el, button, iconButton, chips, toggle, about, fold, flip } = DM.UI;
   const LENGTHS = [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars'], [32, '8 bars']];
   const DRAFT = 'move-draft';
   const SIDE = 0.1; // of the strip, each side of the move
@@ -491,30 +491,26 @@
 
   // ---- The sheet ----------------------------------------------------------------------
   function showTempo() {
+    showSettings();
     if (!m.tempoEl) return;
     const v = speed();
     DM.UI.setText(m.tempoEl, `${Number(v.toFixed(2))}×`);
-    m.slower.disabled = v <= SPEEDS[0][0] + 0.005;
-    m.faster.disabled = v >= SPEEDS[SPEEDS.length - 1][0] - 0.005;
     m.tempoSays = () => `${m.known} The dancing in the clip is at ${Math.round(m.bpm * 10) / 10} beats a minute${m.song ? `, “${m.song.name}” at ${Math.round(m.song.bpm * 10) / 10}` : ''}.`.trim();
     if (m.speeds) m.speeds.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', Math.abs(Number(c.dataset.v) - v) < 0.005));
   }
   // The lengths the clip has room for at this speed.
   function showLength() {
+    showSettings();
     if (!m.lengthEl) return;
-    const fits = LENGTHS.filter(([n]) => n === m.beats || (n * 60) / m.bpm <= m.take.duration + 0.05);
-    const i = fits.findIndex(([n]) => n === m.beats);
-    const to = (by) => () => {
-      m.beats = fits[i + by][0];
+    const next = about(chips('Length', LENGTHS.filter(([n]) => n === m.beats || (n * 60) / m.bpm <= m.take.duration + 0.05), m.beats, (v) => {
+      m.beats = Number(v);
       placeMusic();
       settle();
       changed();
-      showLength();
+      showSettings();
       if (m.playing) play(); // the music goes round the new length
       else showStart();
-    };
-    const line = setting('Length', stepper(fits[i][1], 'Shorter', 'Longer', to(-1), to(1), i === 0, i === fits.length - 1).box);
-    const next = fold('length', 'Length', null, { head: line });
+    }), 'length');
     next.id = 'maker-length';
     m.lengthEl.replaceWith(next);
     if (m.showBlend) m.showBlend();
@@ -657,28 +653,18 @@
 
   // ---- What is on the sheet. In view: what most moves need. The rest is folded away under its name (DM.UI.fold), and what
   // things do is behind their “i” (editors/help.js).
-  // A name, and beside it what changes it: ‹ value ›.
-  function stepper(value, less, more, down, up, atStart, atEnd) {
-    const box = el('span', 'stepper');
-    const a = iconButton('prev', less, down, 'btn');
-    const z = iconButton('next', more, up, 'btn');
-    const says = el('b', null, value);
-    a.disabled = !!atStart;
-    z.disabled = !!atEnd;
-    box.append(a, says, z);
-    return { box, says, a, z };
-  }
-  function setting(name, ...controls) {
-    const line = el('div', 'setting');
-    line.append(el('span', null, name), ...controls);
-    return line;
-  }
+  // How long and how fast, beside *Settings*.
+  const showSettings = () => m.saysEl && DM.UI.setText(m.saysEl, `${LENGTHS.find(([n]) => n === m.beats)?.[1] || `${m.beats} beats`} · ${Number(speed().toFixed(2))}×`);
 
   function renderLoop(b) {
-    const loop = about(toggle('Loop', m.repeats, setLoop), 'loop');
+    const loop = flip('Loop', m.repeats, setLoop);
     loop.id = 'maker-loop';
     m.showBlend = m.showWay = null;
-    b.append(fold('loop', 'Loop options', m.repeats ? (box) => {
+    b.append(fold('loop', 'Loop', (box) => {
+      if (!m.repeats) {
+        box.append(el('p', 'hint', 'Turn Loop on to choose how it goes round.'));
+        return;
+      }
       if (!m.record) { // without its clip it's blended already: what came after isn't in it
         const blend = el('div');
         m.showBlend = () => {
@@ -713,30 +699,29 @@
         DM.PathTool.choose(-1);
         changed();
       }), 'join'));
-    } : null, { head: loop }));
+    }, { control: loop, about: 'loop' }));
   }
 
-  function renderSpeed(b) {
-    const next = (by) => () => {
-      const all = SPEEDS.map(([v]) => v);
-      const v = speed();
-      const to = by > 0 ? all.find((x) => x > v + 0.005) : all.reverse().find((x) => x < v - 0.005);
-      if (to) setSpeed(to);
-    };
-    const s = stepper('', 'Slower', 'Faster', next(-1), next(1));
-    m.tempoEl = s.says;
-    m.tempoEl.id = 'maker-speed';
-    m.slower = s.a;
-    m.faster = s.z;
-    m.lockEl = m.speeds = null;
-    b.append(fold('speed', 'Speed options', (box) => {
-      m.speeds = chips(null, SPEEDS, 0, (v) => setSpeed(Number(v)));
+  function renderSettings(b) {
+    m.lockEl = m.speeds = m.lengthEl = m.tempoEl = null;
+    m.saysEl = el('span', 'fold-says');
+    b.append(fold('settings', 'Settings', (box) => {
+      m.lengthEl = el('div');
+      box.append(m.lengthEl);
+      showLength();
+      m.speeds = about(chips('Speed', SPEEDS, 0, (v) => setSpeed(Number(v))), m.record ? 'speed-alone' : 'speed');
       m.speeds.id = 'maker-speeds';
+      m.tempoEl = el('span', 'field-value');
+      m.tempoEl.id = 'maker-speed';
+      m.speeds.querySelector('.info').before(m.tempoEl);
       box.append(m.speeds);
       const line = el('div', 'maker-speed');
       const by = (d) => () => setSpeed(Math.max(0.25, Math.min(4, Math.round((speed() + d) * 100) / 100)));
       line.append(button('A bit slower', 'btn', by(-0.02)), button('A bit faster', 'btn', by(0.02)));
       box.append(line);
+      const start = el('div', 'maker-speed');
+      start.append(iconButton('prev', 'One frame earlier', () => step(-1), 'btn'), m.startEl, iconButton('next', 'One frame later', () => step(1), 'btn'));
+      box.append(about(DM.UI.section('Start frame'), 'frame'), start);
       if (!m.record) { // a move is on the beat already
         const taps = el('div', 'tap-row');
         taps.append(m.pad);
@@ -751,8 +736,8 @@
       m.showLock();
       if (m.songs.length > 1) box.append(chips('Try it with', m.songs.map((s) => [s.id, s.name]), m.song && m.song.id, trySong));
       showTempo();
-    }, { head: setting('Speed', info(m.record ? 'speed-alone' : 'speed'), s.box) }));
-    showTempo();
+    }, { control: m.saysEl, about: 'settings' }));
+    showSettings();
   }
   function trySong(id) {
     const was = songBpm();
@@ -770,17 +755,13 @@
     play();
   }
 
-  function renderStart(b) {
-    const centre = about(toggle('Start in the middle', m.centre, (on) => {
+  function renderCentre(b) {
+    const centre = flip('Centre', m.centre, (on) => {
       m.centre = on;
       changed();
-    }), 'centre');
+    });
     centre.id = 'maker-centre';
-    b.append(fold('start', 'Start options', (box) => {
-      const start = el('div', 'maker-speed');
-      start.append(iconButton('prev', 'One frame earlier', () => step(-1), 'btn'), m.startEl, iconButton('next', 'One frame later', () => step(1), 'btn'));
-      box.append(about(DM.UI.section('Start frame'), 'frame'), start);
-    }, { head: centre }));
+    b.append(fold('centre', 'Centre', null, { control: centre, about: 'centre' }));
   }
 
   // Where it goes: changed on the floor itself (editors/path-tool.js); here is what goes with it.
@@ -795,7 +776,7 @@
       dot.dataset.on = mid;
       dot.replaceChildren(...(mid ? [button('Remove this dot', 'btn wide', () => DM.PathTool.remove(), 'trash')] : []));
     };
-    b.append(dot, fold('path', 'Path options', (box) => {
+    b.append(dot, fold('path', 'Path', (box) => {
       back = button('Back to as filmed', 'btn wide', () => {
         m.path = { ...DM.PathShape.fresh(m.beats), feet: m.path.feet };
         DM.PathTool.choose(-1);
@@ -856,17 +837,15 @@
     tabs.id = 'maker-tracks';
     const top = el('div', 'with-info');
     top.append(tabs, tell);
-    // What the whole move is, then the clip, then the rest; playing it is always at the foot.
-    m.lengthEl = el('div');
-    b.append(m.lengthEl);
-    showLength();
-    renderSpeed(b);
-    renderLoop(b);
-    b.append(top, slot);
+    // The clip and what plays it, together; then a line for each thing about the move.
+    const block = el('div', 'maker-top');
+    block.append(top, slot, line);
+    b.append(block);
     showTrack(m.slot || 'clip');
-    renderStart(b);
+    renderSettings(b);
+    renderLoop(b);
+    renderCentre(b);
     renderPath(b);
-    b.append(line);
     requestAnimationFrame(draw);
   }
 

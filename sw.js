@@ -119,6 +119,7 @@ const CORE_SHELL = [
   './editors/path-tool.js',
   './editors/move-maker.js',
   './game/clip-move.js',
+  './game/go-round.js',
   './game/path-shape.js',
   './game/block-path.js',
   './game/my-moves.js',

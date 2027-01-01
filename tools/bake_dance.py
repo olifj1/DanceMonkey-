@@ -158,7 +158,7 @@ def check_move(m):
         raise Wrong(f"{what}: its movement can't be read") from None
     need(size == {'root': frames * 6, 'rot': frames * len(bones) * 8}, f'{what}: part of its movement is missing')
     step = m.get('step')
-    need(step is None or (isinstance(step, list) and len(step) == 2 and all(number(v, -100, 100) for v in step) and number(m.get('turn', 0), -4, 4)), f'{what}: its travel is wrong')
+    need(step is None or (isinstance(step, list) and len(step) == 2 and all(number(v, -100, 100) for v in step) and number(m.get('turn', 0), -30, 30)), f'{what}: its travel is wrong')
     need(m.get('blend') is None or number(m['blend'], 0.1, 64), f'{what}: its blend is wrong')
     if m.get('path') is not None:
         m = {**m, 'path': check_path(m['path'], m['beats'], what)}

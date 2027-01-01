@@ -22,8 +22,6 @@
   const { q, v3 } = DM.Math;
   const STEP = 16; // looked at this often a beat
   const EVEN = 0.5; // beats each side: the path is without the sway of the hips (as in game/travel-lines.js)
-  const QUICK = 0.25; // beats each side of the middle of a quick step
-  const REACH = 0.14; // metres a planted foot may be from where the body would have it, before it gives way
   const FAST = Math.log(3); // the speed track's top is three times as fast
   const smooth = (k) => ((x) => x * x * (3 - 2 * x))(Math.max(0, Math.min(1, k)));
   const swung = ([x, z], a) => (a ? [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)] : [x, z]);
@@ -102,6 +100,32 @@
     const ankle = v3.add(knee, q.rotate(shin, o('foot')));
     return { hips, thigh, shin, foot, top, knee, ankle };
   }
+  // What a knee turns on, and whether it is bent forwards (1) or back (-1). Where the leg is almost straight, as the thigh lies.
+  function hinge(l) {
+    const way = v3.norm(v3.sub(l.ankle, l.top));
+    const bent = v3.cross(way, v3.norm(v3.sub(l.knee, l.top)));
+    const lies = q.rotate(l.thigh, [-1, 0, 0]);
+    const s = v3.dot(bent, lies) < 0 ? -1 : 1;
+    return { s, n: v3.norm(v3.add(bent.map((v) => v * s), v3.sub(lies, way.map((v) => v * v3.dot(lies, way))).map((v) => v * 0.15))) };
+  }
+  // A knee that leaning bent backwards is straightened, before it is quite straight already (little by little).
+  function knees(pose, much = 1) {
+    if (!skel) skel = DM.Rig.createSkeleton();
+    if (!much) return;
+    for (const side of ['L', 'R']) {
+      const l = leg(pose, side);
+      const { n, s } = hinge(l);
+      const a = v3.norm(v3.sub(l.knee, l.top));
+      const b = v3.norm(v3.sub(l.ankle, l.knee));
+      const bend = s * Math.acos(Math.max(-1, Math.min(1, v3.dot(a, b))));
+      if (bend > 0.3) continue;
+      const more = much * 0.05 * Math.log(1 + Math.exp((0.04 - bend) / 0.05)); // none at 0.3, all of it below nothing
+      const inv = (r) => [-r[0], -r[1], -r[2], r[3]];
+      const shin = q.mul(q.axisAngle(n, -more), l.shin);
+      pose.rot[`lowerLeg.${side}`] = q.mul(inv(l.thigh), shin);
+      pose.rot[`foot.${side}`] = q.mul(inv(shin), l.foot);
+    }
+  }
   // The leg reaching for its ankle moved by `by` (x, z), the foot turned by `yaw`: the knee stays in its own plane.
   function reach(pose, side, by, yaw) {
     const l = leg(pose, side);
@@ -116,12 +140,11 @@
     const eased = (d) => (d < full - give ? d : full - give * Math.exp(-(d - (full - give)) / give));
     const d1 = Math.max(Math.abs(a - b) + 0.01, Math.min(full * 0.9995, eased(v3.len(to)) + d0 - eased(d0)));
     const corner = (x, y, z) => Math.acos(Math.max(-1, Math.min(1, (x * x + y * y - z * z) / (2 * x * y))));
-    let n = v3.cross(was, v3.sub(l.knee, l.top));
-    if (v3.len(n) < 1e-5) n = q.rotate(l.hips, [-1, 0, 0]); // a straight leg bends its knee forwards
-    n = v3.norm(n);
+    // Its knee always ends up bent forwards, also if it was a little past straight (`s` below nothing).
+    const { n, s } = hinge(l);
     const swing = q.fromTo(was, to);
-    const thigh = q.mul(swing, q.mul(q.axisAngle(n, corner(a, d1, b) - corner(a, d0, b)), l.thigh));
-    const shin = q.mul(swing, q.mul(q.axisAngle(n, corner(b, d0, a) - corner(b, d1, a)), l.shin));
+    const thigh = q.mul(swing, q.mul(q.axisAngle(n, corner(a, d1, b) - s * corner(a, d0, b)), l.thigh));
+    const shin = q.mul(swing, q.mul(q.axisAngle(n, s * corner(b, d0, a) - corner(b, d1, a)), l.shin));
     const foot = q.mul(up(yaw), l.foot);
     const inv = (r) => [-r[0], -r[1], -r[2], r[3]];
     pose.rot[`upperLeg.${side}`] = q.mul(inv(l.hips), thigh);
@@ -129,15 +152,22 @@
     pose.rot[`foot.${side}`] = q.mul(inv(shin), foot);
   }
 
-  function base(pose, beats) {
+  // step: it goes round, so much further each time: then its path has no ends.
+  function base(pose, beats, step = null) {
     const n = Math.max(2, Math.round(beats * STEP));
     const raw = [];
+    // Picture k, also past the ends where it goes round.
+    const near = (k) => {
+      const times = step ? Math.floor(k / n) : 0;
+      const p = raw[k - times * n];
+      return times ? { ...p, root: [p.root[0] + times * step[0], p.root[1], p.root[2] + times * step[1]] } : p;
+    };
     for (let k = 0; k <= n; k++) raw.push(pose((k / n) * beats));
     const wide = Math.round(EVEN * STEP);
     const path = raw.map((_, k) => {
-      const w = Math.min(wide, k, n - k);
+      const w = step ? wide : Math.min(wide, k, n - k);
       let sum = [0, 0];
-      for (let j = k - w; j <= k + w; j++) sum = add(sum, [raw[j].root[0], raw[j].root[2]]);
+      for (let j = k - w; j <= k + w; j++) sum = add(sum, [near(j).root[0], near(j).root[2]]);
       return [sum[0] / (2 * w + 1), sum[1] / (2 * w + 1)];
     });
     const at = (list, b) => {
@@ -153,15 +183,17 @@
       path: (b) => at(path, b),
       // How the filmed path goes at a beat (metres a beat).
       way: (b) => {
-        const [a, z] = [Math.max(0, b - 0.25), Math.min(beats, b + 0.25)];
-        return add(at(path, z), at(path, a), -1).map((v) => v / (z - a));
+        const far = (x) => (step && (x < 0 || x > beats) ? add(at(path, x - Math.sign(x) * beats), step, Math.sign(x)) : at(path, x));
+        const [a, z] = step ? [b - 0.25, b + 0.25] : [Math.max(0, b - 0.25), Math.min(beats, b + 0.25)];
+        return add(far(z), far(a), -1).map((v) => v / (z - a));
       },
       // When each foot is down, [{ from, to }] in beats, and where its ankle is.
       feet() {
         if (feet) return feet;
         if (!skel) skel = DM.Rig.createSkeleton();
-        const flat = raw.map((p) => DM.Moves.grounded(p));
-        const on = DM.FootLock.contacts(skel, flat.map((p, k) => ({ t: ((k / n) * beats) / 2, pose: p })));
+        const more = step ? 8 : 0;
+        const flat = Array.from({ length: n + 1 + more * 2 }, (_, k) => DM.Moves.grounded(near(k - more)));
+        const on = DM.FootLock.contacts(skel, flat.map((p, k) => ({ t: ((k / n) * beats) / 2, pose: p }))).slice(more, more + n + 1);
         feet = {};
         for (const side of ['L', 'R']) {
           const place = raw.map((p) => ((a) => [a[0], a[2]])(leg(p, side).ankle));
@@ -211,8 +243,9 @@
       let before = 0;
       for (let k = 0; k <= n; k++) {
         let [c, s, all] = [0, 0, 0];
-        for (let j = Math.max(0, k - STEP); j < Math.min(n, k + STEP); j++) {
-          const w = 1 - Math.abs(j + 0.5 - k) / STEP;
+        for (let i = loops ? k - STEP : Math.max(0, k - STEP); i < (loops ? k + STEP : Math.min(n, k + STEP)); i++) {
+          const w = 1 - Math.abs(i + 0.5 - k) / STEP;
+          const j = ((i % n) + n) % n;
           c += w * (was[j][0] * is[j][0] + was[j][1] * is[j][1]);
           s += w * (is[j][0] * was[j][1] - is[j][1] * was[j][0]);
           all += w;
@@ -221,54 +254,38 @@
         a += Math.round((before - a) / (2 * Math.PI)) * 2 * Math.PI; // the short way on from before
         list.push((before = a));
       }
-      bent = table(list);
+      // Where the path doubles back it would whip round: no quicker than a dancer turns.
+      const whole = list[n] - list[0];
+      const near = (j) => (j < 0 ? (loops ? list[j + n] - whole : list[0]) : j > n ? (loops ? list[j - n] + whole : list[n]) : list[j]);
+      const wide = Math.min(n, Math.round(STEP * 0.75));
+      bent = table(list.map((_, k) => {
+        let [sum, all] = [0, 0];
+        for (let j = -wide; j <= wide; j++) {
+          const w = 1 + Math.cos((j / (wide + 1)) * Math.PI);
+          sum += w * near(k + j);
+          all += w;
+        }
+        return sum / all;
+      }));
     }
     const faced = (b) => bent(when(b)) + (some(shape.turns) ? curve(shape.turns, b, true) : 0);
-    const turn = faced(beats) - faced(0);
+    // Going round, whole turns are left as they are: the dancer faces the same way again by going on.
+    const turn = ((t) => (loops ? Math.atan2(Math.sin(t), Math.cos(t)) : t))(faced(beats) - faced(0));
     const yaw = (b) => faced(b) - (loops ? turn * DM.ClipMove.back(beats, b, blend) : 0);
     const line = (b) => line0(when(b));
     // Where a place in the filmed dancing is now, at a beat.
     const moved = (p, b) => add(line(b), swung(add(p, under.path(b), -1), yaw(b)));
 
-    // Feet: one that is down stays where it is half way through being down. In between, what that takes fades from one to the next.
+    // Feet: one that is down stays where it is (game/go-round.js).
     let fix = null;
     if (shape.feet !== false && (changed(shape) || shape.along)) {
       fix = {};
       const all = under.feet();
+      const far = (fn) => add(fn(beats), fn(0), -1);
+      const round = loops ? { film: far(under.path), now: far(line), yaw: yaw(beats) - yaw(0) } : null;
       for (const side of ['L', 'R']) {
         const { down, at } = all[side];
-        const held = down.map(({ from, to }) => {
-          const mid = (from + to) / 2;
-          const [spot, there, a] = [moved(at(mid), mid), at(mid), yaw(mid)];
-          const off = (b) => [...add(add(spot, swung(add(at(b), there, -1), a)), moved(at(b), b), -1), a - yaw(b)];
-          return { from, to, off };
-        });
-        fix[side] = (b) => {
-          const i = held.findIndex((h) => b <= h.to);
-          const next = i < 0 ? null : held[i];
-          const last = i < 0 ? held[held.length - 1] : held[i - 1];
-          // From one to the next while the foot is up, over at least half a beat: a quick step shares it with what's either side.
-          const between = (x, y) => {
-            const mid = (x.to + y.from) / 2;
-            const from = Math.max((x.from + x.to) / 2, Math.min(x.to, mid - QUICK));
-            const to = Math.min((y.from + y.to) / 2, Math.max(y.from, mid + QUICK));
-            const k = smooth((b - from) / (to - from));
-            const [p, r] = [x.off(Math.min(b, x.to)), y.off(Math.max(b, y.from))];
-            return p.map((v, j) => v + (r[j] - v) * k);
-          };
-          let out;
-          if (!next && !last) return [0, 0, 0];
-          const after = next && b > (next.from + next.to) / 2 ? held[i + 1] : null; // over half way through being down
-          if (after) out = between(next, after);
-          else if (next && last) out = between(last, next);
-          else if (next) out = next.off(Math.max(b, next.from)).map((v) => v * smooth(next.from ? b / next.from : 1));
-          else out = last.off(Math.min(b, last.to)).map((v) => v * smooth(last.to < beats ? (beats - b) / (beats - last.to) : 1));
-          // A leg only reaches so far; past that the foot gives way.
-          const far = Math.hypot(out[0], out[1]);
-          if (far > REACH) for (const j of [0, 1]) out[j] *= (REACH + 0.08 * (1 - Math.exp(-(far - REACH) / 0.08))) / far;
-          const w = smooth(Math.min(b, beats - b) / 0.5); // joins: as the moves either side have them
-          return out.map((v) => v * w);
-        };
+        fix[side] = DM.GoRound.plant({ down, beats, yaw, round, film: (b) => [...at(b), 0], now: (b) => [...moved(at(b), b), yaw(b)] });
       }
     }
 
@@ -306,7 +323,7 @@
       const p = move.pose(Math.max(0, Math.min(hold ? beats : beats - 1e-6, b)));
       return { ...p, root: [p.root[0] + far(b, step[0]), p.root[1], p.root[2] + far(b, step[1])] };
     };
-    const from = under || base(real, beats);
+    const from = under || base(real, beats, hold ? null : step);
     const s = build(from, shape, { loops: !hold, blend: move.blend });
     return {
       beats,
@@ -327,10 +344,17 @@
     };
   }
 
+  // Where a foot is, and which way it points.
+  function footAt(pose, side) {
+    if (!skel) skel = DM.Rig.createSkeleton();
+    const l = leg(pose, side);
+    const f = q.rotate(l.foot, [0, 0, 1]);
+    return [l.ankle[0], l.ankle[2], Math.atan2(f[0], f[2])];
+  }
   // For the feet of a dancer being looked at (tests).
   const ankle = (pose, side) => {
     if (!skel) skel = DM.Rig.createSkeleton();
     return leg(pose, side).ankle;
   };
-  DM.PathShape = { base, build, loop, curve, slope, lean, follow, join, held, fresh, changed, ankle, swung };
+  DM.PathShape = { base, build, loop, curve, slope, lean, follow, join, held, fresh, changed, ankle, footAt, reach, knees, skel: () => skel || (skel = DM.Rig.createSkeleton()), swung };
 })();

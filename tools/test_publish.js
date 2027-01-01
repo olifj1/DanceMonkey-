@@ -7,7 +7,7 @@ const { spawnSync } = require('child_process');
 global.window = global;
 window.DM = {};
 const root = path.join(__dirname, '..');
-for (const f of ['engine/math.js', 'engine/rig.js', 'game/clip-move.js', 'game/publish.js']) (0, eval)(fs.readFileSync(path.join(root, f), 'utf8'));
+for (const f of ['engine/math.js', 'engine/rig.js', 'game/clip-move.js', 'game/foot-lock.js', 'game/go-round.js', 'game/path-shape.js', 'game/publish.js']) (0, eval)(fs.readFileSync(path.join(root, f), 'utf8'));
 let bad = 0;
 const check = (name, ok, more = '') => {
   if (!ok) bad++;

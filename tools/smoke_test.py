@@ -1027,6 +1027,35 @@ with sync_playwright() as p:
             print(f'{name}: the loop taken away ->', sound)
             if sound != [[True, False], True, True, True, True]:
                 problems.append(f'{name}: the music stops with the exact loop: {sound} {seen}')
+            # A clip that turns: the way back can be chosen, goes with Undo, and shows on the clip with the blend.
+            page.evaluate('''async () => { DM.Sheet.close(); const { q } = DM.Math, r = new DM.Takes.Recorder(DM.App.skel, { source: 'bvh' });
+                for (let i = 0; i <= 300; i++) { const p = DM.Moves.pose(DM.Moves.get('test.robot'), i / 15); p.rot.hips = q.mul(q.axisAngle([0, 1, 0], i / 190), p.rot.hips || q.ident()); r.add(i / 30, p, []); }
+                await DM.Takes.save(r.toTake('Turning'));
+                await DM.MoveMaker.open((await DM.Takes.list()).find((t) => t.name === 'Turning')); DM.MoveMaker.state().bpm = 120; document.querySelector('.maker-speed .btn').click(); }''')
+            page.wait_for_timeout(600)
+            page.locator('#maker-way').scroll_into_view_if_needed()
+            lean = "(() => { const m = DM.MoveMaker.state(); return [m.way, Math.sign(m.plan.round.seen), m.blend]; })()"
+            way = [page.evaluate(lean)]
+            page.locator('#maker-way .chip', has_text='Left').click()
+            page.wait_for_timeout(700)
+            way.append(page.evaluate(lean))
+            page.locator('#maker-way .chip', has_text='Right').click()
+            page.wait_for_timeout(700)
+            way.append(page.evaluate(lean))
+            page.screenshot(path=os.path.join(OUT, f'{name}-way.png'))
+            page.evaluate("DM.Undo.undo()")
+            page.wait_for_timeout(300)
+            way.append(page.evaluate(lean))
+            kept = page.evaluate("(() => { const m = DM.MoveMaker.state(); const from = DM.ClipMove.source(m.take, m); return [from.way, DM.ClipMove.again(from, m.take).way]; })()")
+            page.locator('#clip-strip').scroll_into_view_if_needed()
+            page.wait_for_timeout(200)
+            page.screenshot(path=os.path.join(OUT, f'{name}-strip.png'))
+            print(f'{name}: which way round ->', way, kept)
+            if way[0][0] is not None or way[0][2] != 2 or way[1][:2] != ['left', -1] or way[2][:2] != ['right', 1] or way[3][:2] != ['left', -1] or kept != ['left', 'left']:
+                problems.append(f'{name}: choosing which way to turn wrong: {way} {kept}')
+            page.evaluate("DM.Sheet.close()")
+            page.evaluate("(async () => DM.MoveMaker.open((await DM.Takes.list()).find((t) => t.name === 'Along')))()")
+            page.wait_for_timeout(800)
             # A finger scrolling over the pad isn't a tap.
             page.locator('.tap-pad').scroll_into_view_if_needed()
             page.evaluate('''() => { const p = document.querySelector('.tap-pad'); const f = (t, y) => p.dispatchEvent(new PointerEvent(t, { pointerId: 5, clientX: 200, clientY: y, bubbles: true }));

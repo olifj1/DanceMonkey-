@@ -6,7 +6,7 @@ global.window = global;
 window.DM = {};
 DM.DB = { tx: () => Promise.resolve([]), req: (x) => x };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-for (const f of ['saved-data-migrations.js', 'engine/math.js', 'engine/rig.js', 'game/storage.js', 'game/fingers.js', 'game/test-poses.js', 'game/head-track.js', 'game/retarget.js', 'game/moves.js', 'game/routines.js', 'game/takes.js', 'game/clip-move.js']) (0, eval)(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+for (const f of ['saved-data-migrations.js', 'engine/math.js', 'engine/rig.js', 'game/storage.js', 'game/fingers.js', 'game/test-poses.js', 'game/head-track.js', 'game/retarget.js', 'game/moves.js', 'game/routines.js', 'game/takes.js', 'game/clip-move.js', 'game/foot-lock.js', 'game/go-round.js', 'game/path-shape.js']) (0, eval)(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
 const { q } = DM.Math;
 const C = DM.ClipMove;
 let bad = 0;

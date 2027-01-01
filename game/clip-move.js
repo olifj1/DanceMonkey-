@@ -3,7 +3,8 @@
 //
 //   how: { start (seconds into the clip where beat 1 is), bpm (the tempo it was danced at), beats (its length),
 //          repeats (true: it goes round; false: an ending that holds its last pose),
-//          blend (beats: how long its end takes to turn into its start; none given: one, or a quarter of a short move),
+//          blend (beats: how long its end leans into its start; none given: one, or a quarter of a short move),
+//          way ('left' | 'right': which way round it turns to face the start again; none: what fits best),
 //          centre (it starts in the middle of the stage, facing the front; the rest of it moves as it was filmed from there) }
 //   DM.ClipMove.plan(take, how)        → fn(b): the pose b beats in, straight from the clip (to try it while choosing)
 //   DM.ClipMove.bake(take, how, name)  → the move as it is kept, holding its own copy of the movement:
@@ -65,7 +66,7 @@
   };
   const wrap = (t, long) => ((t % long) + long) % long;
 
-  function plan(take, { start, bpm, beats, repeats = true, centre = false, blend }) {
+  function plan(take, { start, bpm, beats, repeats = true, centre = false, blend, way }) {
     const spb = 60 / bpm;
     const at = (b) => {
       const t = start + b * spb;
@@ -83,7 +84,21 @@
       const root = q.rotate(turn, [p.root[0] - first.root[0], p.root[1], p.root[2] - first.root[2]]);
       return { root, rot: Object.assign({}, p.rot, { hips: q.mul(turn, p.rot.hips || q.ident()) }) };
     };
-    // Its last beat (or as long as `blend` says) turns into what the clip did just before the start, so going round is as smooth as the clip was.
+    if (repeats && !take.round) {
+      // Its last beats lean towards its start (game/go-round.js).
+      const round = DM.GoRound.close(placed, beats, { lead: leadOf(beats, blend), back: (b) => back(beats, b, blend), way });
+      const { step } = round;
+      const fn = (b) => {
+        const x = ((b % beats) + beats) % beats;
+        const p = round.real(x);
+        const k = back(beats, x, blend);
+        return k ? { ...p, root: [p.root[0] - step[0] * k, p.root[1], p.root[2] - step[1] * k] } : p;
+      };
+      fn.travel = { step, turn: round.turn };
+      fn.round = { short: round.short, lean: round.lean, seen: round.seen };
+      return fn;
+    }
+    // An ending; or a kept move, which goes round already.
     const lead = leadOf(beats, blend);
     const fn = (b) => {
       if (!repeats) return placed(Math.max(0, Math.min(beats, b)));
@@ -93,15 +108,14 @@
       return DM.Rig.blendPoses(p, placed(x - beats), back(beats, x, blend));
     };
     const [a, z] = [placed(0), placed(beats)];
-    const turned = take.round ? take.turn : heading(z) - heading(a);
-    fn.travel = repeats ? { step: [z.root[0] - a.root[0], z.root[2] - a.root[2]], turn: Math.atan2(Math.sin(turned), Math.cos(turned)) } : null;
+    fn.travel = repeats ? { step: [z.root[0] - a.root[0], z.root[2] - a.root[2]], turn: take.turn } : null;
     return fn;
   }
 
   const whole = (v) => Math.max(-32767, Math.min(32767, Math.round(v)));
   // Where a move came from, kept with it so it can be opened again as it was left (editors/move-maker.js), and that read
   // back for the clip as it is now: at another speed since then, the move is still the same part, danced as fast.
-  const HOW = ['bpm', 'beats', 'repeats', 'centre', 'lock', 'songBeat', 'blend'];
+  const HOW = ['bpm', 'beats', 'repeats', 'centre', 'lock', 'songBeat', 'blend', 'way'];
   const source = (take, how) => ({ clip: take.id, speed: take.speed || 1, start: how.start, grid: how.grid ?? null, song: how.song ? how.song.id : null, ...Object.fromEntries(HOW.map((k) => [k, how[k]])) });
   function again(from, take) {
     const k = (from.speed || 1) / (take.speed || 1);

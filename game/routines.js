@@ -486,7 +486,7 @@
     },
     demo,
     // The demo every phone starts with, never touched.
-    isDemo: (r) => !r.from && !r.travel && !r.joins && !(r.lights || []).length && !(r.cams || []).length && !r.dancer && !r.lighting && JSON.stringify(r.blocks) === JSON.stringify(demo('', r.songId, 200, 1).blocks),
+    isDemo: (r) => !r.from && !r.travel && !r.joins && !(r.lights || []).length && !(r.cams || []).length && !r.cam && !r.dancer && !r.lighting && JSON.stringify(r.blocks) === JSON.stringify(demo('', r.songId, 200, 1).blocks),
     // A copy of a routine (a new project to try things in), saved.
     duplicate(id) {
       const src = load().routines.find((r) => r.id === id);

@@ -56,6 +56,9 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.74.0 Lights and cameras from the start:**
+  1. *Seize The Day* with the *HighKey* block: does the block reach the start of the song, and is it on before you press play?
+  2. Tap the routine's name → *Usual lights*, *Usual camera*: choose others. Are they there wherever there's no block?
 - **0.73.0 Joins:**
   1. A routine → *Edit* → its name → *Joins*. Tap a join that slides, and switch the three on one at a time while it plays. Which ones make a difference you can see? Is any not worth keeping?
   2. With *Match the feet*: do the steps still feel right on the music?

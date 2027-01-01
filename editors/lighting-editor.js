@@ -204,5 +204,5 @@
     if (DM.Sheet.isOpen()) DM.Sheet.render();
     DM.Editors.render(true);
   }
-  DM.LightingEditor = { lamps, forDance, again };
+  DM.LightingEditor = { lamps, forDance, follow, again };
 })();

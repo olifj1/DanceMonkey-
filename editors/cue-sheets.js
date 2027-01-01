@@ -4,6 +4,7 @@
 //   DM.CueSheets.tracks()              [{ id, name, empty, add }] for the timeline, the moves first
 //   DM.CueSheets.info(track, block)    { name, colours, colour }
 //   DM.CueSheets.add(track, on), edit(track, block, on)
+//   DM.CueSheets.usual(track, on)      a line that says what is used where there is no block, and opens a page to choose it
 (function () {
   const DM = window.DM;
   const App = DM.App;
@@ -29,6 +30,15 @@
         delete b.name;
         delete b.lighting;
         b.id = id;
+      },
+      usual: {
+        title: 'Usual lights',
+        icon: 'bulb',
+        now: (r) => {
+          const s = DM.StageSetup.of(r);
+          return { id: s.look, name: DM.Lights.get(s.look).name + (s.changed ? ', changed here' : '') };
+        },
+        pick: (r, id) => DM.LightingEditor.follow(id),
       },
     },
     cams: {
@@ -57,6 +67,16 @@
         b.id = id;
         DM.Cam.dance(); // back from the free view, to see it
       },
+      usual: {
+        title: 'Usual camera',
+        icon: 'camera',
+        now: (r) => (r.cam ? { id: r.cam.id, name: (r.cam.shot ? r.cam : DM.Shots.get(r.cam.id) || { name: 'Missing camera' }).name } : { id: 'front', name: DM.Shots.get('front').name }),
+        pick(r, id) {
+          if (id === 'front') delete r.cam;
+          else r.cam = { id };
+          DM.Cam.dance();
+        },
+      },
     },
   };
   const tracks = (now) => [
@@ -72,6 +92,38 @@
     r[track] = DM.Cues.place(r[track] || [], block);
     on.changed();
     on.select(block);
+  }
+
+  function usual(track, on) {
+    const kind = KINDS[track];
+    const u = kind.usual;
+    const show = () => DM.Sheet.open({
+      id: `usual-${track}`,
+      title: u.title,
+      sub: on.routine().name,
+      icon: u.icon,
+      about: `usual-${track}`,
+      onClose() {
+        App.state.usual = null;
+        on.close();
+      },
+      render(b) {
+        const pick = async (id) => {
+          await u.pick(on.routine(), id);
+          on.changed();
+          DM.Sheet.render();
+        };
+        if (kind.first) b.append(kind.first(pick));
+        b.append(kind.cards(u.now(on.routine()).id, pick));
+      },
+    });
+    const open = () => {
+      show();
+      App.state.usual = track; // seen on the stage while choosing, also where there is a block
+    };
+    const r = DM.UI.row({ icon: u.icon, title: u.title, meta: u.now(on.routine()).name, chevron: true, onClick: open });
+    r.id = `usual-${track}`;
+    return r;
   }
 
   function add(track, on) {
@@ -95,6 +147,7 @@
         if (kind.first) b.append(kind.first(pick));
         b.append(kind.cards(null, pick));
         if (kind.more) b.append(kind.more());
+        b.append(usual(track, on));
       },
     });
   }
@@ -119,11 +172,14 @@
       swatch: info.colour,
       onClose: on.close,
       render(b) {
-        b.append(
+        if (block.beat <= 0) b.append(el('p', 'hint', 'It’s on from the very start of the song.'));
+        else b.append(
           DM.UI.about(chips('How it starts', [[0, 'Cut'], [1, 'Quick blend'], [4, 'Slow blend']], block.fade, (v) => {
             block.fade = Number(v);
             on.changed();
-          }), 'fade'),
+          }), 'fade')
+        );
+        b.append(
           chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars'], [32, '8 bars']], block.beats, (v) => {
             block.beats = Number(v);
             put(track, block, on);
@@ -157,5 +213,5 @@
     });
   }
 
-  DM.CueSheets = { tracks, info: (track, block) => KINDS[track].info(block), add, edit, KINDS };
+  DM.CueSheets = { tracks, info: (track, block) => KINDS[track].info(block), add, edit, usual, KINDS };
 })();

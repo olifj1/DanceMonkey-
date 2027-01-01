@@ -602,6 +602,7 @@ select.select {
 
 /* ---------- Lists ---------- */
 .list { display: flex; flex-direction: column; gap: 6px; }
+.btn-row + .list { margin-top: 12px; }
 .row {
   display: flex;
   align-items: center;

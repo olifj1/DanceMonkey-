@@ -3,6 +3,10 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.74.0 — 1 January 2027
+- **Lights and cameras from the very start.** A block at the beginning of a routine reaches back to the start of the song, and is on from the first sound instead of fading in from the routine's own lights.
+- **Usual lights** and **Usual camera**: what a routine has wherever there is no block. On the routine's page (tap its name), and under *Add lights* and *Add camera*. While you choose, the stage shows them, also where there is a block.
+
 ## 0.73.0 — 1 January 2027
 - **Joins**, a new page for a routine (tap its name, or a move in it): where one move goes over into the next. Three switches to try, all off to begin with:
   - *Line up the feet*: the next move starts where its standing foot lands on the spot the dancer is standing on.

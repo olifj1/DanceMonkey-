@@ -43,10 +43,11 @@
       trying.beats = (trying.beats + dt * 2) % 32;
       const shot = DM.Shots.get(trying.id);
       if (shot) view = DM.Shots.look(shot, { at, beats: trying.beats, part: (trying.beats % 16) / 12 });
-    } else if (App.state.pose === 'dance' && App.state.routine && (App.state.routine.cams || []).length) {
+    } else if (App.state.pose === 'dance' && App.state.routine && (App.state.routine.cam || (App.state.routine.cams || []).length)) {
       const front = App.frontView();
       front.target = [at[0], front.target[1], at[1]];
-      view = DM.Shots.viewAt(App.state.routine, App.state.beat, at, front);
+      const r = App.state.routine;
+      view = DM.Shots.viewAt(App.state.usual === 'cams' ? { ...r, cams: [] } : r, App.state.beat, at, front);
     }
     if (!view) return false;
     const c = App.camera;

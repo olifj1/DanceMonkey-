@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.73.0** (see `CHANGELOG.md`).
+Current version: **0.74.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -545,6 +545,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Tracks beside the moves** (`routine.lights`, `routine.cams`): blocks of saved lights and cameras. Placing one cuts back what it covers (moves push along instead); moving moves doesn't move lights, which
   belong to the music. `cueLights` in `game/main.js` puts them on the stage each frame, only when `key` changes, never on `App.lighting`. The timeline shows the track being
   changed at full height, the others thin, or only that one if there's no room (`rows`). A deleted light leaves a copy in its blocks.
+- **From the very start** (the owner, 1 Jan 2027): a cue block at beat 0 covers what is before the first beat too, in full (no fade), and is drawn and tapped from there.
+- **Usual lights and camera:** what a routine has where there is no block: `look` / `lighting`, and `routine.cam` (like a block: `{ id }` or `{ name, shot }`; missing: `App.frontView`). Chosen with `DM.CueSheets.usual`; meanwhile `state.usual` keeps that track's blocks off the stage.
 - **Waveform:** `DM.Songs.peaks(song)` decodes once per song (kept while the page is open), 40 peaks a second.
 
 ## Publishing

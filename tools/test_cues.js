@@ -30,6 +30,7 @@ const at = (beat, l) => {
 };
 const l = [b('a', 4, 4, 2), b('b', 8, 4, 0), b('c', 16, 4, 1)];
 check('before the first beat of the song: what is there at that beat', C.at([{ id: 'z', beat: 0, beats: 4, fade: 0 }], -1).index === 0);
+check('at the very start there is nothing to fade in from', [-1, 0, 0.3].every((x) => C.at([{ id: 'z', beat: 0, beats: 4, fade: 2 }], x).t === 1));
 check('before the first', at(1, l) === '->- 1.00');
 check('coming in from a gap', at(5, l) === '->a 0.50', at(5, l));
 check('a straight cut', at(8, l) === 'a>b 1.00');
@@ -73,6 +74,7 @@ check('a camera keeps with the dancer', near(see(1).target[0], 1) && near(see(1)
 check('one that stays put doesn’t', S.look({ how: 'still', view: S.get('close').view }, { at: [1, 2] }).target[0] === 0);
 check('going round: a whole turn in 8 bars', near(see(8).yaw - see(4).yaw, Math.PI / 4));
 check('a gap looks from the front', see(13) === front);
+check('the usual camera where there is none, and with none at all', S.viewAt({ cams: [b('close', 8, 4, 0)], cam: { id: 'side' }, blocks: [] }, 2, [0, 0], front).yaw === S.get('side').view.yaw && S.viewAt({ cam: { id: 'side' }, blocks: [] }, 2, [0, 0], front).yaw === S.get('side').view.yaw);
 check('moving in: closer at its end', see(19.9).dist < see(18.1).dist * 0.8);
 check('half way through a blend is half way between', near(see(17).pitch, (front.pitch + S.get('in').view.pitch) / 2, 1e-3));
 const turned = S.mix({ ...front, yaw: 3 }, { ...front, yaw: -3 }, 0.5).yaw;

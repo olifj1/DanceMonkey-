@@ -151,12 +151,12 @@
         return l && !named('light', b.id) ? { ...copy(b), id: null, name: l.name, lighting: DM.Lights.lighting(b.id) } : copy(b);
       });
     }
-    if (dance.cams && dance.cams.length) {
-      out.cams = dance.cams.map((b) => {
+    const camera = (b) => {
         const s = b.id && DM.Shots.get(b.id);
         return s && !named('camera', b.id) ? { ...copy(b), id: null, name: s.name, shot: copy({ how: s.how, view: s.view }) } : copy(b);
-      });
-    }
+    };
+    if (dance.cams && dance.cams.length) out.cams = dance.cams.map(camera);
+    if (dance.cam) out.cam = camera(dance.cam);
     if (dance.dancer) {
       const look = dance.dancer.id;
       out.dancer = { ...(look && named('look', look) ? { id: look } : {}), ...clothes(DM.DanceDancer.of(dance), notes) };

@@ -56,6 +56,11 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.68.0 Make a move, tidier:** (open the app twice after merging)
+  1. Do the down arrows by *Speed*, *Loop* and *Start in the middle* open their options? Is any arrow mistaken for *faster*?
+  2. With the sheet just opened, is it clear the clip is there below? Is the scroll to it a nuisance?
+  3. The bar at the foot: start, play, end and *Save*. Tap the 1× button round to ¼×: do the music and dancer slow together, and loop cleanly?
+  4. Move the playhead, tap the clip to wake it, then press the bar’s buttons: does the clip stay awake?
 - **0.67.0 simple first:** (open the app twice after merging)
   1. *Make a move*: turn *Loop* on. Does the move go round cleanly? Slide the clip: does it stay so? Turn it off: back to as filmed?
   2. Tap the “i” by *Loop*: does only the card open, without the switch changing? Are the “i”s easy to hit?

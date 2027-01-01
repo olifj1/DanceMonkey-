@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.67.0** (see `CHANGELOG.md`).
+Current version: **0.68.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -477,6 +477,8 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Editing a move** (0.56.0): its record keeps `from` (`ClipMove.source`: the clip's id and speed, start, bpm, length, centre, song …), only a note for `MoveMaker.open(clip, moveId)`; never published (`FIELDS` in `my-moves.js`). `MyMoves.replace` keeps the id, so routines follow. With no clip (gone, or made before 0.56.0) `open(null, moveId)` works on the move itself (`ClipMove.asTake`; `round`: it can begin anywhere in the loop). Anything new in *Make a move* must go in `HOW` (`clip-move.js`).
 - **Loop** (0.67.0, `setLoop` in `move-maker.js`): one switch for `repeats`, `blend` 2, `way` null and `path.join` (finishes where it starts: `reshape` joins the path again whenever something under it changes). Off for a new move: danced once, as filmed.
 - **Speed on screen is always the dancer's** (0.54.0, the owner found the clip's tempo confusing): bigger is faster, song's bpm ÷ the clip's `bpm`.
+- **Its sheet** (0.68.0): what the whole move is first (*Length*, *Speed*, *Loop*), each one line (`DM.UI.fold` with `head`: the control and a down arrow; no `fill` = no arrow), then the clip, then the rest. The playing bar (`.maker-transport`) sticks to the foot;
+  its 1× button (`m.watch`) is only how fast it's looked at.
 - **Make a move** (`editors/move-maker.js`): the beats stay put and the clip moves under them: drag = `start`, pinch = `bpm`. `grid` is the time of a beat in the clip, known from its song or from tapping; `lock` slides by whole
   beats. Paused, the dancer stays where the playhead is (`showAt`); sliding the clip or stepping its start shows the start frame. The playhead is dragged by its handle, its line or the numbers (`scrub`; drawn by `CurveTrack.playhead`). It's danced where it really goes (`travelled`), then cuts back to its start. The dancer does `move-draft` round and round to the song through `Music.setRange`. The tempo is guessed from the movement if it isn't known.
 - **Routines** (`game/routines.js`): `{ id, name, songId, blocks: [{ moveId, beat, beats, mirror }] }`, positions in beats

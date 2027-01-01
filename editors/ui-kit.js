@@ -122,7 +122,7 @@
   //   arm(node, box, from = 0) → on(): is it awake? box: gets the look (.asleep / .awake); from: taps above this height don't count
   let awake = null;
   document.addEventListener('pointerdown', (e) => {
-    if (awake && !awake.contains(e.target) && !e.target.closest('#stage, #maker-play, .undo, .curve-track')) sleep();
+    if (awake && !awake.contains(e.target) && !e.target.closest('#stage, .maker-transport, .undo, .curve-track')) sleep();
   }, true);
   function sleep() {
     if (awake) awake.classList.replace('awake', 'asleep');
@@ -276,13 +276,15 @@
 
   // ---- More to choose, folded away under its name until it's wanted. Open ones stay open while the app does.
   //   fold('loop', 'Loop options', (body) => …, { about })     filled when it's opened; about: an explanation
+  //   fold('loop', 'Loop options', fill, { head: control })    one line: the control, and an arrow that opens the rest
+  // (without `fill`, the same line with no arrow, so that lines above and below each other match).
   const opened = new Set();
   function fold(id, label, fill, o = {}) {
     const wrap = el('div', 'fold');
     wrap.dataset.fold = id;
     const body = el('div', 'fold-body');
     const head = el('div', 'fold-head');
-    const b = button(label, 'fold-btn', () => {
+    const b = button(o.head ? '' : label, o.head ? 'fold-btn fold-side' : 'fold-btn', () => {
       if (opened.has(id)) opened.delete(id);
       else opened.add(id);
       show();
@@ -290,13 +292,19 @@
     }, 'next');
     const show = () => {
       const on = opened.has(id);
-      wrap.classList.toggle('open', on);
+      wrap.classList.toggle('open', on && !!fill);
       b.setAttribute('aria-expanded', on);
-      body.hidden = !on;
+      body.hidden = !(on && fill);
       body.replaceChildren();
-      if (on) fill(body);
+      if (on && fill) fill(body);
     };
-    head.append(b, ...(o.about ? [info(o.about)] : []));
+    if (o.head) {
+      wrap.classList.add('one-line');
+      b.setAttribute('aria-label', label);
+      b.title = label;
+      b.disabled = !fill;
+      head.append(o.head, b);
+    } else head.append(b, ...(o.about ? [info(o.about)] : []));
     wrap.append(head, body);
     show();
     return wrap;

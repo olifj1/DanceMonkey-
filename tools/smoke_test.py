@@ -951,6 +951,8 @@ with sync_playwright() as p:
             page.wait_for_timeout(900)
             state = "(() => { const m = DM.MoveMaker.state(); return m && [m.beats, +m.start.toFixed(2), m.centre]; })()"
             first = page.evaluate(state)
+            page.locator('#clip-strip').evaluate("(e) => e.scrollIntoView({ block: 'center' })")
+            page.wait_for_timeout(300)
             strip = page.locator('#clip-strip').bounding_box()
             y = strip['y'] + 70
             for tap in (False, True):
@@ -991,7 +993,7 @@ with sync_playwright() as p:
             page.screenshot(path=os.path.join(OUT, f'{name}-closed.png'))
             how = "(() => { const m = DM.MoveMaker.state(), a = m.shaped.real(0).root, z = m.shaped.real(m.beats - 1e-4).root; return [m.repeats, !!m.path.join, Math.hypot(z[0] - a[0], z[2] - a[2]) < 0.02]; })()"
             loop = [page.evaluate(how)]
-            looks = page.evaluate("[document.querySelectorAll('#sheet-body .hint').length, [...document.querySelectorAll('#sheet-body .fold-btn')].map((b) => b.textContent).join(), document.querySelectorAll('#sheet-body .fold.open').length]")
+            looks = page.evaluate("[document.querySelectorAll('#sheet-body .hint').length, [...document.querySelectorAll('#sheet-body .fold-btn:not(:disabled)')].map((b) => b.textContent || b.getAttribute('aria-label')).join(), document.querySelectorAll('#sheet-body .fold.open').length]")
             page.click('#maker-loop .info')
             page.wait_for_timeout(200)
             page.screenshot(path=os.path.join(OUT, f'{name}-about.png'))
@@ -1006,7 +1008,7 @@ with sync_playwright() as p:
                 page.get_by_label('One frame later').click()
             page.wait_for_timeout(700)
             loop.append(page.evaluate(how))
-            page.locator('.fold-btn', has_text='Loop options').click()
+            page.get_by_role('button', name='Loop options').click()
             page.wait_for_timeout(600)
             page.screenshot(path=os.path.join(OUT, f'{name}-options.png'))
             opened = page.evaluate("document.querySelectorAll('[data-fold=loop] .fold-body .info').length")
@@ -1021,7 +1023,30 @@ with sync_playwright() as p:
             on, off = [True, True, True], [False, False, False]
             if loop != [off, on, on, off, on] or looks != [0, 'Speed options,Start options,Path options', 0] or about != ['Loop', False] or opened != 3 or filmed:
                 problems.append(f'{name}: the Loop switch or what is folded away wrong')
+            # The playing bar: to the end (still), to the start, and watched slower without changing the move.
+            bar = "(() => { const m = DM.MoveMaker.state(); return [m.playing, +(DM.App.state.beat - m.songBeat).toFixed(1), DM.App.state.speed, m.bpm]; })()"
+            page.click('#maker-play') if not page.evaluate(bar)[0] else None
+            page.wait_for_timeout(500)
+            bpm, beats = page.evaluate("[DM.MoveMaker.state().bpm, DM.MoveMaker.state().beats]")
+            page.get_by_role('button', name='Go to the end').click()
+            went = [page.evaluate(bar)]
+            page.get_by_role('button', name='Go to the start').click()
+            went.append(page.evaluate(bar))
+            page.click('#maker-watch')
+            page.click('#maker-watch')
+            page.click('#maker-play')
+            page.wait_for_timeout(1500)
+            a = page.evaluate("[DM.App.state.beat, performance.now(), DM.MoveMaker.state().song.bpm]")
+            page.wait_for_timeout(1000)
+            z = page.evaluate("[DM.App.state.beat, performance.now()]")
+            pace = ((z[0] - a[0] + beats) % beats) / ((z[1] - a[1]) / 60000 * a[2])
+            went.append(page.evaluate(bar)[2:])
+            print(f'{name}: the playing bar ->', went, round(pace, 2))
+            if went != [[False, beats, 1, bpm], [False, 0, 1, bpm], [0.5, bpm]] or not 0.35 < pace < 0.65:
+                problems.append(f'{name}: the playing bar wrong')
             page.evaluate("DM.Sheet.close()")
+            if page.evaluate("DM.App.state.speed") != 1:
+                problems.append(f'{name}: the watching speed stayed after making a move')
             # Every “i” in the app’s own pages opens its card.
             for tab in ['moves', 'clips', 'songs', 'lights', 'cameras']:
                 page.evaluate("(t) => DM.Library.open(t)", tab)
@@ -1135,7 +1160,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(400)
             page.screenshot(path=os.path.join(OUT, f'{name}-joined.png'))
             round_ += [page.evaluate(far), 0]
-            page.get_by_role('button', name='Save as a move').click()
+            page.click('#maker-save')
             page.locator('.ask input').fill('Round')
             page.locator('.ask .btn.primary').click()
             page.wait_for_timeout(800)
@@ -1197,7 +1222,7 @@ with sync_playwright() as p:
             def tracked(tabs, word, dy):
                 page.locator(f'{tabs} button', has_text=word).click()
                 strip = page.locator('.curve-track canvas')
-                strip.scroll_into_view_if_needed()
+                strip.evaluate("(e) => e.scrollIntoView({ block: 'center' })") # clear of the playing bar at the foot
                 page.wait_for_timeout(300)
                 t = strip.bounding_box()
                 x, y = t['x'] + t['width'] / 2, t['y'] + 30 + (t['height'] - 30) / 2
@@ -1263,6 +1288,8 @@ with sync_playwright() as p:
             if goes != [1, True]:
                 problems.append(f'{name}: the line of a move being made wrong: {goes}')
             made = [page.evaluate("[DM.MoveMaker.state().bpm, DM.MoveMaker.state().beats, DM.MoveMaker.state().lock, DM.MoveMaker.state().centre]")]
+            page.locator('#clip-strip').evaluate("(e) => e.scrollIntoView({ block: 'center' })")
+            page.wait_for_timeout(300)
             box = page.locator('#clip-strip').bounding_box()
             y = box['y'] + 50
             at = "DM.MoveMaker.state().start"
@@ -1290,7 +1317,7 @@ with sync_playwright() as p:
             # The playhead: taken by its handle it goes with the finger and stays, and the clip doesn't slide; let go while
             # playing, it plays on from there; the clip beside it still slides, and shows its start.
             head = "(() => { const m = DM.MoveMaker.state(); return [+(DM.App.state.beat - m.songBeat).toFixed(2), m.playing, +m.start.toFixed(3)]; })()"
-            page.locator('#sheet-body').evaluate("(e) => (e.scrollTop = 0)")
+            page.locator('#clip-strip').evaluate("(e) => e.scrollIntoView({ block: 'center' })")
             page.wait_for_timeout(300)
             strip = page.locator('#clip-strip').bounding_box()
             def along(part):
@@ -1312,14 +1339,14 @@ with sync_playwright() as p:
             page.click('#maker-play')
             page.wait_for_timeout(250)
             fourth = page.evaluate(head)
-            page.locator('#sheet-body').evaluate("(e) => (e.scrollTop = 0)")
+            page.locator('#clip-strip').evaluate("(e) => e.scrollIntoView({ block: 'center' })")
             grab(0.9, 0.25, 10) # while it plays
             page.wait_for_timeout(250)
             fifth = page.evaluate(head)
             page.click('#maker-play')
             page.wait_for_timeout(200)
             stopped = page.evaluate(head)
-            page.locator('#sheet-body').evaluate("(e) => (e.scrollTop = 0)")
+            page.locator('#clip-strip').evaluate("(e) => e.scrollIntoView({ block: 'center' })")
             grab(0.8, 0.7, 60)
             sixth = page.evaluate(head)
             beats = page.evaluate("DM.MoveMaker.state().beats")
@@ -1354,7 +1381,7 @@ with sync_playwright() as p:
                 f('pointerdown', 11, 100); f('pointerdown', 12, 200); f('pointermove', 12, 220); f('pointerup', 12, 220); f('pointerup', 11, 100); }''')
             made.append(page.evaluate("DM.MoveMaker.state().bpm"))
             # The speed: bigger is faster, a little at a time, and never more beats than the clip has. Then on the spot.
-            speeds = page.locator('#sheet-body .field:has(#maker-speed) .chip')
+            speeds = page.locator('#maker-speeds .chip')
             speeds.filter(has_text='½×').first.click()
             said = [page.locator('#maker-speed').inner_text(), page.evaluate("DM.MoveMaker.state().bpm")]
             page.locator('#maker-speed').scroll_into_view_if_needed()
@@ -1376,14 +1403,15 @@ with sync_playwright() as p:
                 for (let i = 1; i < 9; i++) { DM.App.state.time = i * 0.6; for (const t of ['pointerdown', 'pointerup']) pad.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true })); } }''')
             made.append(page.evaluate("(() => { const m = DM.MoveMaker.state(), n = m.start / 0.6; return [m.bpm, m.lock, Math.abs(n - Math.round(n)) < 0.02]; })()"))
             page.locator('#sheet-body').evaluate("(e) => (e.scrollTop = 0)")
-            page.locator('#sheet-body .chip', has_text='1 bar').first.click()
+            while page.evaluate("DM.MoveMaker.state().beats") > 4:
+                page.get_by_role('button', name='Shorter').click()
             page.click('#maker-play')
             page.wait_for_function("DM.Music.looping()", timeout=20000)
             page.wait_for_timeout(2500)
             made.append(page.evaluate("(() => { const m = DM.MoveMaker.state(), s = DM.App.state; return [m.beats, s.beat >= m.songBeat && s.beat < m.songBeat + 4, m.songBeat]; })()"))
             page.click('#maker-loop > span') # looped, but going on from where it ends
             page.locator('.switch > span', has_text='Finish where it starts').click()
-            page.get_by_role('button', name='Save as a move').click()
+            page.click('#maker-save')
             page.keyboard.type('My robot')
             page.keyboard.press('Enter')
             page.wait_for_timeout(600)
@@ -1565,6 +1593,8 @@ with sync_playwright() as p:
             page.wait_for_function("DM.MoveMaker.state() && DM.Music.looping()", timeout=20000)
             page.wait_for_timeout(500)
             alone = [page.evaluate("(() => { const m = DM.MoveMaker.state(); return [!!m.record, m.beats, m.repeats, m.start < 0.001, DM.App.state.playing]; })()"), page.locator('#maker-speed').inner_text(), page.locator('.tap-pad').count()]
+            page.locator('#clip-strip').evaluate("(e) => e.scrollIntoView({ block: 'center' })")
+            page.wait_for_timeout(300)
             box = page.locator('#clip-strip').bounding_box()
             page.mouse.click(box['x'] + 200, box['y'] + 50)
             page.mouse.move(box['x'] + 200, box['y'] + 50)

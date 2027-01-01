@@ -3,6 +3,19 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.69.0 — 1 January 2027 (the dancer moves as you do)
+- **The dancer follows the stick figure over your camera view.** Before, it was made only from the tracker's rough guess in 3D. Now the picture leads: on a real filmed song the hands went from 24° to 4° off, forearms from 11° to 3°, legs from about 6° to 2°.
+- **Feet:** which way a foot points is found from where its heel and toes are on the floor, so pivots and raised heels show. A foot that is down stays put, and the body goes over it (they slid at 11 cm a second; now 2–3).
+- **No made-up jumps:** a jump takes both feet and the hips.
+- **Live is quicker:** less than a frame behind.
+- **In time:** where a clip begins in its song is measured all through filming, not once. *Clip options → Timing with the music* moves one earlier or later, or matches the beat.
+- **Getting ready:** start the camera, or press Record, and walk back to your place. Big words say what to do (*Step back*, *Stand still*, *Ready*), and the dancer waits in the middle and starts from there. *Camera settings → Wait until I’m in place* turns it off.
+- **Compare the dancer with you** (Camera settings → Tracking options): the dancer's bones in green over yours in pink.
+- **Older clips:** *Follow my moves better* works their video out again. It stays the same clip, in routines too (before, a clip processed again fell out of them).
+- **Working out a video** keeps the screen on, waits if you leave the app, and says how long is left. If it fails there is a proper card with *Try again*.
+- **When it's done** you can rename, watch, use or delete the clip there, in the Library too. Two clips no longer get the same number.
+- Messages in Capture, Clips and Songs aren't squashed into the corner any more (from 0.67.0).
+
 ## 0.68.0 — 1 January 2027 (*Make a move*, tidier)
 - **One line each:** *Length*, *Speed*, *Loop* and *Start in the middle*. The small down arrow on a line opens its options. The first three are at the top, above the clip.
 - **Playing bar** at the foot of the sheet, always in reach: go to the start, play / pause, go to the end, how fast you watch (1×, ¾×, ½×, ¼×; it doesn’t change the move) and *Save*.

@@ -342,6 +342,7 @@ body.mini .deck-nav, body.mini .tl-foot { display: none; }
   pointer-events: none;
 }
 .countdown.small { font-size: 14vmin; }
+.countdown.words { font-size: min(11vmin, 72px); text-align: center; padding: 0 16px; }
 .error {
   position: fixed;
   inset: auto 16px 50% 16px;
@@ -1085,7 +1086,11 @@ body.home {
 .switch-mini input:checked { background: var(--accent); }
 .switch-mini input:checked::before { transform: translateX(16px); }
 .snap-btn { padding: 0 12px; }
-.info { color: var(--text); }
+.hint.news { color: var(--text); margin: 0 0 14px; overflow-wrap: anywhere; }
+.hint.news:empty { display: none; }
+.clip-name { display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.clip-name strong { min-width: 0; }
+.clip-name .icon { flex: none; color: var(--text-2); }
 
 /* Two phones: the pairing sheet. The code sits on white so any camera reads it. */
 .pair-qr { display: flex; justify-content: center; padding: 8px; background: #fff; border-radius: 14px; margin: 6px auto 10px; width: fit-content; }

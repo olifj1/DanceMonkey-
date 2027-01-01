@@ -13,6 +13,7 @@
 // visibility }), or { t, world: null } when nobody was found.
 (function () {
   const DM = (window.DM = window.DM || {});
+  const { v3 } = DM.Math;
 
   const FPS = 30;
   const MAX_GAP = 0.6; // seconds: longer gaps are left as "not seen"
@@ -32,6 +33,33 @@
       };
       el.addEventListener(type, ok, { once: true });
     });
+  }
+
+  // Away in another app, or the screen locked: the phone stops everything, so wait until it's looked at again.
+  const shown = () => new Promise((resolve) => {
+    if (!document.hidden) return resolve(false);
+    const back = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', back);
+      setTimeout(() => resolve(true), 400); // the video needs a moment too
+    };
+    document.addEventListener('visibilitychange', back);
+  });
+  // To a time in the video; a phone that was away can miss one, so it's asked again.
+  async function goTo(video, t) {
+    for (let tries = 0; ; tries++) {
+      await shown();
+      const seeked = once(video, 'seeked', 5000);
+      video.currentTime = t;
+      try {
+        return await seeked;
+      } catch (err) {
+        if (document.hidden) continue;
+        if (tries >= 3) throw err;
+        // Nudged awake: played for a moment.
+        await video.play().then(() => video.pause()).catch(() => {});
+      }
+    }
   }
 
   // blob: a recorded or chosen video. detector(video, timestampMs) -> tracker
@@ -64,13 +92,15 @@
       const duration = video.duration;
       if (!(duration > 0)) throw new Error('The video has no length.');
       onProgress(0, 'Loading the tracker… (needs the internet the first time)');
-      const detect = detector || (await (async () => {
+      const load = async () => {
         const lm = await DM.Tracker.landmarker('pose', model);
         // The landmarker is kept for the next video too, and its timestamps must keep
         // rising: this video's times start a second after the last one it saw.
         const base = (lm.lastStamp || 0) + 1000;
         return (v, ms) => lm.detectForVideo(v, DM.Tracker.nextStamp(lm, base + ms));
-      })());
+      };
+      let detect = detector || (await load());
+      let fresh = true; // not given a new tracker yet since it last worked
 
       const frames = [];
       let failed = 0;
@@ -78,15 +108,21 @@
       for (let i = 0; i < count; i++) {
         if (isCancelled()) throw new Error('cancelled');
         const t = i / FPS;
-        if (Math.abs(video.currentTime - t) > 1e-3) {
-          const seeked = once(video, 'seeked');
-          video.currentTime = t;
-          await seeked;
-        }
+        await shown();
+        if (Math.abs(video.currentTime - t) > 1e-3) await goTo(video, t);
         let res = null;
         try {
           res = detect(video, Math.round(t * 1000) + 1);
+          fresh = true;
         } catch (err) {
+          // The phone can take the tracker away while it's out of sight: one more is made, and the frame done again.
+          if (!detector && fresh) {
+            fresh = false;
+            DM.Tracker.forget('pose', model);
+            detect = await load();
+            i--;
+            continue;
+          }
           failed++;
           if (failed <= 3) console.warn('Frame failed', i, err);
         }
@@ -170,33 +206,70 @@
   }
 
   // ---- 3. Into a take ---------------------------------------------------------------
-  function toTake(frames, skel, name, { smoothing = 'medium', travel = 1, aspect = 4 / 3, source = 'video', model = 'heavy', footLock = true } = {}) {
-    const cleaned = clean(frames, { smoothing });
-    const seen = cleaned.map((f) => f.world && DM.Retarget.convert(f.world, f.image));
-    const head = { camera: true, level: DM.Retarget.headLevel(seen.filter(Boolean)) };
-    const retargeter = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand(), { head });
-    const mover = new DM.Travel({ amount: travel || 1 });
-    const recorder = new DM.Takes.Recorder(skel, { model, source });
-    const out = [];
-    for (const [i, f] of cleaned.entries()) {
-      if (!f.world) continue;
-      const pose = retargeter.pose(seen[i]);
-      if (!pose) continue;
-      const move = f.image ? mover.update(f.image, f.world, f.t, aspect) : null;
-      if (move) {
-        if (travel > 0) {
-          pose.root[0] += move.x;
-          pose.root[2] += move.z;
-        }
-        pose.root[1] += move.y;
+  // Evened over time without lag: a soft average over the frames either side (`wide`: about how many). How near or far
+  // a point is was partly guessed, so that is evened more; not a foot's own turn, which the floor gives (game/picture-fit.js).
+  const WIDE = { low: 0.7, medium: 1.2, high: 2.5 };
+  const DEPTH = 2.6;
+  function even(list, wide) {
+    const r = Math.ceil(wide * DEPTH * 2.2);
+    const bell = (w) => Array.from({ length: r * 2 + 1 }, (_, k) => Math.exp(-((k - r) ** 2) / (2 * w * w)));
+    const near = bell(wide);
+    const deep = bell(wide * DEPTH);
+    const toes = (x, n) => (n < 29 ? x.pts[n].p : v3.sub(x.pts[n].p, x.pts[27 + ((n - 29) % 2)].p));
+    const mix = (i, get, own = false) => {
+      let sum = 0;
+      let far = 0;
+      const out = [0, 0, 0];
+      for (let k = -r; k <= r; k++) {
+        const x = list[i + k];
+        if (!x) continue;
+        const p = get(x);
+        const d = own ? near[k + r] : deep[k + r];
+        sum += near[k + r];
+        far += d;
+        for (let j = 0; j < 3; j++) out[j] += p[j] * (j < 2 ? near[k + r] : d);
       }
-      out.push({ t: f.t, pose, raw: f.raw || f.world });
+      return [out[0] / sum, out[1] / sum, out[2] / far];
+    };
+    return list.map((x, i) => {
+      if (!x) return null;
+      const P = x.pts.map((_, n) => mix(i, (y) => toes(y, n), n >= 29));
+      for (let n = 29; n < 33; n++) P[n] = v3.add(P[n], P[27 + ((n - 29) % 2)]);
+      return {
+        ...x,
+        pts: x.pts.map((p, n) => ({ p: P[n], v: p.v })),
+        hip: mix(i, (y) => y.hip),
+        feet: Object.fromEntries(['L', 'R'].map((s) => [s, { ...x.feet[s], at: mix(i, (y) => y.feet[s].at), lift: mix(i, (y) => [y.feet[s].lift, 0, 0])[0] }])),
+      };
+    });
+  }
+
+  function toTake(frames, skel, name, { smoothing = 'medium', travel = 1, aspect = 4 / 3, source = 'video', model = 'heavy' } = {}) {
+    const world = fillGaps(frames, 'world');
+    const image = fillGaps(frames, 'image');
+    const filled = frames.map((f, i) => ({ t: f.t, world: world[i], image: image[i] }));
+    const fitter = new DM.PictureFit.Fitter({ aspect, camera: DM.PictureFit.camera(filled, aspect) });
+    const mover = new DM.Travel();
+    const jumps = [];
+    const seen = even(filled.map((f, i) => {
+      const move = f.world && f.image ? mover.update(f.image, f.world, f.t, aspect) : null;
+      jumps[i] = move ? move.y : 0;
+      return f.world && f.image ? fitter.solve({ ...f, jump: jumps[i] }) : null;
+    }), WIDE[smoothing] || WIDE.medium);
+    const air = jumps.map((_, i) => [0.1, 0.25, 0.3, 0.25, 0.1].reduce((n, w, k) => n + w * (jumps[i + k - 2] || 0), 0));
+    const head = { camera: true, level: DM.Retarget.headLevel(seen.filter(Boolean).map((s) => s.pts)) };
+    const retargeter = new DM.Retarget.Retargeter(skel, DM.TestPoses.stand(), { head });
+    const footing = new DM.Footing(skel, { amount: travel });
+    const recorder = new DM.Takes.Recorder(skel, { model, source });
+    for (const [i, s] of seen.entries()) {
+      const pose = s && retargeter.pose(s.pts);
+      if (!pose) continue;
+      const [a, b] = [seen[i - 2] ? i - 2 : i, seen[i + 2] ? i + 2 : i];
+      footing.place(pose, s, DM.Footing.speeds(seen[a], seen[b], frames[b].t - frames[a].t), frames[i].t, air[i]);
+      recorder.add(frames[i].t, pose, frames[i].world || world[i], frames[i].image || image[i]);
     }
-    // Planted feet stay put (DM.FootLock), then into the take.
-    if (DM.FootLock && footLock) DM.FootLock.apply(skel, out);
-    for (const f of out) recorder.add(f.t, f.pose, f.raw);
     if (recorder.frames() < 10) throw new Error('Nobody could be seen clearly enough in the video.');
-    return recorder.toTake(name);
+    return Object.assign(recorder.toTake(name), { aspect, fit: 2 });
   }
 
   // A take made from a camera before 0.32.0, with its head worked out again from the points kept in it. Only the

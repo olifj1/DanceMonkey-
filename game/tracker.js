@@ -92,6 +92,10 @@
     return landmarkers[key];
   }
 
+  function forget(task, model) {
+    delete landmarkers[task === 'face' ? 'face' : `pose:${MODELS[model] ? model : 'lite'}`];
+  }
+
   // A face result -> { blend, matrix, points }, or null.
   function faceOf(res) {
     if (!res || !res.faceLandmarks || !res.faceLandmarks.length) return null;
@@ -189,6 +193,7 @@
     stream: () => (run && run.stream) || null,
     // A landmarker for processing a video without the camera ('pose' or 'face').
     landmarker,
+    forget, // the next one asked for is made afresh
     nextStamp,
     VERSION,
     BASE,

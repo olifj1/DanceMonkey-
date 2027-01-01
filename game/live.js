@@ -1,8 +1,9 @@
 // One live tracking session, shared by the Capture tab and the games:
-// camera -> tracker -> smoothing -> rig pose -> moving around the stage.
+// camera -> tracker -> the body led by the picture (game/picture-fit.js) -> smoothing -> rig pose -> standing on its
+// feet (game/footing.js).
 //
 // DM.Live.start({ video, facing, model, smoothing, travel, onFrame, onStatus })
-//   onFrame({ pose, image, world, t }) for each frame with someone in view,
+//   onFrame({ pose, seen, image, world, t }) (seen: from game/picture-fit.js) for each frame with someone in view,
 //   or onFrame(null) when nobody is. pose.root carries the travel and jumps.
 // DM.Live.stop(), DM.Live.recentre(), DM.Live.setSmoothing(level),
 // DM.Live.setTravel(amount)  (0 keeps the dancer on the spot, jumps still count)
@@ -17,8 +18,10 @@
       opts,
       smoother: new DM.Retarget.Smoother(opts.smoothing || 'medium'),
       retargeter: new DM.Retarget.Retargeter(skel, DM.TestPoses.stand(), { head: { camera: true } }),
-      travel: new DM.Travel({ amount: opts.travel || 1 }),
-      travelAmount: opts.travel ?? 1,
+      travel: new DM.Travel(), // jumps
+      footing: new DM.Footing(skel, { amount: opts.travel ?? 1 }),
+      fitter: null,
+      recent: [], // the last few fits, for how fast the feet go
     };
   }
 
@@ -27,23 +30,23 @@
       s.opts.onFrame(null);
       return;
     }
-    const pts = s.smoother.apply(DM.Retarget.convert(r.world, r.image), r.t);
-    const pose = s.retargeter.pose(pts);
+    const v = s.opts.video;
+    const aspect = v && v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 4 / 3;
+    if (!s.fitter || s.fitter.aspect !== aspect) s.fitter = new DM.PictureFit.Fitter({ aspect }); // new, or the phone was turned
+    const move = s.travel.update(r.image, r.world, r.t, aspect);
+    const fit = s.fitter.solve({ image: r.image, world: r.world, jump: move ? move.y : 0 });
+    const seen = fit && { ...fit, pts: s.smoother.apply(fit.pts, r.t) };
+    const pose = seen && s.retargeter.pose(seen.pts);
     if (!pose) {
       s.opts.onFrame({ pose: null, image: r.image, world: r.world, t: r.t });
       return;
     }
-    const v = s.opts.video;
-    const aspect = v && v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 4 / 3;
-    const move = s.travel.update(r.image, r.world, r.t, aspect);
-    if (move) {
-      if (s.travelAmount > 0) {
-        pose.root[0] += move.x;
-        pose.root[2] += move.z;
-      }
-      pose.root[1] += move.y;
-    }
-    s.opts.onFrame({ pose, image: r.image, world: r.world, t: r.t, move });
+    while (s.recent.length > 1 && s.recent[1].t < r.t - 0.1) s.recent.shift();
+    const before = s.recent[0];
+    const speeds = DM.Footing.speeds(before && r.t - before.t < 0.4 ? before.fit : fit, fit, before ? r.t - before.t : 0);
+    s.recent.push({ t: r.t, fit });
+    s.footing.place(pose, seen, speeds, r.t, move ? move.y : 0);
+    s.opts.onFrame({ pose, seen, image: r.image, world: r.world, t: r.t, move });
   }
 
   async function start(opts) {
@@ -67,19 +70,19 @@
   }
 
   DM.Live = {
+    makeSession,
+    handle,
     start,
     stop,
     isRunning: () => !!session && DM.Tracker.isRunning(),
     recentre() {
-      if (session) session.travel.recentre();
+      if (session) session.footing.recentre();
     },
     setSmoothing(level) {
       if (session) session.smoother.setLevel(level);
     },
     setTravel(amount) {
-      if (!session) return;
-      session.travelAmount = amount;
-      session.travel.amount = amount || 1;
+      if (session) session.footing.amount = amount;
     },
   };
 })();

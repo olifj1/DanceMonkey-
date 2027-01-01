@@ -14,7 +14,7 @@
 
   const SETTINGS_KEY = 'dancemonkey.capture.settings.v1';
   const settings = Object.assign(
-    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true, travel: 1, recordAs: 'live', music: 'project', recordMode: 'free', clipBars: 'loop', putInRoutine: true, ownSong: null },
+    { facing: 'user', model: 'lite', smoothing: 'medium', countdown: 3, mirror: true, travel: 1, recordAs: 'live', music: 'project', recordMode: 'free', clipBars: 'loop', putInRoutine: true, ownSong: null, compare: false, getReady: true },
     DM.Storage.read(SETTINGS_KEY) || {}
   );
   const saveSettings = () => DM.Storage.write(SETTINGS_KEY, settings);
@@ -26,13 +26,16 @@
   ];
 
   let running = false;
+  let pretending = false; // the smoke test's camera: there from the start
   let starting = false;
   let recorder = null; // a live recording
   let videoRec = null; // a video recording: { mr, chunks, started, timer }
   let busy = false; // processing a video
   const isRecording = () => !!(recorder || videoRec);
   let recSong = null; // { id, start } for the take being recorded to music
+  let songClock = null; // looks at the music's clock while recording (game/timing.js)
 
+  let ready = null; // getting ready: { look: DM.GetReady, then }, while whoever dances finds their place
   let countdownTimer = 0; // counting in (seconds without music, or the music's count-in bar)
   let plan = null; // { from, to, start, stop, countFrom, song } for the recording under way (see DM.Project.range)
   let shownSeconds = -1;
@@ -51,7 +54,7 @@
   const overlay = el('canvas');
   preview.append(video, overlay);
   const status = el('div', 'status-line', 'The avatar copies whoever is in front of the camera.');
-  const recInfo = el('p', 'hint info', '');
+  const recInfo = el('p', 'hint news', '');
   let recordBtn = null;
   let startBtn = null;
 
@@ -97,6 +100,7 @@
     try {
       await DM.Music.play(from);
       recSong = { id: song.id, start: null };
+      songClock = DM.Timing.reads();
     } catch (err) {
       recInfo.textContent = 'The music couldn’t start; recording without it.';
     }
@@ -148,6 +152,45 @@
   let cancelProcessing = false;
   const procCancel = button('Stop processing', 'btn', () => (cancelProcessing = true), 'stop');
   proc.append(procLabel, procBar, procCancel);
+  // It's a while: how long is left, and the screen kept on (a locked phone stops the work).
+  let wake = null;
+  const keepAwake = async (on) => {
+    if (!on) {
+      if (wake) wake.release().catch(() => {});
+      wake = null;
+    } else if (navigator.wakeLock && !document.hidden) wake = await navigator.wakeLock.request('screen').catch(() => null);
+  };
+  function working(name) {
+    let shown = '';
+    let began = 0;
+    return (f, text) => {
+      const pc = Math.round(f * 100);
+      if (/^(Processing|Tracking)/.test(text) && f > 0 && !began) began = performance.now() - f * 1000;
+      const left = began && f > 0.04 && f < 1 ? ((performance.now() - began) / 1000 / f) * (1 - f) : 0;
+      const wait = left > 90 ? ` About ${Math.round(left / 60)} minutes left.` : left > 50 ? ' About a minute left.' : left ? ' Nearly there.' : '';
+      const says = /^(Processing|Tracking)/.test(text) ? `${text === 'Processing' ? `Working out “${name}”` : text}… ${pc}%.${wait}` : text;
+      if (says === shown) return;
+      shown = says;
+      procLabel.textContent = says;
+      procFill.style.width = `${pc}%`;
+    };
+  }
+  // It didn't work: what happened, and the way to do it again.
+  const trouble = el('div', 'clip-done');
+  trouble.hidden = true;
+  function showTrouble(title, text, again) {
+    const words = el('div', 'clip-words');
+    words.append(el('strong', null, title), el('span', null, text));
+    const line = el('div', 'clip-actions');
+    const shut = (fn) => () => {
+      trouble.hidden = true;
+      if (fn) fn();
+    };
+    line.append(...(again ? [button('Try again', 'btn primary', shut(again), 'refresh')] : []), button('Later', 'btn', shut()));
+    trouble.replaceChildren(words, line);
+    trouble.hidden = false;
+    recInfo.textContent = '';
+  }
 
   // ---- The bar ------------------------------------------------------------------
   function bar(barEl) {
@@ -184,7 +227,7 @@
       return;
     }
     if (made && !latest.hidden) fillLatest(); // it may have been filmed on the other Capture
-    body.append(status, proc, recInfo, duoInfo, latest);
+    body.append(status, proc, trouble, recInfo, duoInfo, latest);
     const linked = DM.Link.state() === 'open';
     const as = DM.UI.seg([['live', 'Live'], ['video', 'Video']], linked ? 'video' : settings.recordAs, (v) => {
       settings.recordAs = v;
@@ -237,6 +280,16 @@
             saveSettings();
           }), 'mirror'),
           button('Centre me here', 'btn wide', () => DM.Live.recentre(), 'target'),
+          about(toggle('Wait until I’m in place', settings.getReady, (on) => {
+            settings.getReady = on;
+            if (!on && ready) {
+              const { then } = ready;
+              ready = null;
+              showCount(null);
+              if (then) then();
+            }
+            saveSettings();
+          }), 'get-ready'),
           music,
           chips(App.alone() ? 'Count in' : 'Count in (no music)', [[0, 'Off'], [3, '3 s'], [5, '5 s'], [10, '10 s']], settings.countdown, (v) => {
             settings.countdown = Number(v);
@@ -267,7 +320,11 @@
               settings.travel = Number(v);
               DM.Live.setTravel(settings.travel);
               saveSettings();
-            }), 'roam')
+            }), 'roam'),
+            about(toggle('Compare the dancer with you', settings.compare, (on) => {
+              settings.compare = on;
+              saveSettings();
+            }), 'compare')
           ))
         );
       },
@@ -315,6 +372,7 @@
       if (!starting) return; // stopped while loading
       running = true;
       App.setPose('live');
+      getReady();
       setStatus('Step into view…');
       syncButtons();
     } catch (err) {
@@ -333,6 +391,9 @@
     if (isRecording() || countdownTimer) stopRecording();
     starting = false;
     running = false;
+    pretending = false;
+    ready = null;
+    showCount(null);
     DM.Live.stop();
     stopMusic();
     setCapturing(false);
@@ -347,24 +408,52 @@
     startCamera();
   }
 
+  // Wait until they're in their place: the dancer stands in the middle meanwhile, and starts from there.
+  function getReady(then = null) {
+    if (!settings.getReady || pretending) return then && then();
+    ready = { look: new DM.GetReady(), then };
+  }
+  // A frame while getting ready: true while it still is.
+  function settling(f) {
+    if (!ready) return false;
+    const { ready: done, say } = ready.look.look(f && f.image, f ? f.t : performance.now() / 1000);
+    if (!done) {
+      showCount(say, true);
+      return true;
+    }
+    const { then } = ready;
+    ready = null;
+    DM.Live.recentre();
+    if (then) then();
+    else {
+      showCount('Ready', true);
+      setTimeout(() => !countdownTimer && !ready && showCount(null), 900);
+    }
+    return false;
+  }
   function onFrame(f) {
     if (!running) return;
+    if (settling(f) && f && f.pose) {
+      f.pose.root[0] = f.pose.root[2] = 0;
+      if (!recorder) App.setLivePose(f.pose);
+    }
     if (!f) {
       setStatus('Step into view…');
       drawOverlay(null);
       return;
     }
-    drawOverlay(f.image);
+    drawOverlay(f.image, settings.compare ? f : null);
     if (!f.pose) {
       setStatus('Step back so your shoulders and hips are in view.');
       return;
     }
-    setStatus(isRecording() ? 'Recording' : f.move && f.move.y > 0 ? 'Jump!' : 'Tracking');
+    setStatus(ready ? 'Getting ready' : isRecording() ? 'Recording' : f.move && f.move.y > 0 ? 'Jump!' : 'Tracking');
     App.setLivePose(f.pose);
     if (recorder) {
       // The song's time at the first frame keeps playback in step with the music.
       if (recSong && recSong.start === null) recSong.start = DM.Music.time();
-      recorder.add(f.t, f.pose, f.world);
+      if (recSong && DM.Music.playing()) songClock.add(DM.Music.time(), recorder.t0 === null ? 0 : f.t - recorder.t0);
+      recorder.add(f.t, f.pose, f.world, f.image);
       const sec = Math.floor(recorder.duration());
       if (sec !== shownSeconds) {
         shownSeconds = sec;
@@ -373,7 +462,24 @@
     }
   }
 
-  function drawOverlay(image) {
+  // The dancer's own bones, each drawn from where yours starts: where they lie on yours, the dancer does as you do.
+  const DANCER = [['upperArm', 11, 13], ['lowerArm', 13, 15], ['hand', 15, 19], ['upperLeg', 23, 25], ['lowerLeg', 25, 27], ['foot', 27, 31]];
+  function dancerLines({ pose, seen }) {
+    if (!pose || !seen) return [];
+    const { v3, m4 } = DM.Math;
+    const mats = DM.Rig.worldMatrices(App.skel, pose);
+    const out = [];
+    for (const [name, a, b] of DANCER) for (const s of [0, 1]) {
+      if (!(seen.pts[a + s].v > 0.5 && seen.pts[b + s].v > 0.5)) continue;
+      const i = App.skel.index[`${name}.${s ? 'R' : 'L'}`];
+      const bone = App.skel.bones[i];
+      const way = v3.norm(v3.sub(m4.point(mats[i], v3.sub(bone.tail, bone.head)), m4.point(mats[i], [0, 0, 0])));
+      const from = seen.pts[a + s].p;
+      out.push([seen.see(from), seen.see(v3.add(from, v3.scale(way, v3.len(v3.sub(seen.pts[b + s].p, from)))))]);
+    }
+    return out;
+  }
+  function drawOverlay(image, compare = null) {
     const w = preview.clientWidth;
     const h = preview.clientHeight;
     // The video is shown whole inside the box (letterboxed), so the body points are
@@ -405,6 +511,15 @@
       g.lineTo(ox + image[b].x * pw, oy + image[b].y * ph);
       g.stroke();
     }
+    if (compare) {
+      g.strokeStyle = '#34d399';
+      for (const [a, b] of dancerLines(compare)) {
+        g.beginPath();
+        g.moveTo(ox + a[0] * pw, oy + a[1] * ph);
+        g.lineTo(ox + b[0] * pw, oy + b[1] * ph);
+        g.stroke();
+      }
+    }
     g.fillStyle = '#ffffff';
     for (let i = 11; i < 33; i++) {
       if (!ok(i)) continue;
@@ -420,7 +535,11 @@
 
   // ---- Recording -------------------------------------------------------
   const countdownEl = document.getElementById('countdown');
-  function showCount(text) {
+  let counted = '';
+  function showCount(text, words = false) {
+    if (text === counted) return;
+    counted = text;
+    countdownEl.classList.toggle('words', words);
     if (text == null) {
       countdownEl.hidden = true;
       return;
@@ -472,17 +591,29 @@
   let replacing = null; // the take a retake will replace
   let made = null; // { take, placed }: what `latest` is about
   const dismiss = () => (latest.hidden = true);
-  function showLatest(take, placed) {
-    made = { take, placed };
+  function showLatest(take, placed, filmed = true) {
+    made = { take, placed, filmed };
     fillLatest();
     latest.hidden = false;
     recInfo.textContent = '';
   }
   function fillLatest() {
-    const { take, placed } = made;
+    const { take, placed, filmed } = made;
     const inRoutine = placed ? ` · in your routine at ${bars(take.clip.from, take.clip.to)}` : '';
     const words = el('div', 'clip-words');
-    words.append(el('strong', null, take.name), el('span', null, `${time(take.duration)}${inRoutine}`));
+    const name = el('button', 'clip-name');
+    name.type = 'button';
+    name.setAttribute('aria-label', `Rename ${take.name}`);
+    name.append(el('strong', null, take.name), DM.Icons.el('pencil', 15));
+    name.addEventListener('click', async () => {
+      const next = await DM.Ask.name({ title: 'Name your clip', value: take.name });
+      if (!next || next === take.name) return;
+      await DM.Takes.rename(take.id, next);
+      take.name = next;
+      fillLatest();
+      App.emit('takes');
+    });
+    words.append(name, el('span', null, `${time(take.duration)}${inRoutine}`));
     const act = (text, cls, icon, fn) => {
       const b = button(text, cls, fn, icon);
       b.setAttribute('aria-label', text);
@@ -504,7 +635,7 @@
         stopCamera();
         await DM.Clips.addToRoutine(take);
       })]),
-      act('Retake', 'btn', 'reset', async () => {
+      ...(!filmed ? [] : [act('Retake', 'btn', 'reset', async () => {
         replacing = take.id;
         dismiss();
         if (!running) await startCamera();
@@ -513,20 +644,26 @@
           replacing = null;
           latest.hidden = false;
         } else recInfo.textContent = 'Press Record when you’re ready. The last one is replaced.';
+      })]),
+      act('Delete', 'btn', 'trash', async () => {
+        const used = DM.Routines.usesTake(take.id);
+        if (!(await DM.Ask.sure(`Delete “${take.name}”?`, { text: `${used ? `It’s in ${used}, and will be taken out. ` : ''}This can’t be undone.`, yes: 'Delete' }))) return;
+        dismiss();
+        await DM.Clips.remove(take.id);
       }),
       act('Keep', 'btn', 'check', () => {
         dismiss();
-        recInfo.textContent = 'It’s in your Library.';
+        recInfo.textContent = filmed ? 'It’s in your Library.' : '';
       })
     );
     latest.replaceChildren(words, line);
     latest.dataset.take = take.id;
   }
-  async function captured(take, placed) {
+  async function captured(take, placed, filmed = true) {
     const old = replacing;
     replacing = null;
     if (old && old !== take.id) await DM.Clips.remove(old).catch((err) => console.warn(err));
-    showLatest(take, placed);
+    showLatest(take, placed, filmed);
   }
 
   // ---- Counting in and recording ---------------------------------------------------
@@ -534,12 +671,17 @@
   async function beginCountdown() {
     if (!running) return;
     dismiss();
-    if (App.alone()) DM.Music.prime(); // inside the tap, so the music may start after the count
+    DM.Music.prime(); // inside the tap, so the music may start after getting ready and the count
     const song = await songNow();
     if (recordMode() === 'clip' && !song) {
       recInfo.textContent = 'Clip needs a song: choose one in Library → Songs, and turn on Music while recording.';
       return;
     }
+    countdownTimer = -1;
+    syncButtons();
+    getReady(() => (countdownTimer === -1 ? countIn(song) : null));
+  }
+  async function countIn(song) {
     if (!song || App.alone()) {
       // No bars to count in on: count seconds, then (with its song from the start, if there is one) record until Stop.
       plan = null;
@@ -597,6 +739,7 @@
   }
 
   async function startRecording() {
+    DM.Live.recentre(); // whatever is filmed begins in the middle
     if (!plan) await startMusic();
     if (!running) {
       stopMusic();
@@ -639,6 +782,7 @@
   async function stopRecording() {
     cancelAnimationFrame(watch);
     if (countdownTimer) {
+      ready = null;
       clearTimeout(countdownTimer);
       countdownTimer = 0;
       plan = null;
@@ -664,10 +808,11 @@
       return;
     }
     try {
-      const count = (await DM.Takes.list()).length;
       const isClip = was && was.stop !== null;
-      const take = rec.toTake(isClip ? `${DM.Project.active().name}: ${bars(was.from, was.to)}` : `Clip ${count + 1}`);
-      if (recSong && recSong.start !== null) take.song = recSong;
+      const take = rec.toTake(await takeName(was));
+      take.fit = 2;
+      take.aspect = video.videoWidth ? video.videoWidth / video.videoHeight : 4 / 3;
+      if (recSong && recSong.start !== null) take.song = { id: recSong.id, start: songClock.start(recSong.start) };
       take.projectId = dance();
       if (isClip) take.clip = { from: was.from, to: was.to };
       await DM.Takes.save(take);
@@ -721,6 +866,8 @@
     }
     // The video starts now: note where the music is.
     if (recSong) rec.song = { id: recSong.id, start: DM.Music.time() };
+    const look = () => rec.song && DM.Music.playing() && songClock.add(DM.Music.time(), (performance.now() - rec.started) / 1000);
+    rec.looks = setInterval(look, 70);
     rec.timer = setInterval(() => {
       recInfo.textContent = `Recording video ${time((performance.now() - rec.started) / 1000)}`;
     }, 500);
@@ -735,6 +882,8 @@
     videoRec = null;
     plan = null;
     clearInterval(rec.timer);
+    clearInterval(rec.looks);
+    if (rec.song) rec.song.start = songClock.start(rec.song.start);
     stopMusic();
     syncButtons();
     const stopped = new Promise((r) => rec.mr.addEventListener('stop', r, { once: true }));
@@ -762,7 +911,9 @@
   }
   async function takeName(p) {
     if (p && p.stop !== null) return `${DM.Project.active().name}: ${bars(p.from, p.to)}`;
-    return `Clip ${(await DM.Takes.list()).length + 1}`;
+    // The next number nobody has: clips that were deleted, or aren't processed yet, count too.
+    const names = [...(await DM.Takes.list()), ...(await DM.Takes.listVideos())].map((x) => Number((/^Clip (\d+)\b/.exec(x.name) || [])[1]) || 0);
+    return `Clip ${Math.max(0, ...names) + 1}`;
   }
 
   // Save the video first (so nothing filmed is lost), then process it into a take.
@@ -772,15 +923,10 @@
     busy = true;
     cancelProcessing = false;
     proc.hidden = false;
-    let shown = -1;
-    const progress = (f, text) => {
-      const pc = Math.round(f * 100);
-      if (pc === shown && text === procLabel.dataset.text) return;
-      shown = pc;
-      procLabel.dataset.text = text;
-      procLabel.textContent = text === 'Processing' ? `Processing “${name}”… ${pc}%` : text;
-      procFill.style.width = `${pc}%`;
-    };
+    trouble.hidden = true;
+    recInfo.textContent = '';
+    keepAwake(true);
+    const progress = working(name);
     progress(0, `Saving “${name}”…`);
     syncButtons();
     let id = videoId;
@@ -790,6 +936,7 @@
       if (pair && !videoId) {
         waitForPair(pair.id, { name, clip, songInfo, blob, song, videoId: id });
         busy = false;
+        keepAwake(false);
         proc.hidden = true;
         syncButtons();
         App.emit('takes');
@@ -805,6 +952,8 @@
         onProgress: progress,
         isCancelled: () => cancelProcessing,
       });
+      // Done again, it stays the same clip: routines and moves that use it keep it.
+      const before = videoId && (await DM.Takes.getVideo(id).then((v) => v && v.takeId && DM.Takes.get(v.takeId)));
       const take = DM.VideoProcess.toTake(frames, App.skel, name, {
         smoothing: settings.smoothing,
         travel: settings.travel,
@@ -813,18 +962,22 @@
       if (song) take.song = song;
       take.projectId = projectId || dance();
       if (clip) take.clip = clip;
+      if (before) for (const k of ['id', 'name', 'created', 'song', 'projectId', 'clip']) if (before[k] !== undefined) take[k] = before[k];
       await DM.Takes.attachVideo(take, id);
+      if (before) DM.Routines.redoneTake(take);
       const placed = !!(clip && take.song && songInfo && placeClip(take, clip, songInfo));
-      if (filmed) await captured(take, placed);
-      else recInfo.textContent = `Processed “${name}” (${time(take.duration)}).`;
+      await captured(take, placed, filmed);
     } catch (err) {
       console.warn(err);
-      const kept = id ? ' The video is kept in the Library: process it when you’re ready.' : '';
-      if (err.message === 'cancelled') recInfo.textContent = `Stopped.${kept}`;
-      else if (/fetch|import|load|network|tracker/i.test(String(err.message))) recInfo.textContent = DM.Tracker.explain(err) + kept;
-      else recInfo.textContent = `Couldn’t process “${name}”: ${err.message || err}.${kept}`;
+      const again = id && (() => processVideo(blob, name, { videoId: id, song, projectId, clip, songInfo, filmed }));
+      const kept = id ? 'The video is safe in the Library, so you can also do this later.' : '';
+      if (err.message === 'cancelled') showTrouble('Stopped', kept, again);
+      else if (/fetch|import|load|network|tracker/i.test(String(err.message))) showTrouble(`“${name}” isn’t finished`, `${DM.Tracker.explain(err)} ${kept}`, again);
+      else if (/respond/.test(String(err.message))) showTrouble(`“${name}” isn’t finished`, `The phone stopped the video part of the way through. ${kept}`, again);
+      else showTrouble(`“${name}” isn’t finished`, `${err.message || err} ${kept}`, again);
     }
     busy = false;
+    keepAwake(false);
     proc.hidden = true;
     syncButtons();
     App.emit('takes');
@@ -855,15 +1008,9 @@
     busy = true;
     cancelProcessing = false;
     proc.hidden = false;
-    let shown = -1;
-    const progress = (f, text) => {
-      const pc = Math.round(f * 100);
-      if (pc === shown && text === procLabel.dataset.text) return;
-      shown = pc;
-      procLabel.dataset.text = text;
-      procLabel.textContent = `${text}… ${pc}%`;
-      procFill.style.width = `${pc}%`;
-    };
+    trouble.hidden = true;
+    keepAwake(true);
+    const progress = working(name);
     progress(0, 'Tracking the first video');
     syncButtons();
     try {
@@ -884,6 +1031,7 @@
       else recInfo.textContent = `Couldn’t put the two views together: ${err.message || err}.${kept}`;
     }
     busy = false;
+    keepAwake(false);
     proc.hidden = true;
     syncButtons();
     App.emit('takes');
@@ -916,6 +1064,7 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopCamera();
+    else if (busy) keepAwake(true); // it's let go when the app is left
   });
 
   DM.CaptureEditor = {
@@ -923,18 +1072,20 @@
     importFile,
     processVideo,
     processPair,
-    progress: () => [proc, recInfo], // what the Library shows of a video being processed
+    progress: () => [proc, trouble, recInfo, latest], // what the Library shows of a video being processed
     quiet,
     // For the headless smoke test (no real camera there): pretend the camera runs and feed it frames.
     // As if a two-phone recording just stopped on this phone (the test can't record with two phones).
     saveOwnPair: (blob, name, pair) => processVideo(blob, name, { pair, filmed: true }),
     facing: () => settings.facing,
-    pretend() {
+    pretend(getting = false) {
       running = true;
+      pretending = !getting;
+      if (getting) getReady();
       setCapturing(true);
       DM.Editors.render();
     },
     frame: (f) => onFrame(f),
-    state: () => ({ recording: isRecording(), counting: !!countdownTimer, plan, info: recInfo.textContent }),
+    state: () => ({ recording: isRecording(), counting: !!countdownTimer, getting: !!ready, plan, info: recInfo.textContent }),
   };
 })();

@@ -193,6 +193,8 @@
         b.append(button('Make a move', 'btn primary wide', () => DM.MoveMaker.open(t), 'scissors'));
         if (App.alone()) b.append(button('Make a routine with it', 'btn wide', () => newDance(t), 'plus'));
         else b.append(button('Add to my routine', 'btn wide', () => addToRoutine(t), 'plus'));
+        // Filmed before 0.69.0: the same video gives a much better likeness now.
+        if (v && t.source === 'video' && (t.fit || 1) < 2) b.append(DM.UI.about(button('Follow my moves better', 'btn wide', () => again(t, v), 'wand'), 'again'));
         b.append(section('This clip'));
         const r = el('div', 'btn-row');
         r.style.marginTop = '0';
@@ -216,7 +218,29 @@
         );
         b.append(r);
         const old = /^(live|video|multi)$/.test(t.source) && (t.head || 1) < 2;
-        if (v || old || (t.roam ?? 1) !== 1 || (t.speed || 1) !== 1) b.append(DM.UI.fold('take', 'Clip options', (box) => {
+        if (v || old || song || (t.roam ?? 1) !== 1 || (t.speed || 1) !== 1) b.append(DM.UI.fold('take', 'Clip options', (box) => {
+          if (song) {
+            const says = el('b', null, '');
+            let moved = 0;
+            const show = () => (says.textContent = moved ? `${Math.abs(moved).toFixed(2)} s ${moved > 0 ? 'later' : 'earlier'}` : 'As it is');
+            const go = async (by) => {
+              const now = await DM.Timing.shift(t.id, by);
+              if (!now) return;
+              moved += by;
+              if (Math.abs(moved) < 0.005) moved = 0;
+              if (App.state.clip) App.state.clip.song = now.song;
+              show();
+            };
+            const line = el('div', 'maker-speed');
+            line.append(button('Earlier', 'btn', () => go(-0.02)), says, button('Later', 'btn', () => go(0.02)));
+            const told = el('p', 'hint');
+            box.append(DM.UI.about(section('Timing with the music'), 'timing'), line, button('Match the beat', 'btn wide', async () => {
+              const found = DM.Timing.beat(await DM.Takes.get(t.id), song);
+              if (found && Math.abs(found.by) >= 0.01) await go(found.by);
+              told.textContent = found ? (Math.abs(found.by) >= 0.01 ? 'Lined up with the beat.' : 'It’s on the beat already.') : 'The beat isn’t clear enough in this clip. Use Earlier and Later.';
+            }, 'wand'), told);
+            show();
+          }
           if ((t.roam ?? 1) !== 1) box.append(section('Its movement'), el('p', 'hint', 'This clip was kept nearer the middle, which makes the feet slide.'), button('Back to how it was filmed', 'btn wide', () => redo(t, { asFilmed: true }), 'refresh'));
           if ((t.speed || 1) !== 1) box.append(section('Its speed'), el('p', 'hint', `Kept at ${Math.round(t.speed * 100)}% of the speed it came at.`), button('Back to how it came', 'btn wide', () => redo(t, { speed: 1 }), 'refresh'));
           // Filmed before the head was tracked properly.
@@ -240,11 +264,7 @@
             box.append(DM.UI.about(section(`Its video (${mb(v.size)})`), 'video'));
             const extra = el('div', 'take-extra btn-row');
             extra.append(
-              button('Process again', 'btn', async () => {
-                DM.Sheet.close();
-                const full = await DM.Takes.getVideo(v.id);
-                if (full) Capture().processVideo(full.blob, t.name, { videoId: v.id });
-              }, 'refresh'),
+              button('Process again', 'btn', () => again(t, v), 'refresh'),
               button('Delete the video', 'btn', async () => {
                 if (!(await DM.Ask.sure('Delete the video?', { text: 'The clip made from it is kept, but it can’t be processed again.', yes: 'Delete' }))) return;
                 await DM.Takes.removeVideo(v.id);
@@ -260,6 +280,15 @@
     });
     tick();
     if (autoplay) playTake();
+  }
+
+  // Work its video out once more: it stays the same clip, wherever it's used.
+  async function again(t, v) {
+    DM.Sheet.close();
+    const full = await DM.Takes.getVideo(v.id);
+    if (!full) return;
+    if (!App.alone() || App.state.mode !== 'capture') DM.Library.open('clips');
+    Capture().processVideo(full.blob, t.name, { videoId: v.id });
   }
 
   // Change the clip itself. It changes wherever it's used; moves already made from it don't.

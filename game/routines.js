@@ -370,6 +370,12 @@
     if (takeCache.has(take.id)) takeCache.set(take.id, take);
     stale();
   }
+  // It begins later in its song (game/timing.js): where it's danced, so much less of it has gone.
+  function retimed(take, by) {
+    for (const r of load().routines) for (const b of r.blocks) if (isTake(b) && takeId(b) === take.id) b.takeFrom = (b.takeFrom || 0) - by;
+    save();
+    redoneTake(take);
+  }
   // The names of the dances a take is in ('' if none).
   const usesTake = (id) => load().routines.filter((r) => r.blocks.some((b) => isTake(b) && takeId(b) === id)).map((r) => `“${r.name}”`).join(' and ');
   function insert(routine, block) {
@@ -448,6 +454,7 @@
     dropTake,
     usesTake,
     redoneTake,
+    retimed,
     takeCache,
     at,
     placed, // a block's pose at a beat of the song, where it's danced, without what comes before it

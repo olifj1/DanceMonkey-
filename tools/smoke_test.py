@@ -88,6 +88,8 @@ PAGES = [
     ('simple-landscape', 'play.html?mode=library', 'simple', (844, 390)),
     ('undo', 'play.html?mode=play', 'undo', (390, 844)),
     ('undo-landscape', 'play.html?mode=play', 'undo', (844, 390)),
+    ('joins', 'play.html?mode=play', 'joins', (390, 844)),
+    ('joins-landscape', 'play.html?mode=play', 'joins', (844, 390)),
     ('same-view', 'play.html?mode=make', 'same-view', (414, 896)),
     ('routine-path', 'play.html?mode=play', 'routine-path', (390, 844)),
     ('routine-path-landscape', 'play.html?mode=play', 'routine-path', (844, 390)),
@@ -1287,6 +1289,49 @@ with sync_playwright() as p:
             print(f'{name}: scrolled over, tapped ->', taps, ' going round ->', round_)
             if taps != [False, True] or not round_[0] > 0.2 or round_[1:] != [2, 0, 0, [2, 2, True, 2]]:
                 problems.append(f'{name}: tapping or going round wrong: {taps} {round_}')
+        if action == 'joins':
+            # How moves go over into each other: the page with its three switches, each join measured and danced, a beat chosen by hand,
+            # undone, and the loop back as it was. Moves from the sample clip, as the player makes them.
+            page.wait_for_timeout(1000)
+            page.evaluate('''async () => { const text = await (await fetch('tools/fixtures/cmu_60_01_start.bvh')).text();
+                const take = DM.BVH.toTake(DM.BVH.parse(text), DM.App.skel, 'cmu_60_01.bvh'); const ids = [];
+                for (const start of [0.3, 2, 3.8]) ids.push(await DM.MyMoves.add({ ...DM.ClipMove.bake(take, { start, bpm: 130, beats: 8, repeats: true, centre: true, blend: 2 }, 'x'), name: 'Step ' + (ids.length + 1), feet: DM.Feet.USUAL }));
+                const r = DM.Routines.create('Joined', 'builtin.seize-the-day');
+                r.blocks = [0, 1, 2, 1, 0].map((k, i) => ({ moveId: ids[k], beat: i * 8, beats: 8, mirror: false }));
+                DM.Routines.save(); DM.Routines.setCurrent(r.id); DM.App.emit('project'); DM.Deck.open('routines'); DM.RoutineEditor.setEditing(true); }''')
+            page.wait_for_timeout(1500)
+            page.click('#routine-name')
+            page.locator('#sheet-body .row', has_text='Joins').click()
+            page.wait_for_function("/On average/.test((document.querySelector('#joins-sum') || {}).textContent)")
+            mean = lambda: page.evaluate("(() => { const r = DM.Project.active(), l = [1, 2, 3, 4].map((i) => DM.Joins.report(r, i)); return [l.reduce((a, x) => a + x.slide, 0) / 4, l.reduce((a, x) => a + x.plain, 0) / 4]; })()")
+            seen = [mean()]
+            page.screenshot(path=os.path.join(OUT, f'{name}-off.png'))
+            for k in ('line', 'hold', 'match'):
+                page.click(f'#sheet-body #joins-{k}')
+                page.wait_for_timeout(700)
+                seen.append(mean())
+            page.locator('.joins .row').nth(1).click()
+            page.wait_for_timeout(1200)
+            dances = page.evaluate("[DM.RoutineEditor.playing(), JSON.stringify(DM.RoutineEditor.loop()), DM.App.state.beat >= 11.9 && DM.App.state.beat <= 20.1]")
+            page.screenshot(path=os.path.join(OUT, f'{name}-on.png'))
+            page.locator('#joins-begin .chip', has_text='5').click()
+            page.wait_for_timeout(700)
+            begins = [page.evaluate("DM.Project.active().blocks[2].begin"), page.evaluate("DM.Routines.places(DM.Project.active())[2].begin")]
+            page.locator('.joins .row').nth(1).click()
+            page.wait_for_timeout(200)
+            dances.append(page.evaluate("DM.RoutineEditor.playing()"))
+            page.evaluate("DM.Undo.undo()")
+            page.wait_for_timeout(300)
+            begins.append(page.evaluate("DM.Project.active().blocks[2].begin ?? null"))
+            page.evaluate("DM.Sheet.close()")
+            page.wait_for_timeout(500)
+            dances.append(page.evaluate("[DM.RoutineEditor.loop().on, DM.RoutineEditor.playing()]"))
+            kept = page.evaluate("JSON.stringify(JSON.parse(localStorage.getItem('dancemonkey.routines.v1')).routines.at(-1).joins)")
+            print(f'{name}: average slide (now, all off), dancing, beat, kept ->', [[round(v, 1) for v in s] for s in seen], dances, begins, kept)
+            if not (abs(seen[0][0] - seen[0][1]) < 0.01 and seen[2][0] < seen[0][0] * 0.5 and seen[3][0] <= seen[2][0] + 1 and all(abs(s[1] - seen[0][1]) < 0.01 for s in seen)):
+                problems.append(f'{name}: the feet still slide: {seen}')
+            if dances != [True, '{"on":true,"from":12,"to":20}', True, False, [False, False]] or begins != [4, 4, None] or json.loads(kept) != {'line': True, 'hold': True, 'match': True}:
+                problems.append(f'{name}: joins wrong: {dances} {begins} {kept}')
         if action == 'same-view':
             # All of the dancer is as big, and in the same place, on every screen, whichever way the phone is held and however it
             # got there: how much of the picture is free above the hair and below the toes.

@@ -3,6 +3,13 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.73.0 — 1 January 2027
+- **Joins**, a new page for a routine (tap its name, or a move in it): where one move goes over into the next. Three switches to try, all off to begin with:
+  - *Line up the feet*: the next move starts where its standing foot lands on the spot the dancer is standing on.
+  - *Hold the standing foot*: it stays still while one move turns into the other.
+  - *Match the feet*: a looped move starts on whichever of its beats suits the feet best.
+- Every join shows how far the feet slide there, measured as it is now. Tap one to see it over and over, and to choose the beat its move begins on.
+
 ## 0.72.1 — 1 January 2027
 - **The dancer is the same size, in the same place, on every screen.** The view is fitted to the dancer, hair and shoes included, with the same share of the picture free above and below: watching, changing, Library and Capture, in portrait and landscape.
 - Fixed: the view could be wrong after turning the phone, or after going between watching and changing a routine.

@@ -56,6 +56,11 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.73.0 Joins:**
+  1. A routine → *Edit* → its name → *Joins*. Tap a join that slides, and switch the three on one at a time while it plays. Which ones make a difference you can see? Is any not worth keeping?
+  2. With *Match the feet*: do the steps still feel right on the music?
+  3. Does the dancer ever lurch or step oddly at a join?
+  4. Then decide: which should be on for every new routine? (Now all off.)
 - **0.72.1 The same view everywhere:**
   1. Go from a routine to the Library and Capture, then turn the phone on each: is the dancer as big, and in the same place?
   2. A routine with arms up and jumps, in landscape: is anything cut off?

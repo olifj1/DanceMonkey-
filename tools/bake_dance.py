@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 LEVELS = ('easy', 'medium', 'hard')
-FIELDS = ('id', 'name', 'songId', 'difficulty', 'look', 'lighting', 'picture', 'dancer', 'lights', 'cams', 'travel', 'joins', 'blocks')
+FIELDS = ('id', 'name', 'songId', 'difficulty', 'look', 'lighting', 'picture', 'dancer', 'lights', 'cams', 'cam', 'travel', 'joins', 'blocks')
 TRAVEL = (None, 'carry', 'turn', 'own')
 CLIP = re.compile(r'pub-[0-9a-f]{16}')
 MOST = 20_000_000  # bytes of a file
@@ -236,6 +236,12 @@ def check_dance(d, clips, songs, pieces, here, moves):
             if b.get('shot') is not None:
                 need(isinstance(b['shot'], dict), f'{what}: a camera in it is wrong')
                 check_view(b['shot'].get('view'), what)
+    if d.get('cam') is not None:
+        c = d['cam']
+        need(isinstance(c, dict) and (isinstance(c.get('id'), str) or isinstance(c.get('shot'), dict)), f'{what}: its usual camera is wrong')
+        if c.get('shot') is not None:
+            check_view(c['shot'].get('view'), what)
+        d['cam'] = {k: c[k] for k in ('id', 'name', 'shot') if k in c}
     return {k: d[k] for k in FIELDS if d.get(k) is not None}
 
 

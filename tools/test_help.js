@@ -12,7 +12,7 @@ const check = (name, ok, more = '') => {
 const src = fs.readdirSync(path.join(root, 'editors')).filter((f) => f !== 'help.js').map((f) => fs.readFileSync(path.join(root, 'editors', f), 'utf8')).join('\n');
 const ids = Object.keys(DM.Help);
 // Put together from a track's name: the curve tracks and the ones beside the moves.
-const made = ['turns', 'speeds', 'add-lights', 'add-cams'];
+const made = ['turns', 'speeds', 'add-lights', 'add-cams', 'usual-lights', 'usual-cams'];
 const unused = ids.filter((id) => !made.includes(id) && !src.includes(`'${id}'`));
 check('every explanation is used', !unused.length, unused.join(', '));
 const asked = [...src.matchAll(/(?:\bi?about: |\binfo\()'([\w-]+)'/g), ...src.matchAll(/^.*\babout\(.*$/gm)].flatMap((m) => m[1] || []);

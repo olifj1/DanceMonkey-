@@ -88,6 +88,7 @@ PAGES = [
     ('simple-landscape', 'play.html?mode=library', 'simple', (844, 390)),
     ('undo', 'play.html?mode=play', 'undo', (390, 844)),
     ('undo-landscape', 'play.html?mode=play', 'undo', (844, 390)),
+    ('from-the-start', 'play.html?mode=play', 'from-the-start', (414, 896)),
     ('joins', 'play.html?mode=play', 'joins', (390, 844)),
     ('joins-landscape', 'play.html?mode=play', 'joins', (844, 390)),
     ('same-view', 'play.html?mode=make', 'same-view', (414, 896)),
@@ -1289,6 +1290,50 @@ with sync_playwright() as p:
             print(f'{name}: scrolled over, tapped ->', taps, ' going round ->', round_)
             if taps != [False, True] or not round_[0] > 0.2 or round_[1:] != [2, 0, 0, [2, 2, True, 2]]:
                 problems.append(f'{name}: tapping or going round wrong: {taps} {round_}')
+        if action == 'from-the-start':
+            # Lights at the very start are on from the first sound and drawn from there; and a routine's usual lights and camera, chosen on
+            # its page, kept, undone.
+            page.wait_for_timeout(1000)
+            page.evaluate('''() => { const r = DM.Routines.create('Begins', 'builtin.seize-the-day'); r.look = 'sunset'; r.blocks = [{ moveId: 'test.robot', beat: 0, beats: 32, mirror: false }];
+                r.lights = [{ id: 'ocean', beat: 0, beats: 8, fade: 1 }]; DM.Routines.save(); DM.Routines.setCurrent(r.id); DM.App.emit('project'); DM.Deck.open('routines'); DM.RoutineEditor.setEditing(true); }''')
+            page.wait_for_timeout(1500)
+            light = "(() => { const c = DM.Cues.lightsAt(DM.Project.active(), DM.App.state.beat); return JSON.stringify(c && c.lighting()) === JSON.stringify(DM.Lights.lighting('ocean')); })()"
+            got = [page.evaluate("DM.App.state.beat < -0.5"), page.evaluate(light)]
+            tl = "DM.RoutineEditor.timeline"
+            page.evaluate(f"{tl}.o.onTrack('lights', null)")
+            page.wait_for_timeout(300)
+            got.append(page.evaluate(f"(() => {{ const t = {tl}, b = t.blockAt(t.xOf(-0.5), 'lights'); return !!b && b.id === 'ocean'; }})()"))
+            page.screenshot(path=os.path.join(OUT, f'{name}-timeline.png'))
+            page.click('#routine-name')
+            says = lambda: page.locator('#sheet-body #usual-lights .row-meta, #sheet-body #usual-cams .row-meta').all_text_contents()
+            names = [says()]
+            page.screenshot(path=os.path.join(OUT, f'{name}-page.png'))
+            page.click('#usual-cams')
+            page.wait_for_timeout(400)
+            page.locator('#sheet-body .outfit', has_text='Side').click()
+            page.wait_for_timeout(600)
+            got += [page.evaluate("DM.Project.active().cam.id"), page.evaluate("+DM.App.camera.yaw.toFixed(1)")]
+            page.evaluate("DM.Sheet.close()")
+            page.click('#routine-name')
+            page.click('#usual-lights')
+            page.wait_for_timeout(400)
+            page.locator('#sheet-body .outfit[data-card=violet]').click()
+            page.wait_for_timeout(600)
+            page.screenshot(path=os.path.join(OUT, f'{name}-usual.png'))
+            got.append(page.evaluate("DM.App.ringColour().map((v) => v.toFixed(2)).join()"))
+            page.evaluate("DM.Sheet.close()")
+            page.wait_for_timeout(300)
+            got[-1] = got[-1] != page.evaluate("DM.App.ringColour().map((v) => v.toFixed(2)).join()")
+            page.click('#routine-name')
+            names.append(says())
+            got.append(page.evaluate("DM.Project.active().look"))
+            page.evaluate("DM.Undo.undo()")
+            page.evaluate("DM.Undo.undo()")
+            page.wait_for_timeout(400)
+            got += [page.evaluate("DM.Project.active().look"), page.evaluate("DM.Project.active().cam || null")]
+            print(f'{name}: from the first sound, usual ->', got, names)
+            if got != [True, True, True, 'side', 1.3, True, 'violet', 'sunset', None] or names[0][1] != 'Front' or names[1][1] != 'Side' or names[0][0] == names[1][0]:
+                problems.append(f'{name}: lights or cameras from the start wrong: {got} {names}')
         if action == 'joins':
             # How moves go over into each other: the page with its three switches, each join measured and danced, a beat chosen by hand,
             # undone, and the loop back as it was. Moves from the sample clip, as the player makes them.

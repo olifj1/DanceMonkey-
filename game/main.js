@@ -50,7 +50,7 @@
   let ring = '#ff5c8a'; // the floor ring without them
   const accent = (hex) => stage.setAccent((ring = hex));
   function cueLights() {
-    const on = state.pose === 'dance' && state.routine && !App.lampsOpen() ? DM.Cues.lightsAt(state.routine, state.beat) : null;
+    const on = state.pose === 'dance' && state.routine && !App.lampsOpen() && state.usual !== 'lights' ? DM.Cues.lightsAt(state.routine, state.beat) : null;
     const key = on ? on.key : '';
     if (cue === key) return;
     if (on) {
@@ -124,6 +124,7 @@
   const state = {
     mode: 'make', // 'dance' (the dance list), 'make' (a dance: watching it and changing it), 'dancer' (dressing her), 'library', 'capture' or 'game'
     from: null, // the mode this one was opened from (null: the start screen)
+    usual: null, // 'lights' | 'cams': the routine's usual ones are being chosen, so its blocks of them wait
     covered: false, // the song list covers the scene: don't draw it
     playing: true,
     speed: 1,

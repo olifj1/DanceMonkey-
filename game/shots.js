@@ -9,7 +9,8 @@
 //
 //   DM.Shots.list(), get(id), add(name, how, view), rename(id, name), change(id, { how, view }), remove(id), uses(id)
 //   DM.Shots.look(shot, { at: [x, z], beats, part })   the view now: at: where the dancer is; beats: since it began; part: 0 to 1 of its block
-//   DM.Shots.viewAt(routine, beat, at, front)          what Dance cam sees (front: the view for the gaps), or null with no cameras
+//   DM.Shots.viewAt(routine, beat, at, front)          what Dance cam sees, or null with no cameras. In the gaps: the routine's usual
+//                                                      camera (`routine.cam`, like a block: { id } or { name, shot }), or else `front`
 // Event on DM.App: 'shots'. Saved in localStorage (dancemonkey.cameras.v1): { version: 1, shots: [{ id, name, how, view }] }
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -68,8 +69,13 @@
   }
 
   function viewAt(routine, beat, at, front) {
-    const list = routine.cams;
-    if (!list || !list.length) return null;
+    const list = routine.cams || [];
+    const usual = routine.cam && (routine.cam.shot || Shots.get(routine.cam.id)); // where there is no block
+    if (!list.length && !usual) return null;
+    if (usual) {
+      const end = Math.max(8, ...(routine.blocks || []).map((b) => b.beat + b.beats));
+      front = look(usual, { at, beats: Math.max(0, beat), part: beat / end });
+    }
     const c = DM.Cues.at(list, beat);
     const see = (block) => {
       const shot = block && (block.shot || Shots.get(block.id));
@@ -104,12 +110,12 @@
     remove(id) {
       const s = own(id);
       if (!s) return;
-      if (!shared(id)) for (const r of DM.Routines.list()) for (const b of r.cams || []) if (b.id === id) Object.assign(b, { id: null, name: s.name, shot: copy({ how: s.how, view: s.view }) });
+      if (!shared(id)) for (const r of DM.Routines.list()) for (const b of [...(r.cams || []), ...(r.cam ? [r.cam] : [])]) if (b.id === id) Object.assign(b, { id: null, name: s.name, shot: copy({ how: s.how, view: s.view }) });
       DM.Routines.save();
       data.shots = data.shots.filter((x) => x !== s);
       save();
     },
-    uses: (id) => DM.Routines.list().filter((r) => (r.cams || []).some((b) => b.id === id)),
+    uses: (id) => DM.Routines.list().filter((r) => (r.cam || {}).id === id || (r.cams || []).some((b) => b.id === id)),
     // All the player's own, to undo to (editors/shot-cards.js).
     mine: () => copy(load().shots),
     putBack(shots) {

@@ -59,7 +59,8 @@
     if (!b) return { index: -1, block: null, prev: null, t: 1 };
     const inside = beat < b.beat + b.beats;
     const since = beat - (inside ? b.beat : b.beat + b.beats);
-    const t = b.fade > 0 ? ease(Math.min(1, since / b.fade)) : 1;
+    // At the very start there is nothing to come in from: it's there from the first sound.
+    const t = inside && b.beat <= 0 ? 1 : b.fade > 0 ? ease(Math.min(1, since / b.fade)) : 1;
     if (!inside) return { index: i, block: null, prev: b, t };
     const before = list[i - 1];
     return { index: i, block: b, prev: before && before.beat + before.beats >= b.beat ? before : null, t };

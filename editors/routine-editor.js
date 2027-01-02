@@ -909,7 +909,9 @@
           }, routine.from ? 'reset' : 'trash')
         );
         b.append(r);
-        b.append(DM.UI.row({ icon: 'link', title: 'Joins', meta: 'How one move goes into the next', onClick: () => openJoins() }));
+        const more = el('div', 'list routine-more');
+        more.append(...DM.Cues.TRACKS.map((t) => DM.CueSheets.usual(t, cueOn)), DM.UI.row({ icon: 'link', title: 'Joins', meta: 'How one move goes into the next', chevron: true, onClick: () => openJoins() }));
+        b.append(more);
         b.append(
           DM.UI.about(toggle('Moves carry on', !!routine.travel && routine.travel !== 'own', (on) => {
             if (on) routine.travel = 'carry';

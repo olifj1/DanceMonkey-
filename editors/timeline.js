@@ -149,7 +149,8 @@
     }
 
     blockAt(x, track) {
-      const beat = this.beatAt(x);
+      let beat = this.beatAt(x);
+      if (track && track !== 'moves' && beat >= this.minBeat()) beat = Math.max(0, beat); // it covers what is before the first beat too
       return this.list(track).find((b) => beat >= b.beat && beat < b.beat + b.beats) || null;
     }
     neighbours(block) {
@@ -476,7 +477,8 @@
       const list = this.list(id);
       const cues = id !== 'moves';
       for (const b of list) {
-        const bx0 = this.xOf(b.beat);
+        // Lights and cameras at the very start are there from the first sound (game/cues.js).
+        const bx0 = this.xOf(cues && b.beat <= 0 ? Math.min(0, this.minBeat()) : b.beat);
         const bx1 = this.xOf(b.beat + b.beats);
         if (bx1 < 0 || bx0 > w) continue;
         const move = cues ? this.o.info(id, b) : DM.Routines.info(b);
@@ -493,7 +495,7 @@
         g.fill();
         g.globalAlpha = 1;
         // How long it takes to come in: a wedge at its start.
-        if (cues && b.fade > 0) {
+        if (cues && b.fade > 0 && b.beat > 0) {
           g.fillStyle = 'rgba(10,11,15,0.45)';
           g.beginPath();
           g.moveTo(x, top + 2);

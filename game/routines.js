@@ -29,6 +29,7 @@
   const DM = (window.DM = window.DM || {});
   const KEY = 'dancemonkey.routines.v1';
   const BLEND = 0.5; // beats
+  const LONGEST = 4; // beats either side of a join
 
   let data = null;
   function load() {
@@ -178,6 +179,7 @@
       const each = place.mode === 'turn' ? (block.mirror ? -turn : turn) : 0;
       const far = [0, 0];
       for (let i = 0; i < times; i++) swung(one, i * each).forEach((v, j) => (far[j] += v));
+      for (let i = -1; i >= times; i--) swung(one, i * each).forEach((v, j) => (far[j] -= v)); // before its start, coming up to it
       const now = swung([at[0] + one[0] * k, at[1] + one[1] * k], times * each);
       at = [far[0] + now[0], far[1] + now[1]];
       yaw = each * (times + k);
@@ -193,6 +195,8 @@
   // A block's pose on the stage. place: { mode, from: where it starts, start: the same in the move itself, yaw, base, shaped: its
   // changed path, if it has one }
   function inPlace(block, beat, place) {
+    // Before its start (a transition that begins early) what goes round comes up to it; anything else waits there.
+    if (beat < block.beat && !turnsRound(block)) beat = block.beat;
     if (!place || (place.mode === 'own' && !place.begin)) return blockRaw(block, beat);
     if (place.mode === 'own') {
       // Begun on another beat: from the same spot, facing the same way.
@@ -247,9 +251,9 @@
   let stamp = 0;
   const stale = () => (stamp += 1); // a move or a clip changed
   function places(routine) {
-    if (!routine.travel && !routine.blocks.some((b) => (b.travel && b.travel !== 'own') || b.begin || b.hold || b.match)) return null;
+    if (!routine.travel && !routine.blocks.some((b) => (b.travel && b.travel !== 'own') || b.begin || b.hold || b.match || b.blend)) return null;
     let sign = `${stamp} ${routine.travel}`;
-    for (const b of routine.blocks) sign += `|${b.moveId} ${b.beat} ${b.beats} ${b.mirror ? 1 : 0} ${b.travel || ''} ${b.takeFrom || 0} ${b.bpm || 0} ${b.begin ?? ''}${b.line ? 'l' : ''}${b.hold ? 'h' : ''}${b.match ? 'm' : ''}${b.path ? JSON.stringify(b.path) : ''}`;
+    for (const b of routine.blocks) sign += `|${b.moveId} ${b.beat} ${b.beats} ${b.mirror ? 1 : 0} ${b.travel || ''} ${b.takeFrom || 0} ${b.bpm || 0} ${b.begin ?? ''}${b.line ? 'l' : ''}${b.hold ? 'h' : ''}${b.blend || ''}${b.match ? 'm' : ''}${b.path ? JSON.stringify(b.path) : ''}`;
     const had = known.get(routine);
     if (had && had.sign === sign) return had.places;
     let here = null; // where the last one ended, and which way it faced
@@ -275,11 +279,12 @@
       if (DM.Joins && last && last.beat + last.beats >= block.beat && (line || match)) {
         // How it meets the one before (game/joins.js): kept for as long as those two stay as they are.
         const was = list[i - 1];
-        const key = [stamp, line, mode, match, own, block.moveId, !!block.mirror, block.takeFrom || 0, block.bpm || 0, '<', last.moveId, last.beats, !!last.mirror, last.takeFrom || 0, last.bpm || 0, was.mode, was.begin, was.yaw.toFixed(3), was.shaped ? was.shaped.key : '', mode === 'own' || was.mode === 'own' ? was.from : ''].join('|');
+        const [early, late] = blendOf(routine, i);
+        const key = [early, late, stamp, line, mode, match, own, block.moveId, !!block.mirror, block.takeFrom || 0, block.bpm || 0, '<', last.moveId, last.beats, !!last.mirror, last.takeFrom || 0, last.bpm || 0, was.mode, was.begin, was.yaw.toFixed(3), was.shaped ? was.shaped.key : '', mode === 'own' || was.mode === 'own' ? was.from : ''].join('|');
         const ways = new Map();
         const way = (begin) => ways.get(begin) || ways.set(begin, put(begin)).get(begin);
         const best = DM.Joins.fit(key, (t) => inPlace(last, block.beat + t, was), (t, begin) => inPlace(block, block.beat + t, way(begin)), {
-          line, beats: match ? Array.from({ length: Math.floor(DM.Moves.get(block.moveId).beats) }, (_, k) => k) : [own],
+          line, over: [early, late], beats: match ? Array.from({ length: Math.floor(DM.Moves.get(block.moveId).beats) }, (_, k) => k) : [own],
         });
         place = put(best.begin);
         if (line) place.from = [place.from[0] + best.by[0], place.from[1] + best.by[1]];
@@ -345,6 +350,14 @@
     return p;
   }
   // The feet held round the start of block i: worked out when it's first needed.
+  // How long a block takes to come out of the one before: [beats before its start, beats after]. Chosen for one join (`blend`), never more
+  // than half of either block, so two of them never meet.
+  function blendOf(routine, i) {
+    const [last, block] = [routine.blocks[i - 1], routine.blocks[i]];
+    if (!block || !Array.isArray(block.blend) || !last || last.beat + last.beats < block.beat) return [0, BLEND];
+    const [early, late] = block.blend;
+    return [Math.max(0, Math.min(early, LONGEST, last.beats / 2)), Math.max(0, Math.min(late, LONGEST, block.beats / 2))];
+  }
   const ROOM = 2.5; // beats either side, but never more than half a block
   function holdAt(routine, i) {
     const [last, block] = [routine.blocks[i - 1], routine.blocks[i]];
@@ -352,8 +365,9 @@
     const place = (places(routine) || [])[i];
     if (!place) return null;
     if (!place.held) {
-      const from = block.beat - Math.min(ROOM, last.beats / 2);
-      const to = block.beat + Math.min(ROOM + BLEND, block.beats / 2);
+      const [early, late] = blendOf(routine, i);
+      const from = block.beat - Math.min(ROOM + early, last.beats / 2);
+      const to = block.beat + Math.min(ROOM + late, block.beats / 2);
       place.held = { from, to, fn: DM.Joins.steady((b) => plain(routine, b), from, to) };
     }
     return place.held;
@@ -387,21 +401,42 @@
     const all = places(routine) || [];
     // Waiting before the first one: where it begins.
     const rest = (i) => (i < 0 ? all[0] && all[0].mode !== 'own' && all[0].from : all[i] && all[i].rest);
-    let p = where.block ? inPlace(where.block, beat, all[where.index]) : idleAt(rest(where.index), beat);
+    const p = where.block ? inPlace(where.block, beat, all[where.index]) : idleAt(rest(where.index), beat);
     const since = beat - where.start;
-    if (since < BLEND && (where.prev || where.prevIdle)) {
+    // The next one can begin to come in before this one has ended.
+    const next = where.block && routine.blocks[where.index + 1];
+    if (next && next.blend) {
+      const [early, late] = blendOf(routine, where.index + 1);
+      if (beat > next.beat - early) return mixed(p, inPlace(next, beat, all[where.index + 1]), (beat - next.beat + early) / (early + late), turnsAt(routine, where.index + 1, beat));
+    }
+    const [early, late] = where.prev && where.block ? blendOf(routine, where.index) : [0, BLEND];
+    if (since < late && (where.prev || where.prevIdle)) {
       const before = where.prev ? inPlace(where.prev, beat, all[routine.blocks.indexOf(where.prev)]) : idleAt(rest(where.index - 1), beat);
-      const t = since / BLEND;
-      const k = t * t * (3 - 2 * t);
-      // A take is already on the floor: put the other pose on the floor too, then blend.
-      if (before.absolute || p.absolute) {
-        const a = before.absolute ? before : DM.Moves.grounded(before);
-        const b = p.absolute ? p : DM.Moves.grounded(p);
-        return DM.Rig.blendPoses(a, b, k);
-      }
-      p = blendRaw(before, p, k);
+      return mixed(before, p, (since + early) / (early + late), where.block && where.block.blend && where.prev ? turnsAt(routine, where.index, beat) : null);
     }
     return p.absolute ? { root: p.root, rot: p.rot } : DM.Moves.grounded(p);
+  }
+  // How far apart the two moves of a join face at a beat, followed all along it (game/joins.js). Only where how long it takes was chosen.
+  function turnsAt(routine, i, beat) {
+    const all = places(routine);
+    const [last, block] = [routine.blocks[i - 1], routine.blocks[i]];
+    const [early, late] = blendOf(routine, i);
+    if (!DM.Joins || !all || early + late < 1e-6) return null;
+    const turns = all[i].turns || (all[i].turns = DM.Joins.apart((t) => inPlace(last, block.beat + t, all[i - 1]), (t) => inPlace(block, block.beat + t, all[i]), early, late));
+    return (a, b) => turns(a, b, beat - block.beat);
+  }
+  // Part of the way (t, 0 to 1) from one pose to the other.
+  function mixed(before, p, t, turns = null) {
+    const k = t * t * (3 - 2 * t);
+    // A take is already on the floor: put the other pose on the floor too, then blend.
+    if (before.absolute || p.absolute) {
+      const a = before.absolute ? before : DM.Moves.grounded(before);
+      const b = p.absolute ? p : DM.Moves.grounded(p);
+      return turns ? DM.Joins.between(a, b, k, turns(a, b)) : DM.Rig.blendPoses(a, b, k);
+    }
+    const out = blendRaw(before, p, k);
+    if (turns) out.rot.hips = DM.Joins.between(before, p, k, turns(before, p)).rot.hips;
+    return DM.Moves.grounded(out);
   }
 
   // Put a take in over [from, to) beats: blocks inside go, blocks across the edges are cut
@@ -503,6 +538,7 @@
   DM.Routines = {
     KEY,
     BLEND,
+    blendOf,
     list: () => load().routines,
     get: (id) => load().routines.find((r) => r.id === id) || null,
     save() {

@@ -646,7 +646,7 @@ button.row:active { background: var(--surface-3); }
 .beat-pick .slides { font-size: 12.5px; }
 .beat-pick.on { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .join-strip { height: 142px; }
-.join-window.tap-first .join-strip { height: 158px; }
+.join-window.turns .join-strip { height: 158px; }
 .join-window.asleep::after { top: 120px; }
 .join-top { padding: 8px; scroll-margin: 6px; }
 .join-top .maker-transport { margin-top: 8px; gap: 6px; }
@@ -657,6 +657,12 @@ button.row:active { background: var(--surface-3); }
 }
 .join-window.asleep::after { white-space: nowrap; }
 #join-back { margin-left: auto; }
+.join-length { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 14px; }
+.join-long { font-weight: 650; }
+.join-length .btn { min-height: 38px; margin: 0; }
+.lines-btn { position: relative; }
+.lines-btn small { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 9px; font-weight: 750; line-height: 1; }
+.lines-btn:has(small) .icon { transform: translateY(-5px) scale(.85); }
 .add-swap { margin-top: 10px; }
 .row-trail .btn { min-height: 36px; }
 .swatch { width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); flex: none; }

@@ -1,7 +1,8 @@
 // Travel lines: where each move of a routine takes the dancer, drawn on the floor while a routine is changed. A line in
 // the block's own colour, a dot where the move starts, and dashes where the dancer is pulled from the end of one move to
-// the start of the next. Past the ring a line is red. The move being looked at is bright, the others faint.
-//   DM.TravelLines.show(routine, block)   every frame while they're wanted (null: none); block: the bright one
+// the start of the next. Past the ring a line is red. The move being looked at is bright, the others faint (all, or only those either side of it).
+//   DM.TravelLines.show(routine, block, part)   every frame while they're wanted (null: none); block: the bright one;
+//        part: [first, last] of its blocks to draw (null: all of them)
 //   DM.TravelLines.paths(routine, limit)  the sums: [{ block, colour, line: [{ at: [x, z], out }], start, from }]
 //        in the standard dancer's metres; from: where the dancer is pulled from (null: already there)
 //   DM.TravelLines.move(move)             one move on its own instead, while it's being made (null: none): { at: (b) => [x, z], beats, colour, even?, was? }.
@@ -155,6 +156,7 @@
   let routine = null;
   let single = null; // one move, being made
   let bright = null;
+  let part = null;
   let made = null; // { stride, list: [{ block, parts: [{ gpu, colour, pull }] }] }
   let stale = true;
   function clear(renderer) {
@@ -181,12 +183,16 @@
         })),
       };
     }
-    // Side to side the other way when all of it is mirrored; the bright one a hair above the rest.
+    // Side to side the other way when all of it is mirrored.
     const side = App.state.mirror ? -stride : stride;
-    for (const it of made.list) {
-      const on = (!!single && !it.faint) || (!single && it.block === bright);
-      const model = new Float32Array([side, 0, 0, 0, 0, 1, 0, 0, 0, 0, stride, 0, 0, on ? 0.003 : 0, 0, 1]);
-      for (const part of it.parts) if (on || !part.beats) renderer.draw(part.gpu, model, part.colour, { unlit: true, receive: false, doubleSided: true, alpha: (on ? 1 : 0.35) * (part.pull ? 0.75 : 1) });
+    const model = new Float32Array([side, 0, 0, 0, 0, 1, 0, 0, 0, 0, stride, 0, 0, 0, 0, 1]);
+    // They all lie in one plane: the bright one first, then the nearest to it, each only where nothing is yet.
+    const is = (it) => (single ? !it.faint : it.block === bright);
+    const middle = Math.max(0, made.list.findIndex(is), part && !bright ? part[0] : 0);
+    const order = made.list.map((it, i) => ({ it, i, far: Math.abs(i - middle) })).filter(({ i }) => single || !part || (i >= part[0] && i <= part[1])).sort((a, b) => a.far - b.far);
+    for (const { it } of order) {
+      const on = is(it);
+      for (const p of on ? it.parts : it.parts.filter((v) => !v.beats).reverse()) renderer.draw(p.gpu, model, p.colour, { unlit: true, receive: false, doubleSided: true, flat: on ? 'over' : 'under', alpha: (on ? 1 : 0.35) * (p.pull && !p.beats ? 0.75 : 1) });
     }
   }
 
@@ -195,17 +201,18 @@
     line,
     furthest,
     forget,
-    show(r, block = null) {
+    show(r, block = null, some = null) {
       if (r !== routine) stale = true;
       routine = r;
       bright = block;
+      part = some;
     },
     move(m) {
       single = m;
       stale = true;
     },
     refresh: () => (stale = true), // a path was changed
-    shown: () => ((routine || single) && made ? made.list.length : 0),
+    shown: () => (!(routine || single) || !made ? 0 : single || !part ? made.list.length : made.list.filter((_, i) => i >= part[0] && i <= part[1]).length),
   };
   if (!DM.App) return;
   DM.App.addLayer({ draw });

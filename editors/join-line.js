@@ -54,6 +54,33 @@
     const beats = R.turnsRound(block) ? Math.floor(DM.Moves.get(block.moveId).beats) : 0;
     const begin = () => (beats && Number.isFinite(block.begin) ? block.begin % beats : 0);
     const picks = [];
+    // How long it takes: a chosen one is kept on the block, the usual one isn't.
+    const blend = () => R.blendOf(routine, i);
+    const last = routine.blocks[i - 1];
+    const most = [Math.min(AROUND, last.beats / 2), Math.min(AROUND, block.beats / 2)];
+    const part = (v) => `${v >= 1 ? Math.floor(v) : ''}${{ 0.25: '¼', 0.5: '½', 0.75: '¾' }[v % 1] || ''}` || '0';
+    const beatsOf = (v) => `${part(v)} ${v > 1 ? 'beats' : 'beat'}`;
+    const long = el('span', 'join-long');
+    const usual = button('Usual', 'btn', () => stretch([0, J.BLEND], 'end'), 'reset');
+    usual.id = 'join-usual';
+    function tellBlend() {
+      const [early, late] = blend();
+      long.textContent = early && late ? `${part(early)} before, ${part(late)} after` : `${beatsOf(early || late)} ${early ? 'before' : 'after'}`;
+      usual.disabled = !block.blend;
+    }
+    const values = []; // the beats' own numbers, to be measured
+    const measureBeats = () => values.forEach((v, k) => measure(() => tell(v, J.at(routine, i, { begin: k }))));
+    function stretch([early, late], phase) {
+      if (early === 0 && late === J.BLEND) delete block.blend;
+      else block.blend = [early, late];
+      tellBlend();
+      hooks.changed(false);
+      slid = null;
+      if (phase !== 'end') return;
+      jobs.length = 0;
+      measure(tellAll);
+      measureBeats();
+    }
     let soon = 0;
     function beginOn(k) {
       if (k === begin()) return;
@@ -66,7 +93,7 @@
         b.setAttribute('aria-pressed', n === k ? 'true' : 'false');
       });
       // Standing still: shown where this move has just begun, unless the playhead is in it already.
-      if (!hooks.going() && !(State.beat > block.beat + 0.05 && State.beat < to)) hooks.seek(block.beat + J.BLEND);
+      if (!hooks.going() && !(State.beat > block.beat + 0.05 && State.beat < to)) hooks.seek(block.beat + blend()[1]);
       clearTimeout(soon); // the beats' own numbers stay as they are
       soon = setTimeout(() => measure(tellAll), 120);
     }
@@ -88,6 +115,9 @@
       const view = DM.JoinWindow.make(routine, block, {
         around: AROUND,
         begin,
+        blend,
+        most,
+        stretch,
         slide: beginOn,
         says: () => (slid === null ? null : { text: cm(slid), grade: grade(slid) }),
         scrub,
@@ -138,7 +168,11 @@
           if (!hooks.going() && !(State.beat >= from && State.beat < to)) hooks.seek(block.beat);
         });
       }
-      picks.length = 0;
+      picks.length = values.length = 0;
+      const length = el('div', 'join-length');
+      length.append(long, usual);
+      tellBlend();
+      box.append(about(el('div', 'section-title', 'Transition'), 'join-blend'), length);
       if (beats) {
         const now = begin();
         const pick = el('div', 'beat-picks');
@@ -152,8 +186,9 @@
           b.setAttribute('aria-pressed', k === now ? 'true' : 'false');
           b.dataset.beat = k + 1;
           pick.append(b);
-          measure(() => tell(v, J.at(routine, i, { begin: k })));
+          values.push(v);
         }
+        measureBeats();
         box.append(about(el('div', 'section-title', 'Starts on beat'), 'join-begin'), pick);
       } else box.append(el('p', 'hint', 'Only a move that loops can start on another beat.'));
       const still = toggle('Keep the feet still', !!(block.line || block.hold), (on) => {

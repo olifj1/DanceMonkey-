@@ -549,19 +549,20 @@ with sync_playwright() as p:
                 print(f'{name}: carrying on (before, on, off) ->', carry)
                 if carry != [None, 'carry', None]:
                     problems.append(f'{name}: carrying on wrong: {carry}')
-                # Travel lines: one for each block, off and on (kept), and none when only watching.
-                lines = [page.evaluate("DM.TravelLines.shown() === DM.Project.active().blocks.length")]
-                for _ in range(2):
+                # Travel lines: those round the playhead, all of them, off, and round again (kept), and none when only watching.
+                lines = [page.evaluate("DM.TravelLines.shown() > 0 && DM.TravelLines.shown() <= 3 && DM.Project.active().blocks.length > 3")]
+                for _ in range(3):
                     page.click('#tl-travel')
                     page.wait_for_timeout(300)
-                    lines += [page.evaluate("DM.TravelLines.shown() > 0"), page.evaluate("JSON.parse(localStorage.getItem('dancemonkey.play.v1')).travel")]
+                    page.screenshot(path=os.path.join(OUT, f'{name}-lines-{_}.png'))
+                    lines += [page.evaluate("DM.TravelLines.shown() === DM.Project.active().blocks.length || DM.TravelLines.shown()"), page.evaluate("JSON.parse(localStorage.getItem('dancemonkey.play.v1')).travel")]
                 page.click('#tl-edit')
                 page.wait_for_timeout(500)
                 lines.append(page.evaluate("DM.TravelLines.shown()"))
                 page.click('#tl-edit')
                 page.wait_for_timeout(500)
-                print(f'{name}: travel lines (all, off, on, watching) ->', lines)
-                if lines != [True, False, False, True, True, 0]:
+                print(f'{name}: travel lines (near, all, off, near, watching) ->', lines)
+                if lines[:5] != [True, True, 'all', 0, 'off'] or lines[5] not in (2, 3) or lines[6:] != ['near', 0]:
                     problems.append(f'{name}: travel lines wrong: {lines}')
                 # A new routine from the routine sheet; add a move from the moves sheet; it's saved.
                 page.evaluate("DM.Project.create('Fresh', 'builtin.seize-the-day')")
@@ -1391,7 +1392,24 @@ with sync_playwright() as p:
             page.wait_for_timeout(100)
             window = [still, drag(-3, -2, 9), drag(2, 0, 120)]
             page.mouse.click(x(2), strip['y'] + 120)
-            window += [drag(2, 0, 120), drag(0, 2, 120)]
+            window += [drag(2, 0, 120), drag(1.5, 3.5, 120)]
+            # Its curve: each end dragged, a quarter of a beat at a time; back to the usual.
+            curve = []
+            length = "[DM.Project.active().blocks[2].blend ?? null, document.querySelector('.join-long').textContent, DM.RoutineEditor.playing()]"
+            drag(0.5, 2, 37)
+            curve.append(page.evaluate(length))
+            drag(0, -1, 125)
+            curve.append(page.evaluate(length))
+            page.wait_for_timeout(400)
+            page.screenshot(path=os.path.join(OUT, f'{name}-long.png'))
+            page.locator('.join-length').scroll_into_view_if_needed()
+            page.screenshot(path=os.path.join(OUT, f'{name}-length.png'))
+            page.click('#join-usual')
+            curve.append(page.evaluate(length))
+            print(f'{name}: curve ->', curve)
+            if curve != [[[0, 2], '2 beats after', False], [[1, 2], '1 before, 2 after', False], [None, '½ beat after', False]]:
+                problems.append(f'{name}: the transition wrong: {curve}')
+            page.locator('#join-strip').scroll_into_view_if_needed()
             page.screenshot(path=os.path.join(OUT, f'{name}-window.png'))
             page.click('#join-on')
             page.click('#join-on')

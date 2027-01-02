@@ -4,6 +4,8 @@
 // whole beat at a time.
 //   DM.JoinWindow.make(routine, block, {
 //     around       beats shown either side of the join
+//     blend()      how long it takes: [beats before the join, after it];  most: the longest both can be;  stretch([early, late], phase)   an end of
+//                  the curve is dragged: 'move' or 'end'
 //     begin()      the beat this move begins on, from 0;  slide(k)   it was slid to another (null if it doesn't loop)
 //     says()       how far it slides: { text, grade }, or null while it's measured
 //     tick()       every picture
@@ -18,6 +20,7 @@
   const SIDE = 13; // pixels free at both sides
   const WAVE = 30;
   const FOOT = 7; // one foot's bar
+  const SHORT = 0.25; // beats: the shortest it can be, and its steps
   const GRAB = 14; // either side of the playhead's line
 
   // How much a move moves and which feet stand, from beat `from` to `to` of it. What goes round is looked at once round.
@@ -73,14 +76,14 @@
     const loop = R.turnsRound(block);
     const beats = loop ? DM.Moves.get(block.moveId).beats : 0;
     const { RULER } = DM.CurveTrack;
-    const BLEND = DM.Joins.BLEND;
     const N = o.around;
     const holder = el('div', 'join-window');
     const canvas = el('canvas', 'clip-strip join-strip');
     canvas.id = 'join-strip';
-    canvas.setAttribute('aria-label', 'Where one move turns into the next: drag the lower one to start it on another beat. Drag the numbers to move the playhead');
+    canvas.setAttribute('aria-label', 'Where one move turns into the next: drag the ends of the curve to make it longer or shorter, the lower move to start it on another beat. Drag the numbers to move the playhead');
     holder.append(canvas);
-    const awake = loop ? DM.UI.arm(canvas, holder, RULER) : () => false; // tapped first, or scrolling over it would change it
+    holder.classList.toggle('turns', loop);
+    const awake = DM.UI.arm(canvas, holder, RULER); // tapped first, or scrolling over it would change it
     const lastLoop = R.turnsRound(last);
     const lastBegin = ((R.places(routine) || [])[routine.blocks.indexOf(last)] || {}).begin || 0;
     const ends = last.beats + (lastLoop ? lastBegin : 0); // the beat of its own the last one has got to
@@ -94,6 +97,10 @@
       const top = RULER + 2;
       return { w, h: canvas.clientHeight, ppb: (w - SIDE * 2) / (N * 2), x: (t) => SIDE + ((t + N) * (w - SIDE * 2)) / (N * 2), a: top, feet: top + WAVE + 4, b: top + WAVE + FOOT * 4 + 10, bottom: top + WAVE * 2 + FOOT * 4 + 10 };
     };
+    // Where the ends of the curve are: it begins low and ends high.
+    const knobs = (f) => o.blend().map((v, i) => ({ i, x: f.x(i ? v : -v), y: i ? f.a + 5 : f.bottom - 5 }));
+    const accent = '#60a5fa';
+    let drag = null;
     let pull = 0; // beats the finger has the lower one away from where it snaps
     let drawn = '';
     function draw() {
@@ -104,7 +111,9 @@
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       const begin = loop ? o.begin() : 0;
       const slid = o.says();
-      const sign = [slid ? slid.text : '', f.w, f.h, dpr, head === null ? '' : head.toFixed(1), begin, pull.toFixed(3)].join(' ');
+      const [early, late] = o.blend();
+      const open = awake();
+      const sign = [early, late, open, slid ? slid.text : '', f.w, f.h, dpr, head === null ? '' : head.toFixed(1), begin, pull.toFixed(3)].join(' ');
       if (sign === drawn) return;
       drawn = sign;
       if (canvas.width !== Math.round(f.w * dpr) || canvas.height !== Math.round(f.h * dpr)) {
@@ -115,7 +124,7 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, f.w, f.h);
       const how = (t) => {
-        const k = Math.max(0, Math.min(1, t / BLEND));
+        const k = Math.max(0, Math.min(1, (t + early) / (early + late)));
         return k * k * (3 - 2 * k);
       };
       g.fillStyle = 'rgba(255,255,255,0.05)';
@@ -138,7 +147,7 @@
       lane(A, (t) => ends + t, (t) => 1 - how(t), colour(last), f.a, 0);
       lane(B, (t) => begin - pull + t, how, colour(block), f.b, 1);
       // Where one turns into the other.
-      const [x0, x1] = [f.x(0), f.x(BLEND)];
+      const [x0, x1] = [f.x(-early), f.x(late)];
       const band = g.createLinearGradient(x0, 0, x1, 0);
       band.addColorStop(0, 'rgba(255,255,255,0.06)');
       band.addColorStop(1, 'rgba(255,255,255,0.26)');
@@ -174,7 +183,7 @@
       g.strokeStyle = '#ffffff';
       g.lineWidth = 2;
       g.beginPath();
-      for (let i = 0; i <= 20; i++) g.lineTo(x0 + ((x1 - x0) * i) / 20, f.bottom - 2 - how((BLEND * i) / 20) * (f.bottom - f.a - 4));
+      for (let i = 0; i <= 20; i++) g.lineTo(x0 + ((x1 - x0) * i) / 20, f.bottom - 2 - how(-early + ((early + late) * i) / 20) * (f.bottom - f.a - 4));
       g.stroke();
       g.lineWidth = 1;
       // Which is which.
@@ -196,6 +205,17 @@
       label(room(name(last)), SIDE + 5, f.a + 8);
       label(room(name(block)), f.w - SIDE - 5, f.b + WAVE - 8, true);
       if (slid) label(`Slides ${slid.text}`, SIDE + 5, f.b + WAVE - 8, false, { good: '#34d399', fair: '#ffffff', poor: '#f87171' }[slid.grade]);
+      // Its two ends, to drag.
+      for (const end of knobs(f)) {
+        g.beginPath();
+        g.arc(end.x, end.y, open ? 7 : 4, 0, Math.PI * 2);
+        g.fillStyle = drag && drag.end === end.i ? accent : '#ffffff';
+        g.fill();
+        g.strokeStyle = '#111827';
+        g.lineWidth = 2;
+        g.stroke();
+        g.lineWidth = 1;
+      }
       g.font = '700 9px -apple-system, system-ui, sans-serif';
       g.fillStyle = '#a5a1bd';
       ['L', 'R'].forEach((s, i) => g.fillText(s, 2, f.feet + i * (FOOT * 2 + 3) + FOOT));
@@ -203,7 +223,6 @@
     }
 
     // One finger: the playhead (by the numbers, its handle or its line), or the lower move (all of it, once it was tapped).
-    let drag = null;
     const at = (e) => {
       const r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -216,8 +235,11 @@
       const t0 = DM.App.state.beat - block.beat;
       const off = t0 >= -N && t0 <= N ? p.x - f.x(t0) : Infinity;
       const near = Math.abs(off) < GRAB;
-      if (p.y < RULER || (near && p.y < (awake() ? f.b - 4 : f.bottom))) drag = { id: e.pointerId, head: true, x: p.x, off: near ? off : 0, tap: p.y < RULER, on: false };
-      else if (awake()) drag = { id: e.pointerId, x: p.x, begin: o.begin(), on: false };
+      const reach = (k) => Math.hypot(p.x - k.x, p.y - k.y);
+      const knob = awake() && p.y > RULER - 4 ? knobs(f).sort((a, b) => reach(a) - reach(b))[0] : null;
+      if (knob && reach(knob) < 24) drag = { id: e.pointerId, end: knob.i, x: p.x, was: o.blend(), on: false };
+      else if (p.y < RULER || (near && p.y < (awake() ? f.b - 4 : f.bottom))) drag = { id: e.pointerId, head: true, x: p.x, off: near ? off : 0, tap: p.y < RULER, on: false };
+      else if (awake() && loop) drag = { id: e.pointerId, x: p.x, begin: o.begin(), on: false };
       else return;
       e.preventDefault();
       try {
@@ -238,6 +260,15 @@
       }
       drag.on = true;
       const by = (x - drag.x) / frame().ppb;
+      if (drag.end !== undefined) {
+        // A quarter of a beat at a time, and never shorter than one.
+        const next = drag.was.slice();
+        const least = Math.max(0, SHORT - drag.was[1 - drag.end]);
+        next[drag.end] = Math.max(least, Math.min(o.most[drag.end], Math.round((drag.was[drag.end] + (drag.end ? by : -by)) / SHORT) * SHORT));
+        o.stretch(next, 'move');
+        draw();
+        return;
+      }
       const whole = Math.round(by);
       const k = (((drag.begin - whole) % beats) + beats) % beats;
       if (k !== o.begin()) o.slide(k);
@@ -249,6 +280,7 @@
       const d = drag;
       drag = null;
       pull = 0;
+      if (d.end !== undefined && d.on) o.stretch(o.blend(), 'end');
       if (d.head && (d.on || (d.tap && end === 'pointerup'))) {
         const b = beatAt(at(e).x - d.off);
         if (!d.on) o.scrub(b, 'start');

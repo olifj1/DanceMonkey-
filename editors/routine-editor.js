@@ -230,7 +230,15 @@
   const COUNTS = [0, 3, 5, 10];
   const keep = (more) => DM.Storage.write(KEY, { ...DM.Storage.read(KEY), version: 1, ...more });
   let countFrom = (DM.Storage.read(KEY) || {}).countdown;
-  let lines = (DM.Storage.read(KEY) || {}).travel !== false; // travel lines on the floor while changing (game/travel-lines.js)
+  // Travel lines on the floor while changing (game/travel-lines.js): of the move looked at and those either side of it, of all of them, or none.
+  const LINES = { near: ['The move before, this one and the next', 'near'], all: ['Where every move goes', 'all'], off: ['Travel lines off'] };
+  let lines = ((v) => (v === false ? 'off' : v === true ? 'all' : LINES[v] ? v : 'near'))((DM.Storage.read(KEY) || {}).travel); // (true / false: from before 0.77.0)
+  // The blocks that is, the one at the playhead (or chosen) in the middle; in a gap the two beside it.
+  function linesOf(block) {
+    if (lines !== 'near') return null;
+    const i = block ? blocks().indexOf(block) : blocks().filter((b) => b.beat <= App.state.beat).length - 1;
+    return [block ? i - 1 : i, i + 1];
+  }
   if (!COUNTS.includes(countFrom)) countFrom = 3;
   const countEl = $('countdown');
   function countIn() {
@@ -528,9 +536,10 @@
     raf = requestAnimationFrame(tick);
     if (!routine || !timeEl) return;
     DM.Routines.warm(routine);
-    DM.TravelLines.show(editing && lines && !preview ? routine : null, selected && track === 'moves' ? selected : moveAt(App.state.beat));
+    const looked = selected && track === 'moves' ? selected : moveAt(App.state.beat);
+    DM.TravelLines.show(editing && lines !== 'off' && !preview ? routine : null, looked, linesOf(looked));
     // Its dots, to drag: of the move chosen, or while paused the one at the playhead.
-    const held = editing && lines && !preview && track === 'moves' && !going() ? selected || moveAt(App.state.beat) : null;
+    const held = editing && lines !== 'off' && !preview && track === 'moves' && !going() ? selected || moveAt(App.state.beat) : null;
     if (editing || DM.RoutinePath.state()) DM.RoutinePath.show(routine, held, pathHooks);
     // Looping: back to the start of the range at its end.
     // The music goes round by itself, exactly (DM.Music.setRange); without music, or until that is ready, go back here.
@@ -611,14 +620,15 @@
     }, 'magnet');
     snapBtn.id = 'tl-snap';
     snapBtn.setAttribute('aria-label', snap === 4 ? 'Snapping to bars' : 'Snapping to beats');
-    const travel = iconButton('footprints', lines ? 'Travel lines: on' : 'Travel lines: off', () => {
-      lines = !lines;
+    const travel = iconButton('footprints', `Travel lines: ${LINES[lines][0]}`, () => {
+      const ways = Object.keys(LINES);
+      lines = ways[(ways.indexOf(lines) + 1) % ways.length];
       keep({ travel: lines });
-      tell(lines ? 'Showing where each move goes' : 'Travel lines off');
+      tell(LINES[lines][0]);
       renderFoot();
-    }, 'btn icon-only' + (lines ? ' on' : ''));
+    }, 'btn icon-only lines-btn' + (lines === 'off' ? '' : ' on'));
     travel.id = 'tl-travel';
-    travel.setAttribute('aria-pressed', lines ? 'true' : 'false');
+    if (LINES[lines][1]) travel.append(el('small', null, LINES[lines][1]));
     foot.append(snapBtn, travel, add);
   }
   function render(body) {

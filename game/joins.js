@@ -6,7 +6,8 @@
 //   hold    that foot is kept still while one move turns into the other (game/feet.js), and the other one steps
 // A looped move that begins on another beat ends on another one too: so the join after it changes, never one before it.
 // Used by game/routines.js.
-//   DM.Joins.fit(key, before, after, { line, beats })   → { begin, by: [x, z] }: which beat to begin on and how far to move it
+//   blend   [beats before the join, beats after it] that one takes to turn into the other (game/routines.js; missing: half a beat after)
+//   DM.Joins.fit(key, before, after, { line, beats, over })   → { begin, by: [x, z] }: which beat to begin on and how far to move it
 //        before(t), after(t, begin): the two poses t beats after the join;  beats: those it may begin on;  key: what it depends on
 //   DM.Joins.steady(pose, from, to)        → fn(pose, beat): the same with the feet held, coming in and going out at its ends
 //   DM.Joins.slide(pose)                   cm that the dancer slides at a join: how far the stillest foot on the floor goes. pose(t)
@@ -37,10 +38,10 @@
     });
   }
   const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  function slide(pose, each = 1 / 32) {
+  function slide(pose, each = 1 / 32, [early, late] = [0, BLEND]) {
     let sum = 0;
     let was = null;
-    for (let t = -ROUND; t <= BLEND + ROUND + 1e-6; t += each) {
+    for (let t = -early - ROUND; t <= late + ROUND + 1e-6; t += each) {
       const now = feet(pose(t));
       if (was) {
         const still = now.map((f, i) => (f.low < DOWN && was[i].low < DOWN ? Math.min(...f.at.map((a, k) => gap(a, was[i].at[k]))) : Infinity));
@@ -53,15 +54,41 @@
   }
 
   const shifted = (p, by) => ({ ...p, root: [p.root[0] + by[0], p.root[1], p.root[2] + by[1]] });
-  const mixed = (before, after) => (t) => {
-    if (t <= 0) return before(t);
-    if (t >= BLEND) return after(t);
-    const [a, b] = [before(t), after(t)];
-    const k = ease(t / BLEND);
-    return Object.assign(DM.Rig.blendPoses(a, b, k), { air: (a.air || 0) + ((b.air || 0) - (a.air || 0)) * k });
+  // Two moves that turn can come to face more than half a turn apart while one goes over into the other: then the short way round is suddenly the
+  // other way, and the dancer flips. So how far apart they face is followed all along, and never jumps.
+  //   apart(before, after, early, late) → fn(a, b, t): how far b faces from a, t beats after the join
+  const swing = (a, b) => DM.ClipMove.heading(b) - DM.ClipMove.heading(a);
+  const near = (v, to) => v + Math.round((to - v) / (Math.PI * 2)) * Math.PI * 2;
+  function apart(before, after, early, late) {
+    const n = Math.max(2, Math.ceil((early + late) * 8));
+    const list = Array.from({ length: n + 1 }, (_, k) => ((t) => swing(before(t), after(t)))(-early + (k / n) * (early + late)));
+    const mid = n >> 1;
+    list[mid] = near(list[mid], 0);
+    for (let k = mid + 1; k <= n; k++) list[k] = near(list[k], list[k - 1]);
+    for (let k = mid - 1; k >= 0; k--) list[k] = near(list[k], list[k + 1]);
+    return (a, b, t) => near(swing(a, b), list[Math.max(0, Math.min(n, Math.round(((t + early) / (early + late)) * n)))]);
+  }
+  // Part of the way (k) from a to b, turning by `by` on the way.
+  function between(a, b, k, by) {
+    const out = DM.Rig.blendPoses(a, b, k);
+    const up = (r) => q.axisAngle([0, 1, 0], r);
+    const [ha, hb] = [DM.ClipMove.heading(a), DM.ClipMove.heading(b)];
+    const level = (p, h) => q.mul(up(-h), p.rot.hips || q.ident());
+    out.rot.hips = q.mul(up(ha + by * k), q.slerp(level(a, ha), level(b, hb), k));
+    return out;
+  }
+  const mixed = (before, after, [early, late]) => {
+    const turns = early + late > BLEND ? apart(before, after, early, late) : null;
+    return (t) => {
+      if (t <= -early) return before(t);
+      if (t >= late) return after(t);
+      const [a, b] = [before(t), after(t)];
+      const k = ease((t + early) / (early + late));
+      return Object.assign(turns ? between(a, b, k, turns(a, b, t)) : DM.Rig.blendPoses(a, b, k), { air: (a.air || 0) + ((b.air || 0) - (a.air || 0)) * k });
+    };
   };
   const known = new Map();
-  function fit(key, before, after, { line, beats }) {
+  function fit(key, before, after, { line, beats, over = [0, BLEND] }) {
     if (known.has(key)) return known.get(key);
     const STEP = 1 / 16;
     const keep = (fn) => {
@@ -73,7 +100,7 @@
       };
     };
     const a = keep(before);
-    const mid = BLEND / 2;
+    const mid = (over[1] - over[0]) / 2;
     const here = feet(a(mid));
     let best = null;
     for (const begin of beats) {
@@ -84,7 +111,7 @@
         SIDES.forEach((_, i) => tries.push([0, 1].map((j) => here[i].at[1][j] - there[i].at[1][j])));
       }
       tries.forEach((by) => {
-        const cost = slide(mixed(a, (t) => shifted(b(t), by)), STEP) + Math.max(0, Math.hypot(...by) - FAR) * 100 + (begin === beats[0] ? 0 : 1);
+        const cost = slide(mixed(a, (t) => shifted(b(t), by), over), STEP, over) + Math.max(0, Math.hypot(...by) - FAR) * 100 + (begin === beats[0] ? 0 : 1);
         if (!best || cost < best.cost) best = { cost, begin, by };
       });
     }
@@ -103,8 +130,8 @@
     const b = routine.blocks[i];
     // What comes after doesn't matter here. (Tried out in one of its own, so what is kept for the routine stays.)
     const r = change ? { ...routine, blocks: [...routine.blocks.slice(0, i), { ...b, ...change }] } : routine;
-    return slide((t) => DM.Routines.sample(r, b.beat + t));
+    return slide((t) => DM.Routines.sample(r, b.beat + t), 1 / 32, DM.Routines.blendOf(r, i));
   }
 
-  DM.Joins = { fit, steady, slide, at, joined, feet, BLEND, PER };
+  DM.Joins = { fit, steady, slide, at, joined, feet, apart, between, BLEND, PER };
 })();

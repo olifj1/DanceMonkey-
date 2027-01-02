@@ -119,6 +119,30 @@ check([3.3, 5, 12].every((x) => JSON.stringify(R.sample(plain, x)) === JSON.stri
   DM.Moves.setMade(made.map((m, i) => ({ id: `move-${i}`, name: `m${i}`, beats: 8, colour: '#fff', hold: m.hold, travel: m.step ? { step: m.step, turn: m.turn, blend: m.blend } : null, make: (b) => Object.assign(C.pose(m, b), { air: 0, absolute: true }) })));
   R.stale();
 }
+{
+  // How long a join takes (the owner, 2 Jan 2027): longer, shorter, begun before the move does. No jumps, and nothing else changes.
+  const same = (r, s, x) => JSON.stringify(R.sample(r, x)) === JSON.stringify(R.sample(s, x));
+  const as = routine({ blend: [0, 0.5] });
+  check([7.9, 8.1, 8.4, 9, 20.2].every((x) => BONES.every((n) => turned(R.sample(plain, x).rot[n], R.sample(as, x).rot[n]) < 3)), 'half a beat after the join is what it was');
+  const path = { points: [{ k: 0 }, { k: 0.5, at: [0.6, -0.3] }, { k: 1, at: [0.2, 0.5] }] };
+  for (const travel of ['carry', 'turn', undefined]) {
+    const base = quickest({ ...routine(), travel });
+    for (const blend of [[0, 0.25], [0, 2], [0, 4], [1, 0], [1, 1], [4, 4]]) {
+      const [turn, go] = quickest({ ...routine({ blend }), travel });
+      const quick = blend[0] + blend[1] < 0.5 ? 2.5 : 1.3;
+      check(turn < base[0] * quick + 3 && go < base[1] * quick + 1, `${blend[0]} before and ${blend[1]} after, ${travel || 'its own place'}: no jump (${turn.toFixed(0)}° and ${go.toFixed(1)} cm; ${base[0].toFixed(0)}° and ${base[1].toFixed(1)})`);
+    }
+  }
+  const bent = (blend) => quickest({ ...plain, blocks: plain.blocks.map((x, i) => (i ? { ...x, begin: i % 4, path, ...(blend ? { blend } : {}) } : x)) });
+  const [b0, b1, b2] = [bent(null), bent([2, 2]), bent([0, 4])];
+  check(Math.max(b1[0], b2[0]) < b0[0] * 1.3 + 3 && Math.max(b1[1], b2[1]) < b0[1] * 1.3 + 1, `with changed paths and other beats too (${b1[0].toFixed(0)}° and ${b1[1].toFixed(1)} cm, ${b2[0].toFixed(0)}° and ${b2[1].toFixed(1)}; ${b0[0].toFixed(0)}° and ${b0[1].toFixed(1)})`);
+  const one = { ...plain, blocks: plain.blocks.map((x, i) => (i === 2 ? { ...x, blend: [2, 1] } : x)) };
+  check([8.2, 13.9, 17.1, 24.2].every((x) => same(plain, one, x)) && !same(plain, one, 15) && !same(plain, one, 16.6), 'only round that join');
+  check(JSON.stringify(R.blendOf({ blocks: [{ beat: 0, beats: 2 }, { beat: 2, beats: 4, blend: [4, 4] }] }, 1)) === '[1,2]' && JSON.stringify(R.blendOf({ blocks: [{ beat: 0, beats: 2 }, { beat: 4, beats: 4, blend: [4, 4] }] }, 1)) === '[0,0.5]', 'never more than half of either move, and only where they meet');
+  const held = quickest(routine({ line: true, hold: true, blend: [1, 1] }));
+  const free = quickest(routine({ blend: [1, 1] }));
+  check(held[0] < free[0] * 1.5 + 3 && held[1] < free[1] * 1.6 + 1, `and with the feet kept still (${held[0].toFixed(0)}° and ${held[1].toFixed(1)} cm)`);
+}
 const far = routine({ hold: true });
 check(JSON.stringify(R.sample(plain, 4)) === JSON.stringify(R.sample(far, 4)), 'in the middle of a move nothing is held');
 let n = 0;

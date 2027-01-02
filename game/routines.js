@@ -18,7 +18,8 @@
 //   (with `path`, a block's way over the floor is changed, for this routine only: game/block-path.js)
 //   'own'    in its own place, coming back to it each time round (routines from before 0.60.0, which have none)
 //
-// How one goes over into the next (`joins`, and `begin` on a block: the beat of a looped move it begins on): game/joins.js.
+// How a block comes out of the one before (game/joins.js), each on its own: `begin` (the beat of a looped move it begins on), `line` and
+// `hold` (the feet lined up, and held still). `joins` on a routine is from 0.73.0, when it was for all of them at once: see `settle`.
 //
 // Lights along the song are beside the blocks, in `lights` (game/cues.js).
 //
@@ -192,7 +193,14 @@
   // A block's pose on the stage. place: { mode, from: where it starts, start: the same in the move itself, yaw, base, shaped: its
   // changed path, if it has one }
   function inPlace(block, beat, place) {
-    if (!place || place.mode === 'own') return blockRaw(block, beat, place ? place.begin : 0);
+    if (!place || (place.mode === 'own' && !place.begin)) return blockRaw(block, beat);
+    if (place.mode === 'own') {
+      // Begun on another beat: from the same spot, facing the same way.
+      const p = blockRaw(block, beat, place.begin);
+      const e = place.entry || (place.entry = blockRaw(block, block.beat, place.begin).root);
+      const at = swung([p.root[0] - e[0], p.root[2] - e[2]], place.yaw);
+      return turned(p, [place.start[0] + at[0], place.start[1] + at[1]], place.yaw);
+    }
     const p = place.shaped ? place.shaped.pose(beat - block.beat) : local(block, beat, place);
     const at = swung([p.root[0], p.root[2]], place.yaw);
     return turned(p, [place.from[0] + at[0], place.from[1] + at[1]], place.yaw);
@@ -220,15 +228,28 @@
     bent.set(block, { key, shaped });
     return shaped;
   }
+  // A looped move that turns faces another way on each of its beats. Begun on one, it is turned back to face as it does at its own start:
+  // or the dancer would be flung round there, and again where it ends. (Small differences are only the body swaying.)
+  const SWAY = 0.45; // radians
+  const facings = new Map();
+  function facesBack(block, begin) {
+    const key = [stamp, block.moveId, !!block.mirror, begin].join('|');
+    if (facings.has(key)) return facings.get(key);
+    const looks = (b) => DM.ClipMove.heading(blockRaw({ ...block, beat: 0 }, 0, b));
+    const d = looks(0) - looks(begin);
+    const by = Math.atan2(Math.sin(d), Math.cos(d));
+    if (facings.size > 300) facings.clear();
+    facings.set(key, Math.abs(by) < SWAY ? 0 : by);
+    return facings.get(key);
+  }
   // Where every block starts, worked out along the routine and kept until something in it changes.
   const known = new WeakMap(); // routine -> { sign, places }
   let stamp = 0;
   const stale = () => (stamp += 1); // a move or a clip changed
   function places(routine) {
-    const joins = routine.joins || {};
-    if (!routine.travel && !routine.blocks.some((b) => (b.travel && b.travel !== 'own') || b.begin) && !joins.hold && !joins.match) return null;
-    let sign = `${stamp} ${routine.travel} ${joins.line ? 1 : 0}${joins.hold ? 1 : 0}${joins.match ? 1 : 0}`;
-    for (const b of routine.blocks) sign += `|${b.moveId} ${b.beat} ${b.beats} ${b.mirror ? 1 : 0} ${b.travel || ''} ${b.takeFrom || 0} ${b.bpm || 0} ${b.begin ?? ''}${b.path ? JSON.stringify(b.path) : ''}`;
+    if (!routine.travel && !routine.blocks.some((b) => (b.travel && b.travel !== 'own') || b.begin || b.hold || b.match)) return null;
+    let sign = `${stamp} ${routine.travel}`;
+    for (const b of routine.blocks) sign += `|${b.moveId} ${b.beat} ${b.beats} ${b.mirror ? 1 : 0} ${b.travel || ''} ${b.takeFrom || 0} ${b.bpm || 0} ${b.begin ?? ''}${b.line ? 'l' : ''}${b.hold ? 'h' : ''}${b.match ? 'm' : ''}${b.path ? JSON.stringify(b.path) : ''}`;
     const had = known.get(routine);
     if (had && had.sign === sign) return had.places;
     let here = null; // where the last one ended, and which way it faced
@@ -241,6 +262,7 @@
       const first0 = !i && DM.BlockPath && ((block.path || {}).points || []).find((p) => p.k === 0 && p.at);
       const put = (begin) => {
         const place = { mode, from: first0 ? first0.at : here || start, start, yaw: 0, rest: null, shaped: null, begin };
+        if (mode !== 'turn' && begin) place.yaw = facesBack(block, begin);
         if (mode === 'turn' && here) place.yaw = faced - DM.ClipMove.heading(begin ? along(block, block.beat, place) : first);
         return place;
       };
@@ -248,12 +270,12 @@
       const own = hand ? block.begin % DM.Moves.get(block.moveId).beats : 0;
       let place = put(own);
       const last = routine.blocks[i - 1];
-      const line = !!joins.line && mode !== 'own' && !!here;
-      const match = !!joins.match && !hand && turnsRound(block);
+      const line = !!block.line && mode !== 'own' && !!here;
+      const match = !!block.match && !hand && turnsRound(block);
       if (DM.Joins && last && last.beat + last.beats >= block.beat && (line || match)) {
         // How it meets the one before (game/joins.js): kept for as long as those two stay as they are.
         const was = list[i - 1];
-        const key = [stamp, joins.line, mode, match, own, block.moveId, !!block.mirror, block.takeFrom || 0, block.bpm || 0, '<', last.moveId, last.beats, !!last.mirror, last.takeFrom || 0, last.bpm || 0, was.mode, was.begin, was.yaw.toFixed(3), was.shaped ? was.shaped.key : '', mode === 'own' || was.mode === 'own' ? was.from : ''].join('|');
+        const key = [stamp, line, mode, match, own, block.moveId, !!block.mirror, block.takeFrom || 0, block.bpm || 0, '<', last.moveId, last.beats, !!last.mirror, last.takeFrom || 0, last.bpm || 0, was.mode, was.begin, was.yaw.toFixed(3), was.shaped ? was.shaped.key : '', mode === 'own' || was.mode === 'own' ? was.from : ''].join('|');
         const ways = new Map();
         const way = (begin) => ways.get(begin) || ways.set(begin, put(begin)).get(begin);
         const best = DM.Joins.fit(key, (t) => inPlace(last, block.beat + t, was), (t, begin) => inPlace(block, block.beat + t, way(begin)), {
@@ -313,7 +335,7 @@
   // The pose at `beat`, feet on the floor.
   function sample(routine, beat) {
     const p = plain(routine, beat);
-    if (!(routine.joins || {}).hold || !DM.Joins) return p;
+    if (!DM.Joins) return p;
     const { index, block } = at(routine, beat);
     // The join before or after this beat, if it's that near.
     for (const i of block ? [index, index + 1] : []) {
@@ -326,7 +348,7 @@
   const ROOM = 2.5; // beats either side, but never more than half a block
   function holdAt(routine, i) {
     const [last, block] = [routine.blocks[i - 1], routine.blocks[i]];
-    if (!last || !block || last.beat + last.beats < block.beat) return null;
+    if (!last || !block || !block.hold || last.beat + last.beats < block.beat) return null;
     const place = (places(routine) || [])[i];
     if (!place) return null;
     if (!place.held) {
@@ -336,11 +358,26 @@
     }
     return place.held;
   }
+  // A routine whose joins were set for all of it at once (0.73.0): each block gets what it had from that, and is its own from then on.
+  // The moves and clips must be there already. true: it was changed.
+  function settle(routine) {
+    const j = routine.joins;
+    if (!j) return false;
+    delete routine.joins;
+    const list = routine.blocks.filter((b, i) => i && routine.blocks[i - 1].beat + routine.blocks[i - 1].beats >= b.beat);
+    for (const b of list) for (const k of ['line', 'hold', 'match']) if (j[k]) b[k] = true;
+    const found = places(routine) || [];
+    for (const b of list) {
+      if (b.match && turnsRound(b) && !Number.isFinite(b.begin)) b.begin = (found[routine.blocks.indexOf(b)] || {}).begin || 0;
+      delete b.match;
+    }
+    return true;
+  }
   // One join that isn't worked out yet, a picture at a time, so playing never waits for it. true: there may be more.
   function warm(routine) {
-    if (!(routine.joins || {}).hold || !DM.Joins) return false;
+    if (!DM.Joins || !routine.blocks.some((b) => b.hold)) return false;
     const list = places(routine) || [];
-    const i = list.findIndex((p, k) => k && !p.held && !p.none);
+    const i = list.findIndex((p, k) => k && routine.blocks[k].hold && !p.held && !p.none);
     if (i < 0) return false;
     if (!holdAt(routine, i)) list[i].none = true;
     return true;
@@ -531,6 +568,7 @@
     places,
     turnsRound, // can this block begin on another beat of its move?
     warm,
+    settle,
     modeOf,
     stale,
     sample,

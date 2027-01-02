@@ -19,7 +19,8 @@
 // track (blocks or not) to slide along the routine; pinch to zoom. Tap a block
 // to choose it (outline, a length handle and a ⋯ button); then drag it to move
 // it, drag its handle to change its length, or tap it again (or ⋯) to open its
-// pop-up. Tap an empty bit of track to let go of it.
+// pop-up. It goes over the others into the next empty space it fits in. Tap an empty bit of track to choose that
+// (gap(), onEmpty(gap)): what is added then goes there; tap it again to add.
 // With the loop on, its range shows over the bar numbers and the waveform: drag
 // its ends (or its middle) along the bar numbers; they snap to bars or beats.
 (function () {
@@ -153,6 +154,23 @@
       if (track && track !== 'moves' && beat >= this.minBeat()) beat = Math.max(0, beat); // it covers what is before the first beat too
       return this.list(track).find((b) => beat >= b.beat && beat < b.beat + b.beats) || null;
     }
+    // The empty space at x: { track, beat, beats }. A long one in parts of two bars.
+    gapAt(x, track = this.track()) {
+      const beat = Math.max(0, this.beatAt(x));
+      let from = 0;
+      let to = this.o.totalBeats();
+      for (const b of this.list(track)) {
+        if (b.beat + b.beats <= beat) from = Math.max(from, b.beat + b.beats);
+        else if (b.beat > beat) to = Math.min(to, b.beat);
+        else return null; // in a block
+      }
+      if (beat >= to || to - from < 1) return null;
+      if (to - from > 16) {
+        from += Math.floor((beat - from) / 8) * 8;
+        to = Math.min(to, from + 8);
+      }
+      return to - from < 1 ? null : { track, beat: from, beats: to - from };
+    }
     neighbours(block) {
       const bl = this.list();
       const i = bl.indexOf(block);
@@ -213,7 +231,7 @@
         if (block && block === this.o.selected()) {
           const right = this.xOf(block.beat + block.beats);
           g.type = p.x > right - HANDLE - 8 ? 'resize' : 'block';
-          g.beat0 = block.beat;
+          g.grab = this.beatAt(p.x) - block.beat;
           g.beats0 = block.beats;
         }
       }
@@ -265,16 +283,8 @@
         this.clampView();
         this.dirty = true;
       } else if (g.type === 'block') {
-        const { prev, next } = this.neighbours(g.block);
-        let beat = Math.round((g.beat0 + dx / this.ppb) / grid) * grid;
-        const lo = prev ? prev.beat + prev.beats : 0;
-        const hi = next ? next.beat - g.block.beats : Infinity;
-        beat = Math.max(lo, Math.min(hi, beat));
-        if (beat !== g.block.beat && hi >= lo) {
-          g.block.beat = beat;
-          g.changed = true;
-          this.dirty = true;
-        }
+        g.x = p.x;
+        this.carry(g);
       } else if (g.type === 'resize') {
         const { next } = this.neighbours(g.block);
         const end = Math.round(this.beatAt(p.x) / grid) * grid;
@@ -286,6 +296,17 @@
           this.dirty = true;
         }
       }
+    }
+    // The chosen block under the finger: to the nearest empty space it fits in, over the others if need be.
+    carry(g) {
+      const grid = this.o.snap();
+      const list = this.list();
+      const beat = DM.Cues.spot(list, g.block, Math.round((this.beatAt(g.x) - g.grab) / grid) * grid, this.o.totalBeats());
+      if (beat === null || beat === g.block.beat) return;
+      g.block.beat = beat;
+      list.sort((a, b) => a.beat - b.beat);
+      g.changed = true;
+      this.dirty = true;
     }
     up(e, cancelled) {
       this.pointers.delete(e.pointerId);
@@ -313,9 +334,11 @@
       if (g.changed) this.o.onChange(g.block);
       if (g.moved) return;
       // A tap: choose a block; a tap on the chosen one (or its ⋯) opens it; empty track lets go.
+      const gap = !g.block && g.track && this.o.onEmpty ? this.gapAt(g.x0, g.track) : null;
       if (g.track && g.track !== this.track()) this.o.onTrack(g.track, g.block);
       else if (g.block && g.block === this.o.selected()) this.o.onOpen(g.block);
-      else this.o.onSelect(g.block || null);
+      else if (!gap) this.o.onSelect(g.block || null);
+      if (gap) this.o.onEmpty(gap);
     }
     scrub(x, done) {
       const beat = Math.max(this.minBeat(), Math.min(this.o.totalBeats(), this.beatAt(x)));
@@ -330,6 +353,15 @@
       if (!w || !h) return;
       const beat = this.o.beat();
       if (this.follow) this.clampView();
+      // A block held at the edge: the view goes along.
+      const held = this.g && this.g.type === 'block' && this.g.moved ? this.g : null;
+      const over = held ? (held.x > w - 28 ? 1 : held.x < 28 ? -1 : 0) : 0;
+      if (over) {
+        const was = this.start;
+        this.start += (over * 5) / this.ppb;
+        this.clampView();
+        if (this.start !== was) this.carry(held);
+      }
       // Keep the playhead in view while playing (unless a finger is on the strip).
       if (!this.follow && this.o.playing() && !this.g) {
         const x = this.xOf(beat);
@@ -559,7 +591,26 @@
           g.stroke();
         }
       }
-      if (!list.length && !this.follow) {
+      // The empty space that was chosen.
+      const gap = now && this.o.gap ? this.o.gap() : null;
+      if (gap && gap.track === id) {
+        const gx = this.xOf(gap.beat) + 1.5;
+        const gw = Math.max(6, gap.beats * this.ppb - 3);
+        g.fillStyle = 'rgba(255,255,255,0.12)';
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.5;
+        g.setLineDash([5, 4]);
+        roundRect(g, gx, top + 2.5, gw, bh - 1, 8);
+        g.fill();
+        g.stroke();
+        g.setLineDash([]);
+        g.lineWidth = 1;
+        if (gw > 22) {
+          g.fillStyle = '#ffffff';
+          g.fillRect(gx + gw / 2 - 6, top + 1 + bh / 2, 12, 2);
+          g.fillRect(gx + gw / 2 - 1, top - 4 + bh / 2, 2, 12);
+        }
+      } else if (!list.length && !this.follow) {
         g.fillStyle = '#8a90a0';
         g.font = `${now ? 13 : 11.5}px -apple-system, system-ui, sans-serif`;
         g.fillText(empty, 12, top + bh / 2 + 2);

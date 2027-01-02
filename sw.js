@@ -140,7 +140,7 @@ const CORE_SHELL = [
   './editors/timeline.js',
   './editors/cue-sheets.js',
   './editors/routine-path.js',
-  './editors/joins-sheet.js',
+  './editors/join-line.js',
   './editors/routine-editor.js',
   './music/library.json',
   './music/seize-the-day.mp3',

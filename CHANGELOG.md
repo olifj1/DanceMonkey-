@@ -3,6 +3,13 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.75.0 — 2 January 2027
+- **A move's page in a routine is now like *Make a move*:** one line for each thing, folded away: *Settings* (length, earlier, later, duplicate, delete), *Join*, *Mirror*, *Position* (was *Where it starts*), *Path* and *Add/Swap*. Blocks of lights and cameras have the same.
+- **Join** belongs to one move: how it comes out of the move before. A looped move can start on any of its beats, each showing how far the feet would slide; tap one to see it. Nothing before it changes. The *Joins* page for the whole routine is gone; what was set there is kept, on each move.
+- Fixed: a move started on another beat could fling the dancer round where it began and where it ended. It now faces the way it always starts.
+- **Empty spaces:** tap one on the timeline to choose it, and what you add fills it.
+- **Dragging:** a block goes over the others into the next empty space it fits in. Hold it at the edge and the timeline moves along. *Earlier* and *Later* do the same.
+
 ## 0.74.0 — 1 January 2027
 - **Lights and cameras from the very start.** A block at the beginning of a routine reaches back to the start of the song, and is on from the first sound instead of fading in from the routine's own lights.
 - **Usual lights** and **Usual camera**: what a routine has wherever there is no block. On the routine's page (tap its name), and under *Add lights* and *Add camera*. While you choose, the stage shows them, also where there is a block.

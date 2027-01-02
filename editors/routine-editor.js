@@ -21,6 +21,7 @@
   let routine = null;
   let song = null;
   let selected = null; // the block chosen on the timeline (its sheet is open)
+  let gap = null; // or the empty space chosen: { track, beat, beats }
   let snap = 4; // 4: to bars, 1: to beats
   let active = false; // the screen is open in Make
   let playing = false;
@@ -66,6 +67,7 @@
       DM.Sheet.close();
       track = id;
       selected = block;
+      gap = null;
       renderFoot();
       tl.redraw();
     },
@@ -79,6 +81,22 @@
     onSelect(block) {
       stopPreview();
       selected = block;
+      gap = null;
+      renderFoot();
+      tl.redraw();
+    },
+    // An empty space: chosen, and tapped again something is added there.
+    gap: () => room(),
+    onEmpty(space) {
+      const again = room();
+      if (again && again.track === space.track && again.beat === space.beat) {
+        addHere();
+        return;
+      }
+      stopPreview();
+      DM.Sheet.close();
+      selected = null;
+      gap = space;
       renderFoot();
       tl.redraw();
     },
@@ -88,6 +106,10 @@
     },
     onScrub(beat) {
       stopPreview();
+      if (gap) {
+        gap = null; // now it's the playhead that says where
+        renderFoot();
+      }
       seek(beat);
     },
     onChange(block) {
@@ -156,10 +178,13 @@
   const cueOn = {
     routine: () => routine,
     at: () => Math.max(0, Math.floor(playBeat() / snap) * snap),
+    room: () => room(),
+    total: totalBeats,
     snap: () => snap,
     changed: () => changed(),
     select(block) {
       selected = block;
+      gap = null;
       renderFoot();
       tl.redraw();
     },
@@ -169,6 +194,12 @@
     },
   };
   const blocks = () => (track === 'moves' ? routine.blocks : routine[track] || []);
+  // The empty space that is chosen, if it's still empty.
+  const room = () => {
+    if (gap && (gap.track !== track || blocks().some((b) => b.beat < gap.beat + gap.beats && b.beat + b.beats > gap.beat))) gap = null;
+    return gap;
+  };
+  const addHere = () => (track === 'moves' ? openMoves() : DM.CueSheets.add(track, cueOn));
   const infoOf = (block) => (track === 'moves' ? DM.Routines.info(block) : DM.CueSheets.info(track, block));
   function open(block) {
     if (track === 'moves') openBlock(block);
@@ -572,7 +603,7 @@
       return;
     }
     selected = null;
-    const add = button(DM.CueSheets.tracks(track).find((t) => t.id === track).add, 'btn primary', track === 'moves' ? openMoves : () => DM.CueSheets.add(track, cueOn), 'plus');
+    const add = button(DM.CueSheets.tracks(track).find((t) => t.id === track).add, 'btn primary', addHere, 'plus');
     add.id = track === 'moves' ? 'add-move' : 'add-cue';
     const snapBtn = button(snap === 4 ? 'Bars' : 'Beats', 'btn snap-btn' + (snap === 4 ? ' on' : ''), () => {
       snap = snap === 4 ? 1 : 4;
@@ -605,6 +636,7 @@
     stopPreview();
     routine = r;
     selected = null;
+    gap = null;
     track = 'moves';
     const on = last === r.id ? DM.Project.cursor.beat || 0 : null; // where it was, or (null) the start of the song
     if (last !== r.id) {
@@ -619,6 +651,10 @@
       App.emit('project');
     }
     await DM.Routines.loadTakes(r);
+    if (r.joins) {
+      await DM.MyMoves.ready;
+      if (DM.Routines.settle(r)) DM.Routines.save();
+    }
     DM.TravelLines.forget();
     if (!active || routine !== r) return; // another screen has the music now
     await App.chooseDance('routine:' + r.id);
@@ -683,15 +719,12 @@
     changed();
     openBlock(block);
   }
-  function nudge(block, d) {
-    const i = routine.blocks.indexOf(block);
-    const prev = routine.blocks[i - 1];
-    const next = routine.blocks[i + 1];
-    const lo = prev ? prev.beat + prev.beats : 0;
-    const hi = next ? next.beat - block.beats : Infinity;
-    const beat = Math.max(lo, Math.min(hi, block.beat + d));
-    if (beat === block.beat) return;
+  // A step earlier or later; over the others, if the next empty space it fits in is past them.
+  function nudge(block, way) {
+    const beat = DM.Cues.spot(routine.blocks, block, block.beat + way * snap, totalBeats(), way);
+    if (beat === null) return;
     block.beat = beat;
+    routine.blocks.sort((x, y) => x.beat - y.beat);
     changed();
     openBlock(block);
   }
@@ -699,80 +732,117 @@
   const len = (n) => (n % 4 === 0 ? `${n / 4} bar${n === 4 ? '' : 's'}` : `${n} beat${n === 1 ? '' : 's'}`);
   const blockSub = (b) => `${where(b)} · ${len(b.beats)}${b.mirror ? ' · mirrored' : ''}`;
 
+  // A part of the music danced round and round while something is tried out on a page; the loop is then as it was before.
+  let before = null;
+  function danceRound(from, to) {
+    if (!before) before = { ...loop };
+    setLoop(from, to);
+    seek(from);
+    loopMusic(); // inside the tap, so the phone lets it sound
+    tl.reveal(from);
+    if (!playing) play();
+  }
+  function danceOn() {
+    if (!before) return;
+    pause();
+    Object.assign(loop, before);
+    DM.Project.cursor.loop = loop.on ? { ...before } : null;
+    before = null;
+    loopMusic();
+    DM.Editors.renderBar();
+  }
+
+  // Its page: one line for each thing, like *Make a move*.
+  const PLACES = [['carry', 'Carry on'], ['turn', 'Carry on, turned too'], ['own', 'Its own place']];
   function openBlock(block) {
     selected = block;
-    const move = DM.Routines.info(block);
+    gap = null;
+    const name = () => (DM.Routines.info(block) || { name: 'Missing move' }).name;
+    const again = () => {
+      if (!DM.Sheet.isOpen('block') || selected !== block) return;
+      DM.Sheet.setTitle(name(), blockSub(block));
+      DM.Sheet.render();
+    };
+    const { fold, flip } = DM.UI;
+    const says = (text) => el('span', 'fold-says', text);
     DM.Sheet.open({
       id: 'block',
-      title: move ? move.name : 'Missing move',
+      title: name(),
       sub: blockSub(block),
-      swatch: move ? move.colour : '#888',
+      swatch: (DM.Routines.info(block) || { colour: '#888' }).colour,
       about: 'block',
       onClose: () => {
+        danceOn();
         // Still chosen, so it can be dragged or stretched straight away.
         renderFoot();
         tl.redraw();
       },
       render(b) {
-        b.append(chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars']], block.beats, (v) => setLength(block, Number(v))));
-        b.append(
-          DM.UI.about(toggle('Mirror', !!block.mirror, (on) => {
-            block.mirror = on;
-            changed();
-            DM.Sheet.setTitle(move ? move.name : 'Missing move', blockSub(block));
-          }), 'flip')
-        );
-        b.append(DM.UI.about(chips('Where it starts', [['carry', 'Carry on'], ['turn', 'Carry on, turned too'], ['own', 'Its own place']], DM.Routines.modeOf(routine, block), (v) => {
-          block.travel = v;
+        b.append(fold('block-settings', 'Settings', (box) => settings(box, block), { control: says(len(block.beats)) }));
+        const join = DM.JoinLine.make(routine, block, {
+          changed(really = true) {
+            if (really) changed();
+            again();
+          },
+          dance: danceRound,
+          pause,
+          going,
+          open: (next) => openBlock(next),
+        });
+        if (join) b.append(join);
+        b.append(fold('block-mirror', 'Mirror', null, { about: 'flip', control: flip('Mirror', !!block.mirror, (on) => {
+          block.mirror = on;
           changed();
-          DM.Sheet.render();
-        }), 'starts'));
+          again();
+        }) }));
+        const mode = DM.Routines.modeOf(routine, block);
+        b.append(fold('block-position', 'Position', (box) => {
+          box.append(chips('Where this move begins', PLACES, mode, (v) => {
+            block.travel = v;
+            changed();
+            again();
+          }));
+          const made = DM.Moves.isMade(block.moveId) && DM.Moves.get(block.moveId);
+          if (made && !made.hold && !made.travel) box.append(el('p', 'hint', 'This move goes back to its start each time round: the clip it was made from isn’t here. Make it again from its clip to let it travel.'));
+        }, { about: 'position', control: says((PLACES.find(([v]) => v === mode) || PLACES[2])[1]) }));
         DM.RoutinePath.section(b, routine, block, pathHooks);
-        const before = blocks()[blocks().indexOf(block) - 1];
-        if (before && before.beat + before.beats >= block.beat) b.append(DM.UI.row({ icon: 'link', title: 'Joins', meta: `How “${(DM.Routines.info(before) || { name: 'the last move' }).name}” goes into this`, onClick: () => openJoins(block) }));
-        const made = DM.Moves.isMade(block.moveId) && DM.Moves.get(block.moveId);
-        if (made && !made.hold && !made.travel) b.append(el('p', 'hint', 'This move goes back to its start each time round: the clip it was made from isn’t here. Make it again from its clip to let it travel.'));
-        const unit = snap === 4 ? 'bar' : 'beat';
-        const r = el('div', 'btn-row');
-        r.append(
-          button(`Earlier ${unit}`, 'btn', () => nudge(block, -snap), 'prev'),
-          button(`Later ${unit}`, 'btn', () => nudge(block, snap), 'next')
-        );
-        b.append(r);
-        const r2 = el('div', 'btn-row');
-        r2.append(
-          button('Duplicate', 'btn', () => {
-            const copy = DM.Routines.insert(routine, { moveId: block.moveId, beat: block.beat + block.beats, beats: block.beats, mirror: block.mirror });
-            changed();
-            openBlock(copy);
-          }, 'copy'),
-          button('Delete', 'btn danger', () => {
-            routine.blocks.splice(routine.blocks.indexOf(block), 1);
-            selected = null;
-            changed();
-            DM.Sheet.close();
-          }, 'trash')
-        );
-        b.append(r2);
-        if (DM.Routines.isTake(block)) {
-          b.append(section('Its clips'));
-          b.append(takeList(block));
-        }
-        b.append(section('Swap in another move'));
-        b.append(
-          moveTiles(block.moveId, (m) => {
+        if (DM.Routines.isTake(block)) b.append(fold('block-clips', 'Its clips', (box) => box.append(takeList(block))));
+        b.append(DM.UI.addSwap((how) => moveTiles(how === 'swap' ? block.moveId : null, (m) => {
+          if (how === 'swap') {
             block.moveId = m.id;
-            delete block.takeFrom;
-            delete block.bpm;
-            delete block.alts;
-            delete block.begin;
+            for (const k of ['takeFrom', 'bpm', 'alts', 'begin']) delete block[k];
             changed();
             openBlock(block);
-          })
-        );
+            return;
+          }
+          const more = DM.Routines.insert(routine, { moveId: m.id, beat: block.beat + block.beats, beats: usualBeats(m), mirror: false });
+          changed();
+          openBlock(more);
+        })));
       },
     });
     tl.redraw();
+  }
+  function settings(b, block) {
+    b.append(chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars']], block.beats, (v) => setLength(block, Number(v))));
+    const unit = snap === 4 ? 'bar' : 'beat';
+    const r = el('div', 'btn-row');
+    r.append(button(`Earlier ${unit}`, 'btn', () => nudge(block, -1), 'prev'), button(`Later ${unit}`, 'btn', () => nudge(block, 1), 'next'));
+    const r2 = el('div', 'btn-row');
+    r2.append(
+      button('Duplicate', 'btn', () => {
+        const copy = DM.Routines.insert(routine, { moveId: block.moveId, beat: block.beat + block.beats, beats: block.beats, mirror: block.mirror });
+        changed();
+        openBlock(copy);
+      }, 'copy'),
+      button('Delete', 'btn danger', () => {
+        routine.blocks.splice(routine.blocks.indexOf(block), 1);
+        selected = null;
+        changed();
+        DM.Sheet.close();
+      }, 'trash')
+    );
+    b.append(r, r2);
   }
 
   // A clip's takes (this one and the earlier ones of the same bit): tap one to use it.
@@ -802,9 +872,12 @@
 
   const moveTiles = DM.MovePicker.tiles;
 
-  function putIn(move, beat) {
-    // An ending of one's own is as long as it was made; the others are at least two bars.
-    const beats = !move.hold ? Math.max(8, move.beats) : DM.Moves.isMade(move.id) ? move.beats : 4;
+  // An ending of one's own is as long as it was made; the others are at least two bars.
+  const usualBeats = (move) => (!move.hold ? Math.max(8, move.beats) : DM.Moves.isMade(move.id) ? move.beats : 4);
+  // space: the empty one it goes in, which it fills (an ending only as far as it goes).
+  function putIn(move, beat, space = null) {
+    const beats = !space ? usualBeats(move) : move.hold ? Math.min(space.beats, usualBeats(move)) : space.beats;
+    gap = null;
     const block = DM.Routines.insert(routine, { moveId: move.id, beat, beats, mirror: false });
     changed();
     message = `Added ${move.name}.`;
@@ -823,7 +896,8 @@
   // ---- The moves sheet: see a move, then add it at the playhead -------------------
   function openMoves() {
     let chosen = null;
-    const at = () => Math.max(0, Math.floor(playBeat() / snap) * snap);
+    const space = room();
+    const at = () => (space ? space.beat : Math.max(0, Math.floor(playBeat() / snap) * snap));
     DM.Sheet.open({
       id: 'moves',
       title: 'Add a move',
@@ -839,7 +913,7 @@
           const beat = at();
           stopPreview();
           DM.Sheet.close();
-          putIn(chosen, beat);
+          putIn(chosen, beat, space);
         }, 'plus');
         addBtn.id = 'add-at-playhead';
         addBtn.disabled = !chosen;
@@ -861,29 +935,6 @@
     if (!(await DM.DanceCare.rename(routine))) return;
     if (DM.Sheet.isOpen('routine')) DM.Sheet.setTitle(routine.name, '');
     DM.Editors.render();
-  }
-  // How its moves go over into each other, each join danced round and round; the loop is then as it was before.
-  function openJoins(block) {
-    const was = { ...loop };
-    DM.JoinsSheet.open(routine, {
-      changed,
-      going,
-      pause,
-      play(from, to) {
-        setLoop(from, to);
-        seek(from);
-        loopMusic(); // inside the tap, so the phone lets it sound
-        tl.reveal(from);
-        if (!playing) play();
-      },
-      done() {
-        pause();
-        Object.assign(loop, was);
-        DM.Project.cursor.loop = loop.on ? { ...was } : null;
-        loopMusic();
-        DM.Editors.renderBar();
-      },
-    }, block);
   }
   async function openRoutineSheet() {
     const songs = await DM.Songs.list().catch(() => []);
@@ -910,7 +961,7 @@
         );
         b.append(r);
         const more = el('div', 'list routine-more');
-        more.append(...DM.Cues.TRACKS.map((t) => DM.CueSheets.usual(t, cueOn)), DM.UI.row({ icon: 'link', title: 'Joins', meta: 'How one move goes into the next', chevron: true, onClick: () => openJoins() }));
+        more.append(...DM.Cues.TRACKS.map((t) => DM.CueSheets.usual(t, cueOn)));
         b.append(more);
         b.append(
           DM.UI.about(toggle('Moves carry on', !!routine.travel && routine.travel !== 'own', (on) => {

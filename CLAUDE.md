@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.74.0** (see `CHANGELOG.md`).
+Current version: **0.75.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -81,7 +81,7 @@ Current version: **0.74.0** (see `CHANGELOG.md`).
 | `game/stage-setup.js` | `DM.StageSetup`: how a dance's stage is set (`of`, `choose`, `keep`, `choices`): its look, lighting and ring |
 | `game/looks.js` | `DM.Looks`: ready-made lighting (`neon`, `sunset`, `ocean`, `violet`); `lighting(id)`, `plain()` |
 | `game/shots.js` | `DM.Shots`: saved cameras (`list`, `add`, `remove`, `look`, `viewAt`, `into`); event `shots` |
-| `game/cues.js` | `DM.Cues`: tracks beside the moves, blocks `{ id, beat, beats, fade }` (`TRACKS`, `at`, `place`, `tidy`), and the lights at a beat (`lightsAt`, `mixLighting`) |
+| `game/cues.js` | `DM.Cues`: tracks beside the moves, blocks `{ id, beat, beats, fade }` (`TRACKS`, `at`, `place`, `tidy`), where a block fits (`spot`), and the lights at a beat (`lightsAt`, `mixLighting`) |
 | `game/dances.js` | `DM.Dances`: built-in dances (`content/dances.json`); `list`, `mine(dance)` = the player's own copy, `prune` |
 | `game/dance-ui.js` | `DM.DanceUI`: the dance list (`showList`, `openDance(dance, { edit })`, `newDance`) and the `scene-back` button |
 | `editors/dev-menu.js` | `DM.Dev`: the dev menu (`add`, `open`) |
@@ -125,7 +125,7 @@ Current version: **0.74.0** (see `CHANGELOG.md`).
 | `game/publish.js` | `DM.Publish`: what is new or changed (`changes`), as one file to build into the app (`make`), and its clips read back (`clip`) |
 | `game/project.js` | `DM.Project`: the active project (a routine + its song): `active`, `id`, `song`, `open`, `setSong`, `create`, `duplicate`, `remove`, `cursor` (the Routine's playhead and loop); event `project` |
 | `game/routines.js` | `DM.Routines`: routines (`dancemonkey.routines.v1`), `sample(routine, beat)` with blends, `insert`, `tidy`, `dropTake`, `usesTake`, `demo`, `current` |
-| `game/joins.js` | `DM.Joins`: how a routine's moves go over into each other: feet lined up, held, a better beat to begin on (`fit`, `steady`), and how far they slide (`slide`, `report`) |
+| `game/joins.js` | `DM.Joins`: how a block comes out of the one before: feet lined up, held, another beat to begin on (`fit`, `steady`), and how far they slide (`at`) |
 | `game/takes.js` | `DM.Takes`: takes and videos in IndexedDB (`list`, `get`, `save`, `rename`, `remove`, `saveVideo`, `getVideo`, `listVideos`, `attachVideo`, `removeVideo`), `Recorder`, `sample(take, t)` |
 | `game/cam.js` | `DM.Cam`: *Dance cam* / *Free cam* and their button (`isFree`, `dance`, `button`) |
 | `game/travel-lines.js` | `DM.TravelLines`: where each block takes the dancer (`paths`), drawn on the floor while a routine is changed (`show`), and one move's while it's made (`move`) |
@@ -160,7 +160,7 @@ Current version: **0.74.0** (see `CHANGELOG.md`).
 | `editors/timeline.js` | `DM.Timeline`: the canvas strip (bar numbers, waveform, blocks, playhead) and its touch handling |
 | `editors/cue-sheets.js` | `DM.CueSheets`: what those tracks are called, how their blocks look, and their add / change sheets (`KINDS`: a new track goes here and in `Cues.TRACKS`) |
 | `editors/routine-editor.js` | The Routine (the studio's main screen): transport, timeline, block / moves / routine sheets |
-| `editors/joins-sheet.js` | `DM.JoinsSheet`: the *Joins* page: the switches, every join measured and danced |
+| `editors/join-line.js` | `DM.JoinLine`: the *Join* line on a move's page: the beats it can begin on, each measured, and danced |
 | `editors/songs-editor.js` | `DM.SongsPanel`, the Library's Songs: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
 | `calibration-sheet.html` | The printable A4 calibration sheet (drawn from `DM.Calibrate.SHEET`) |
 | `characters/` | Built-in dancers: `library.json`, the rigged `.glb`, and `*.joints.json` (how it was rigged). A changed `.glb` needs a new `?v=` in `library.json` and `sw.js` |
@@ -532,9 +532,11 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
 - **Carrying on** (0.60.0): `routine.travel` / `block.travel` = `'carry'` | `'turn'` | `'own'` (missing: `'own'`, for routines from before; `Routines.create` sets `'carry'`). `Routines.places` works out where each block starts,
   kept until something changes (call `Routines.stale()` when a move or clip does). A made move's frames come back to its start in the last beat; `step` / `turn` say how far once through really goes, and
   `inPlace` adds that back (`ClipMove.back`). Previews (`beats: 1e9`) have no `travel`, so they stay put. `MyMoves.learn` gives older moves their `step`, from their clip or by finding it (`ClipMove.find`).
-- **Joins** (0.73.0, being tried out by the owner; any of the three may go again): `routine.joins` = `{ line, hold, match }`, missing is off, which must stay exactly as it was. Worked out in `Routines.places` (`from` moved, `begin` chosen; kept per pair of moves, as it runs while a block is dragged) and laid over
-  the blend in `sample` (`holdAt`; `warm` works them out ahead, one a picture). `block.begin` is a beat chosen by hand, for what goes round (`turnsRound`); whole beats only, so steps stay on the music. What is measured is how far the *stillest* foot on the floor goes: salsa feet skim the floor as they step, so counting every low foot is wrong.
-  `line` needs moves that carry on. New per-routine fields go in `dances.js`, `publish.js` and `bake_dance.py`.
+- **Joins** (0.75.0; the owner: one transition at a time, never a setting for the whole routine): on the block that begins there: `begin` (the beat a looped move begins on, `turnsRound`; whole beats, so steps stay on the music), `line` and `hold` (one switch, *Keep the feet still*). None of them: exactly as it was.
+  Worked out in `Routines.places` and laid over the blend in `sample` (`holdAt`; `warm` works them out ahead, one a picture). A block begun on another beat ends on another one: so the join after it changes, never one before; `facesBack` turns it to face as at its own start, or moves that turn fling the dancer round (up to 180°).
+  `Joins.at(routine, i, change)` measures: how far the *stillest* foot on the floor goes (salsa feet skim the floor as they step). `routine.joins` is from 0.73.0: `settle` shares it out to the blocks when the routine is opened. New per-routine fields go in `dances.js`, `publish.js` and `bake_dance.py`.
+- **A block's page** (0.75.0, the owner): folds, one line for each thing, as in *Make a move*: *Settings*, *Join*, *Mirror*, *Position*, *Path*, *Add/Swap* (`DM.UI.addSwap`); cue blocks: *Settings*, *Blend*, *Add/Swap*. Anything new for a block is a line here.
+- **Empty spaces and dragging** (`timeline.js`): a tap on an empty space chooses it (`gapAt`, in the Routine `room()`), and what is added fills it. A dragged block goes to the nearest place it fits whole (`Cues.spot`, also *Earlier* / *Later*), over the others; the list is sorted again as it moves. It never pushes or cuts others.
 - **A changed path** (`move.path`, 0.62.0): the record keeps the frames as filmed; `PathShape.loop` bends them as they're danced, so nothing is lost. The path is a *difference* (`d`, metres) from the filmed one, so the sway stays.
   `free` points aren't held, they go along with the others. Feet: `FootLock.contacts` says when one is down; it stays where it is half way through that, and `reach` bends the leg. Fades out by the ends, so joins are as they were. While dots are placed the view keeps still (`state.holdView`).
 - **Rotation and speed** (0.64.0): `turns` (radians, + is towards the audience's right) and `speeds` (−1 to 1, log scale) in the same path. Speed only shares out the travel (`when`), never the dancing. The floor's arrow edits `turns`. A repeating move's turn comes back in its last beat (`loops`), so there is no arrow there.

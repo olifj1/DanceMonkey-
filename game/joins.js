@@ -1,16 +1,17 @@
-// Where one move of a routine goes over into the next, so the dancer's standing foot doesn't slide. Three things that can each be
-// switched on for a routine (`routine.joins`: { line, hold, match }, missing: off), tried on the page *Joins* (editors/joins-sheet.js):
-//   line    the next move is put where its standing foot comes down on the spot where the dancer stands already. Without it the
-//           hips are lined up, and both feet glide to new places
+// Where one move of a routine goes over into the next, so the dancer's standing foot doesn't slide. It is set on the block that
+// begins there, for that join alone (the owner, 2 Jan 2027), on its page (editors/join-line.js):
+//   begin   a looped move begins on this beat of it (whole beats, so the steps stay on the music)
+//   line    it is put where its standing foot comes down on the spot where the dancer stands already. Without it the hips are lined
+//           up, and both feet glide to new places
 //   hold    that foot is kept still while one move turns into the other (game/feet.js), and the other one steps
-//   match   a looped move begins on whichever of its beats suits the feet best (whole beats, so the steps stay on the music);
-//           `block.begin` is such a beat chosen by hand, and counts whatever the switch says
-// Nothing is kept of what is worked out. Used by game/routines.js.
+// A looped move that begins on another beat ends on another one too: so the join after it changes, never one before it.
+// Used by game/routines.js.
 //   DM.Joins.fit(key, before, after, { line, beats })   → { begin, by: [x, z] }: which beat to begin on and how far to move it
 //        before(t), after(t, begin): the two poses t beats after the join;  beats: those it may begin on;  key: what it depends on
 //   DM.Joins.steady(pose, from, to)        → fn(pose, beat): the same with the feet held, coming in and going out at its ends
 //   DM.Joins.slide(pose)                   cm that the dancer slides at a join: how far the stillest foot on the floor goes. pose(t)
-//   DM.Joins.report(routine, i)            the same for block i of a routine: { slide, plain (with none of this), begin }
+//   DM.Joins.at(routine, i, change)        the same for where block i of a routine begins; change: as it would be with this changed in it
+//   DM.Joins.joined(routine, i)            does it begin right where the one before ends?
 (function () {
   const DM = (window.DM = window.DM || {});
   const { q, v3 } = DM.Math;
@@ -96,13 +97,13 @@
     return (p, beat) => made.apply(p, (beat - from) / PER);
   }
 
-  function report(routine, i) {
+  const joined = (routine, i) => i > 0 && !!routine.blocks[i] && routine.blocks[i - 1].beat + routine.blocks[i - 1].beats >= routine.blocks[i].beat;
+  function at(routine, i, change = null) {
     const b = routine.blocks[i];
-    const of = (r) => slide((t) => DM.Routines.sample(r, b.beat + t));
-    // (One of its own, so what is kept for the routine stays.)
-    const plain = { ...routine, joins: null, blocks: routine.blocks.slice(Math.max(0, i - 1), i + 1).map((x) => ({ ...x, begin: undefined })) };
-    return { slide: of(routine), plain: of(plain), begin: (DM.Routines.places(routine) || [])[i]?.begin || 0 };
+    // What comes after doesn't matter here. (Tried out in one of its own, so what is kept for the routine stays.)
+    const r = change ? { ...routine, blocks: [...routine.blocks.slice(0, i), { ...b, ...change }] } : routine;
+    return slide((t) => DM.Routines.sample(r, b.beat + t));
   }
 
-  DM.Joins = { fit, steady, slide, report, BLEND };
+  DM.Joins = { fit, steady, slide, at, joined, BLEND };
 })();

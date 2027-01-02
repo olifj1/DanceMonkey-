@@ -109,8 +109,8 @@
   let backRow = null;
   let open = 'turns';
   function part(body, routine, block, hooks) {
-    // Only a move that carries on has a path of its own here (*Where it starts*).
-    if (P.can(routine, routine.blocks.indexOf(block))) body.append(DM.UI.fold('block-path', 'Path options', (box) => fill(box, block, hooks), { about: 'block-path' }));
+    // Only a move that carries on has a path of its own here (*Position*).
+    if (P.can(routine, routine.blocks.indexOf(block))) body.append(DM.UI.fold('block-path', 'Path', (box) => fill(box, block, hooks), { about: 'block-path' }));
   }
   function fill(body, block, hooks) {
     const { changed } = hooks;

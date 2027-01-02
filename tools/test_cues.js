@@ -24,6 +24,14 @@ const list = [b('a', 0, 8)];
 const longer = Object.assign(list[0], { beats: 20 });
 check('made longer in place', show(C.place([longer, b('b', 8, 4), b('c', 16, 8)], longer)) === 'a@0+20 c@20+4');
 
+{
+  // Dragged over others: to the nearest place it fits whole.
+  const q = [b('a', 0, 8), b('b', 8, 8), b('c', 24, 4), b('d', 40, 8)];
+  const go = (want, way) => C.spot(q, q[0], want, 64, way);
+  check('over others into an empty space that fits', go(12) === 16 && go(17) === 16 && go(20) === 16 && go(27) === 28 && go(99) === 56, [go(12), go(17), go(20), go(27), go(99)]);
+  check('it stays if that is nearer', go(3) === 0);
+  check('later: the next one', go(4, 1) === 16 && go(-4, -1) === null);
+}
 const at = (beat, l) => {
   const w = C.at(l, beat);
   return `${w.prev ? w.prev.id : '-'}>${w.block ? w.block.id : '-'} ${w.t.toFixed(2)}`;

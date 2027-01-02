@@ -126,21 +126,29 @@
     return r;
   }
 
+  // A block with this in it: in the empty space that was chosen, or from the playhead up to the next one, two bars at most.
+  function made(track, id, on) {
+    const room = on.room();
+    const beat = room ? room.beat : on.at();
+    const next = (on.routine()[track] || []).find((x) => x.beat > beat);
+    const block = { beat, beats: room ? room.beats : next ? Math.min(8, next.beat - beat) : 8, fade: KINDS[track].fade };
+    KINDS[track].set(block, id);
+    return block;
+  }
+
   function add(track, on) {
     const kind = KINDS[track];
+    const room = on.room();
     DM.Sheet.open({
       id: 'cue-add',
       title: kind.add,
-      sub: `From bar ${Math.floor(on.at() / 4) + 1}`,
+      sub: room ? sub(room) : `From bar ${Math.floor(on.at() / 4) + 1}`,
       icon: 'plus',
       about: `add-${track}`,
+      onClose: on.close,
       render(b) {
         const pick = (id) => {
-          const beat = on.at();
-          // Up to the next one, or two bars.
-          const next = (on.routine()[track] || []).find((x) => x.beat > beat);
-          const block = { beat, beats: next ? Math.min(8, next.beat - beat) : 8, fade: kind.fade };
-          kind.set(block, id);
+          const block = made(track, id, on);
           DM.Sheet.close();
           put(track, block, on);
         };
@@ -152,19 +160,27 @@
     });
   }
 
+  // Its page: the same lines as a move's (editors/routine-editor.js).
+  const FADES = [[0, 'Cut'], [1, 'Quick blend'], [4, 'Slow blend']];
   function edit(track, block, on) {
     const kind = KINDS[track];
     const redo = () => edit(track, block, on);
-    const move = (d) => {
+    const move = (way) => {
       const list = on.routine()[track];
-      const i = list.indexOf(block);
-      const lo = i > 0 ? list[i - 1].beat + list[i - 1].beats : 0;
-      const hi = list[i + 1] ? list[i + 1].beat - block.beats : Infinity;
-      block.beat = Math.max(lo, Math.min(hi, block.beat + d));
+      const beat = DM.Cues.spot(list, block, block.beat + way * on.snap(), on.total(), way);
+      if (beat === null) return;
+      block.beat = beat;
+      list.sort((x, y) => x.beat - y.beat);
       on.changed();
       redo();
     };
     const info = kind.info(block);
+    const { fold } = DM.UI;
+    const says = (text) => el('span', 'fold-says', text);
+    const again = () => {
+      DM.Sheet.setTitle(kind.info(block).name, sub(block));
+      DM.Sheet.render();
+    };
     DM.Sheet.open({
       id: 'cue',
       title: info.name,
@@ -172,43 +188,53 @@
       swatch: info.colour,
       onClose: on.close,
       render(b) {
-        if (block.beat <= 0) b.append(el('p', 'hint', 'It’s on from the very start of the song.'));
-        else b.append(
-          DM.UI.about(chips('How it starts', [[0, 'Cut'], [1, 'Quick blend'], [4, 'Slow blend']], block.fade, (v) => {
-            block.fade = Number(v);
-            on.changed();
-          }), 'fade')
-        );
-        b.append(
-          chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars'], [32, '8 bars']], block.beats, (v) => {
+        b.append(fold('block-settings', 'Settings', (box) => {
+          box.append(chips('Length', [[2, '½ bar'], [4, '1 bar'], [8, '2 bars'], [16, '4 bars'], [32, '8 bars']], block.beats, (v) => {
             block.beats = Number(v);
             put(track, block, on);
-            redo();
-          })
-        );
-        const unit = on.snap() === 4 ? 'bar' : 'beat';
-        const r = el('div', 'btn-row');
-        r.append(button(`Earlier ${unit}`, 'btn', () => move(-on.snap()), 'prev'), button(`Later ${unit}`, 'btn', () => move(on.snap()), 'next'));
-        const r2 = el('div', 'btn-row');
-        r2.append(
-          button('Duplicate', 'btn', () => {
-            const copy = Object.assign({}, block, { beat: block.beat + block.beats });
-            put(track, copy, on);
-            edit(track, copy, on);
-          }, 'copy'),
-          button('Delete', 'btn danger', () => {
-            const cue = on.routine();
-            cue[track] = cue[track].filter((x) => x !== block);
-            on.select(null);
+            again();
+          }));
+          const unit = on.snap() === 4 ? 'bar' : 'beat';
+          const r = el('div', 'btn-row');
+          r.append(button(`Earlier ${unit}`, 'btn', () => move(-1), 'prev'), button(`Later ${unit}`, 'btn', () => move(1), 'next'));
+          const r2 = el('div', 'btn-row');
+          r2.append(
+            button('Duplicate', 'btn', () => {
+              const copy = Object.assign({}, block, { beat: block.beat + block.beats });
+              put(track, copy, on);
+              edit(track, copy, on);
+            }, 'copy'),
+            button('Delete', 'btn danger', () => {
+              const cue = on.routine();
+              cue[track] = cue[track].filter((x) => x !== block);
+              on.select(null);
+              on.changed();
+              DM.Sheet.close();
+            }, 'trash')
+          );
+          box.append(r, r2);
+        }, { control: says(len(block.beats)) }));
+        const first = block.beat <= 0;
+        b.append(fold('cue-blend', 'Blend', (box) => {
+          if (first) box.append(el('p', 'hint', 'It’s on from the very start of the song.'));
+          else box.append(chips('From what was there before', FADES, block.fade, (v) => {
+            block.fade = Number(v);
             on.changed();
-            DM.Sheet.close();
-          }, 'trash')
-        );
-        b.append(r, r2, DM.UI.section('Swap for'), kind.cards(block.id, (id) => {
-          kind.set(block, id);
-          on.changed();
-          redo();
-        }));
+            again();
+          }));
+        }, { control: says(first ? 'On from the start' : (FADES.find(([v]) => v === block.fade) || [0, 'Blend'])[1]), about: 'fade' }));
+        b.append(DM.UI.addSwap((how) => kind.cards(how === 'swap' ? block.id : null, (id) => {
+          if (how === 'swap') {
+            kind.set(block, id);
+            on.changed();
+            again();
+            return;
+          }
+          const more = { beat: block.beat + block.beats, beats: block.beats, fade: kind.fade };
+          kind.set(more, id);
+          put(track, more, on);
+          edit(track, more, on);
+        })));
       },
     });
   }

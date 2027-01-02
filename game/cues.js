@@ -51,6 +51,22 @@
     return tidy(out);
   }
 
+  // Where a block can go without touching the others: the place nearest to `want` where it fits whole, or null. way: only
+  // later (1) or earlier (-1) than it is now. Over the others and into the next empty space, if that is nearer.
+  function spot(list, block, want, end = Infinity, way = 0) {
+    let best = null;
+    let from = 0;
+    for (const b of [...list.filter((x) => x !== block).sort((x, y) => x.beat - y.beat), { beat: Math.max(end, block.beat + block.beats), beats: 0 }]) {
+      const to = b.beat - block.beats;
+      if (to >= from) {
+        const at = Math.max(from, Math.min(to, want));
+        if ((!way || (at - block.beat) * way > 0) && (best === null || Math.abs(at - want) < Math.abs(best - want))) best = at;
+      }
+      from = Math.max(from, b.beat + b.beats);
+    }
+    return best;
+  }
+
   function at(list, beat) {
     beat = Math.max(0, beat); // the bit of the song before its first beat already has what's there at that beat
     let i = -1;
@@ -105,5 +121,5 @@
     };
   }
 
-  DM.Cues = { TRACKS, FADE, tidy, place, at, lightsAt, mixLighting };
+  DM.Cues = { spot, TRACKS, FADE, tidy, place, at, lightsAt, mixLighting };
 })();

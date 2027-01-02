@@ -146,7 +146,7 @@ with sync_playwright() as p:
         page = ctx.new_page()
         # What is folded away is open in the checks, but for the ones of the folding itself.
         if action != 'simple':
-            page.add_init_script("window.addEventListener('DOMContentLoaded', () => window.DM && DM.UI && DM.UI.fold.open('settings', 'loop', 'path', 'hands', 'feet', 'block-path', 'clip', 'tracking', 'lamps', 'lamp-place', 'song-beat', 'take', 'fit'))")
+            page.add_init_script("window.addEventListener('DOMContentLoaded', () => window.DM && DM.UI && DM.UI.fold.open('settings', 'loop', 'path', 'hands', 'feet', 'block-path', 'block-settings', 'block-join', 'block-position', 'block-swap', 'cue-blend', 'block-clips', 'clip', 'tracking', 'lamps', 'lamp-place', 'song-beat', 'take', 'fit'))")
         page.on('pageerror', lambda e, n=name: problems.append(f'{n}: page error {e}'))
         page.on('console', lambda m, n=name: m.type == 'error' and not expected(m.text + str(m.location)) and problems.append(f'{n}: console {m.text}'))
         page.on('response', lambda r, n=name: r.status >= 400 and not expected(r.url) and problems.append(f'{n}: {r.status} {r.url}'))
@@ -593,7 +593,7 @@ with sync_playwright() as p:
                 title = page.locator('#sheet-title').all_text_contents()
                 page.get_by_role('button', name='4 bars', exact=True).click()
                 page.wait_for_timeout(200)
-                page.get_by_text('Mirror').click()
+                page.locator('[data-fold=block-mirror] .switch').click()
                 page.wait_for_timeout(200)
                 page.click('#sheet-close')
                 page.wait_for_timeout(300)
@@ -933,7 +933,7 @@ with sync_playwright() as p:
             page.evaluate("DM.RoutineEditor.openBlock(DM.Routines.current().blocks[1])")
             page.wait_for_timeout(500)
             page.locator('#sheet-body .chip', has_text='4 bars').click()
-            page.locator('#sheet-body .switch', has_text='Mirror').click()
+            page.locator('[data-fold=block-mirror] .switch').click()
             page.locator('#sheet-body').get_by_role('button', name='Delete').click()
             page.wait_for_timeout(700)
             one = "(() => { const b = DM.Routines.current().blocks[1]; return [b.beats, !!b.mirror]; })()"
@@ -1335,8 +1335,7 @@ with sync_playwright() as p:
             if got != [True, True, True, 'side', 1.3, True, 'violet', 'sunset', None] or names[0][1] != 'Front' or names[1][1] != 'Side' or names[0][0] == names[1][0]:
                 problems.append(f'{name}: lights or cameras from the start wrong: {got} {names}')
         if action == 'joins':
-            # How moves go over into each other: the page with its three switches, each join measured and danced, a beat chosen by hand,
-            # undone, and the loop back as it was. Moves from the sample clip, as the player makes them.
+            # How one move comes out of the one before: measured, danced, a beat chosen, the feet kept still, undone, the loop back as it was. Moves from the sample clip, as the player makes them.
             page.wait_for_timeout(1000)
             page.evaluate('''async () => { const text = await (await fetch('tools/fixtures/cmu_60_01_start.bvh')).text();
                 const take = DM.BVH.toTake(DM.BVH.parse(text), DM.App.skel, 'cmu_60_01.bvh'); const ids = [];
@@ -1345,38 +1344,82 @@ with sync_playwright() as p:
                 r.blocks = [0, 1, 2, 1, 0].map((k, i) => ({ moveId: ids[k], beat: i * 8, beats: 8, mirror: false }));
                 DM.Routines.save(); DM.Routines.setCurrent(r.id); DM.App.emit('project'); DM.Deck.open('routines'); DM.RoutineEditor.setEditing(true); }''')
             page.wait_for_timeout(1500)
-            page.click('#routine-name')
-            page.locator('#sheet-body .row', has_text='Joins').click()
-            page.wait_for_function("/On average/.test((document.querySelector('#joins-sum') || {}).textContent)")
-            mean = lambda: page.evaluate("(() => { const r = DM.Project.active(), l = [1, 2, 3, 4].map((i) => DM.Joins.report(r, i)); return [l.reduce((a, x) => a + x.slide, 0) / 4, l.reduce((a, x) => a + x.plain, 0) / 4]; })()")
-            seen = [mean()]
-            page.screenshot(path=os.path.join(OUT, f'{name}-off.png'))
-            for k in ('line', 'hold', 'match'):
-                page.click(f'#sheet-body #joins-{k}')
-                page.wait_for_timeout(700)
-                seen.append(mean())
-            page.locator('.joins .row').nth(1).click()
+            # One move's page: lines that fold, and its own join.
+            slides = lambda: page.evaluate("(() => { const r = DM.Project.active(); return [1, 2, 3, 4].map((i) => +DM.Joins.at(r, i).toFixed(2)); })()")
+            page.evaluate("DM.UI.fold.close(); DM.RoutineEditor.openBlock(DM.Project.active().blocks[2])")
+            page.wait_for_timeout(700)
+            lines = page.locator('#sheet-body .fold-btn').all_text_contents()
+            page.screenshot(path=os.path.join(OUT, f'{name}-page.png'))
+            page.locator('[data-fold=block-join] .fold-btn').click()
+            page.wait_for_function("[...document.querySelectorAll('.beat-pick .slides, #join-next .slides')].every((n) => n.textContent !== '…')")
+            picks = page.locator('.beat-pick .slides').all_text_contents()
+            seen = [slides()]
+            best = page.evaluate("[...Array(8).keys()].map((k) => [DM.Joins.at(DM.Project.active(), 2, { begin: k }), k]).sort((a, b) => a[0] - b[0])[0][1]")
+            best = best or 3
+            page.locator(f'.beat-pick[data-beat="{best + 1}"]').click()
             page.wait_for_timeout(1200)
             dances = page.evaluate("[DM.RoutineEditor.playing(), JSON.stringify(DM.RoutineEditor.loop()), DM.App.state.beat >= 11.9 && DM.App.state.beat <= 20.1]")
-            page.screenshot(path=os.path.join(OUT, f'{name}-on.png'))
-            page.locator('#joins-begin .chip', has_text='5').click()
-            page.wait_for_timeout(700)
-            begins = [page.evaluate("DM.Project.active().blocks[2].begin"), page.evaluate("DM.Routines.places(DM.Project.active())[2].begin")]
-            page.locator('.joins .row').nth(1).click()
+            begins = [page.evaluate("DM.Project.active().blocks.map((b) => b.begin ?? null)")]
+            seen.append(slides())
+            page.screenshot(path=os.path.join(OUT, f'{name}-join.png'))
+            page.click('#join-still')
+            page.wait_for_timeout(500)
+            seen.append(slides())
+            page.click('#join-watch')
             page.wait_for_timeout(200)
             dances.append(page.evaluate("DM.RoutineEditor.playing()"))
             page.evaluate("DM.Undo.undo()")
+            page.evaluate("DM.Undo.undo()")
             page.wait_for_timeout(300)
-            begins.append(page.evaluate("DM.Project.active().blocks[2].begin ?? null"))
+            begins.append(page.evaluate("JSON.stringify(DM.Project.active().blocks[2])"))
             page.evaluate("DM.Sheet.close()")
             page.wait_for_timeout(500)
             dances.append(page.evaluate("[DM.RoutineEditor.loop().on, DM.RoutineEditor.playing()]"))
-            kept = page.evaluate("JSON.stringify(JSON.parse(localStorage.getItem('dancemonkey.routines.v1')).routines.at(-1).joins)")
-            print(f'{name}: average slide (now, all off), dancing, beat, kept ->', [[round(v, 1) for v in s] for s in seen], dances, begins, kept)
-            if not (abs(seen[0][0] - seen[0][1]) < 0.01 and seen[2][0] < seen[0][0] * 0.5 and seen[3][0] <= seen[2][0] + 1 and all(abs(s[1] - seen[0][1]) < 0.01 for s in seen)):
-                problems.append(f'{name}: the feet still slide: {seen}')
-            if dances != [True, '{"on":true,"from":12,"to":20}', True, False, [False, False]] or begins != [4, 4, None] or json.loads(kept) != {'line': True, 'hold': True, 'match': True}:
-                problems.append(f'{name}: joins wrong: {dances} {begins} {kept}')
+            print(f'{name}: lines, slides (before, beat, still), dancing, beats ->', lines, picks, seen, dances, begins)
+            if lines != ['Settings', 'Join', 'Mirror', 'Position', 'Path', 'Add/Swap'] or len(picks) != 8:
+                problems.append(f"{name}: the move's page wrong: {lines} {picks}")
+            if seen[1][0] != seen[0][0] or seen[2][0] != seen[0][0] or seen[1][3] != seen[0][3] or seen[1][1] == seen[0][1] or seen[2][1] > 2:
+                problems.append(f'{name}: a join changed another: {seen}')
+            if dances != [True, '{"on":true,"from":12,"to":20}', True, False, [False, False]] or begins[0] != [None, None, best, None, None] or 'begin' in begins[1] or 'hold' in begins[1]:
+                problems.append(f'{name}: the join wrong: {dances} {begins}')
+            # An empty space: tapped, filled. And a block dragged over the others into one, back again with Earlier.
+            page.evaluate('''() => { const r = DM.Project.active(); r.blocks[2].beat = 24; r.blocks[3].beat = 32; r.blocks[4].beat = 40; r.blocks.pop(); DM.Routines.save(); DM.App.emit('routines');
+                DM.RoutineEditor.timeline.o.onSelect(null); DM.RoutineEditor.timeline.ppb = 7; DM.RoutineEditor.timeline.start = -1; DM.RoutineEditor.timeline.redraw(); }''')
+            page.wait_for_timeout(300)
+            box = page.locator('#tl-canvas').bounding_box()
+            spot = lambda beat: (box['x'] + page.evaluate(f"DM.RoutineEditor.timeline.xOf({beat})"), box['y'] + page.evaluate("(() => { const r = DM.RoutineEditor.timeline.rows()[0]; return r.top + r.h / 2; })()"))
+            where = lambda: page.evaluate("DM.Project.active().blocks.map((b) => [b.beat, b.beats])")
+            page.mouse.click(*spot(20))
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f'{name}-space.png'))
+            page.click('#add-move')
+            page.wait_for_timeout(500)
+            page.locator('#sheet-body .tile', has_text='Step 1').click()
+            page.wait_for_timeout(300)
+            page.click('#add-at-playhead')
+            page.wait_for_timeout(500)
+            put = [where()]
+            page.evaluate("(() => { const r = DM.Project.active(); r.blocks.splice(2, 1); DM.Routines.save(); DM.App.emit('routines'); DM.RoutineEditor.timeline.start = -1; DM.RoutineEditor.timeline.redraw(); })()")
+            page.wait_for_timeout(200)
+            page.mouse.click(*spot(4))
+            page.wait_for_timeout(200)
+            start = spot(4)
+            page.mouse.move(*start)
+            page.mouse.down()
+            for beat in (8, 14, 19, 20):
+                page.mouse.move(*spot(beat), steps=3)
+            page.mouse.up()
+            page.wait_for_timeout(300)
+            put.append(where())
+            put.append(page.evaluate("DM.RoutineEditor.selected() === DM.Project.active().blocks[1]"))
+            page.click('#edit-block')
+            page.evaluate("DM.UI.fold.open('block-settings'); DM.Sheet.render()")
+            page.locator('#sheet-body').get_by_role('button', name='Earlier').click()
+            page.wait_for_timeout(300)
+            put.append(where())
+            print(f'{name}: a space filled, dragged over, earlier ->', put)
+            if put != [[[0, 8], [8, 8], [16, 8], [24, 8], [32, 8]], [[8, 8], [16, 8], [24, 8], [32, 8]], True, [[0, 8], [8, 8], [24, 8], [32, 8]]]:
+                problems.append(f'{name}: the empty space or dragging over others wrong: {put}')
         if action == 'same-view':
             # All of the dancer is as big, and in the same place, on every screen, whichever way the phone is held and however it
             # got there: how much of the picture is free above the hair and below the toes.

@@ -319,6 +319,20 @@
     wrap.querySelector('input').setAttribute('aria-label', label);
     return wrap;
   }
+  // *Add/Swap*, the same on every block of a routine: pictures or tiles to choose from, put in its place or straight after it.
+  //   addSwap((how) => the things to choose, how: 'swap' | 'add')
+  let swapping = 'swap';
+  const addSwap = (things) => fold('block-swap', 'Add/Swap', (box) => {
+    const list = el('div', 'add-swap');
+    const fill = () => list.replaceChildren(things(swapping));
+    const how = seg([['swap', 'Swap this one'], ['add', 'Add after it']], swapping, (v) => {
+      swapping = v;
+      fill();
+    }, 'Swap or add');
+    how.id = 'add-swap';
+    box.append(how, list);
+    fill();
+  });
   // Opened from elsewhere (and by the smoke test).
   fold.open = (...ids) => ids.forEach((id) => opened.add(id));
   fold.close = () => opened.clear();
@@ -348,5 +362,5 @@
   }
 
   DM.UI = {
-    info, about, fold, flip, tapPad, slide, arm, hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
+    info, about, fold, addSwap, flip, tapPad, slide, arm, hold, el, icon, button, iconButton, row, section, slider, toggle, colourField, chips, seg, empty, setText, show, time };
 })();

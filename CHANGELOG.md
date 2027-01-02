@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.76.0 — 2 January 2027
+- **Join has a window, like *Make a move*:** the move before on top, this one below, the curve along which one turns into the other, and the playhead, which can be dragged. Between them, bars show when the left and the right foot stand still in each move: where they meet, the feet match.
+- A looped move starts on another beat by dragging it along under the one before (tap it first), with the two arrows, or by choosing the beat as before.
+- **Choosing a beat no longer starts it playing.** The picture changes, and the dancer shows how the move begins. Play is in the window, with a button to watch it slower.
+
 ## 0.75.0 — 2 January 2027
 - **A move's page in a routine is now like *Make a move*:** one line for each thing, folded away: *Settings* (length, earlier, later, duplicate, delete), *Join*, *Mirror*, *Position* (was *Where it starts*), *Path* and *Add/Swap*. Blocks of lights and cameras have the same.
 - **Join** belongs to one move: how it comes out of the move before. A looped move can start on any of its beats, each showing how far the feet would slide; tap one to see it. Nothing before it changes. The *Joins* page for the whole routine is gone; what was set there is kept, on each move.

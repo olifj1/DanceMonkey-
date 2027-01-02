@@ -3,6 +3,11 @@
 ## Unreleased
 - **For model makers:** a guide (`docs/MAKING_CHARACTERS.md`), a plain body to make clothes on and a checker. Nothing changes in the app.
 
+## 0.77.0 — 2 January 2027
+- **Travel lines:** the footprints button has three ways now: *near* (the move you're on, the one before and the one after), *all*, and off. It starts on *near*.
+- Fixed: travel lines lying over each other no longer flicker or make patterns. The move you're on is on top, then the ones nearest to it.
+- **The transition between two moves can be changed.** In *Join*, tap the picture and drag either end of the white curve, a quarter of a beat at a time: longer or shorter, and begun before the new move's first beat or after it. *Usual* puts it back. Turning moves keep turning smoothly through a long one.
+
 ## 0.76.0 — 2 January 2027
 - **Join has a window, like *Make a move*:** the move before on top, this one below, the curve along which one turns into the other, and the playhead, which can be dragged. Between them, bars show when the left and the right foot stand still in each move: where they meet, the feet match.
 - A looped move starts on another beat by dragging it along under the one before (tap it first), with the two arrows, or by choosing the beat as before.

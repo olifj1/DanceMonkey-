@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.76.0** (see `CHANGELOG.md`).
+Current version: **0.77.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -529,12 +529,14 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   writes labels only when they change and redraws the canvas only when its signature changes. Tray moves preview by
   swapping `state.routine` for a one-block routine. `DM.RoutineEditor` exposes the timeline for the smoke test.
 - **Travel** (`docs/PLAN.md` → *Travel across the floor*): what the body does and where the dancer is are two things; the plan goes lines → carry on → paths that can be changed (a move's, then a routine's; rotation; speed) → several dancers. `TravelLines.paths` uses each
-  block's own path (`Routines.placed`).
+  block's own path (`Routines.placed`). The button: `near`, `all`, `off` (`travel` in `dancemonkey.play.v1`; true / false from before 0.77.0). Things lying flat on the floor over each other are drawn with `flat` (`Renderer.draw`): top ones first, each spot painted once (stencil), never by tiny differences in height.
 - **Carrying on** (0.60.0): `routine.travel` / `block.travel` = `'carry'` | `'turn'` | `'own'` (missing: `'own'`, for routines from before; `Routines.create` sets `'carry'`). `Routines.places` works out where each block starts,
   kept until something changes (call `Routines.stale()` when a move or clip does). A made move's frames come back to its start in the last beat; `step` / `turn` say how far once through really goes, and
   `inPlace` adds that back (`ClipMove.back`). Previews (`beats: 1e9`) have no `travel`, so they stay put. `MyMoves.learn` gives older moves their `step`, from their clip or by finding it (`ClipMove.find`).
 - **Joins** (0.75.0; the owner: one transition at a time, never a setting for the whole routine): on the block that begins there: `begin` (the beat a looped move begins on, `turnsRound`; whole beats, so steps stay on the music), `line` and `hold` (one switch, *Keep the feet still*). None of them: exactly as it was.
   Worked out in `Routines.places` and laid over the blend in `sample` (`holdAt`; `warm` works them out ahead, one a picture). A block begun on another beat ends on another one: so the join after it changes, never one before; `facesBack` turns it to face as at its own start, or moves that turn fling the dancer round (up to 180°).
+  **How long it takes** (0.77.0): `block.blend` = `[beats before the join, beats after]` (missing: `[0, 0.5]`; `Routines.blendOf` limits it to half of either block). Before its start a looped move comes up to it; anything else waits in its first pose. Where it's set, how far apart the two moves face
+  is followed all along (`Joins.apart`, `between`): plain slerp flips the dancer when two turning moves pass half a turn apart (169° in one picture on real salsa). Try changes here on a turning clip, not only the CMU walk.
   Its window shows each move **by itself** (before held feet and lining up), so what matches is the moves' own feet. Choosing a beat never plays (the owner, 2 Jan 2027: show it instead) and never redraws the page (`hooks.changed(false)`), or the finger would lose it.
   `Joins.at(routine, i, change)` measures: how far the *stillest* foot on the floor goes (salsa feet skim the floor as they step). `routine.joins` is from 0.73.0: `settle` shares it out to the blocks when the routine is opened. New per-routine fields go in `dances.js`, `publish.js` and `bake_dance.py`.
 - **A block's page** (0.75.0, the owner): folds, one line for each thing, as in *Make a move*: *Settings*, *Join*, *Mirror*, *Position*, *Path*, *Add/Swap* (`DM.UI.addSwap`); cue blocks: *Settings*, *Blend*, *Add/Swap*. Anything new for a block is a line here.

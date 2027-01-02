@@ -217,7 +217,7 @@ void main() {
 }`;
 
   function Renderer(canvas) {
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, stencil: true });
     if (!gl) throw new Error('WebGL is not available on this device.');
     this.gl = gl;
     this.canvas = canvas;
@@ -488,7 +488,7 @@ void main() {
     gl.enableVertexAttribArray(1);
     gl.viewport(0, 0, this.width, this.height);
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMaps[0].tex);
     gl.activeTexture(gl.TEXTURE1);
@@ -523,7 +523,9 @@ void main() {
   };
 
   // opts: { alpha, unlit, highlight, doubleSided, noDepthWrite, receive (default true),
-  //         bones, texture (a skinned mesh) }
+  //         bones, texture (a skinned mesh),
+  //         flat: things lying in one plane, which would flicker through each other: 'over' is drawn and keeps its place, 'under' only
+  //         where nothing flat is yet (so the top ones first, and no see-through thing is drawn twice on one spot) }
   Renderer.prototype.draw = function (gpu, model, colour, opts = {}) {
     const gl = this.gl;
     const p = opts.bones ? this.skin : this.plain;
@@ -551,8 +553,14 @@ void main() {
     gl.uniform1f(u.uReceive, opts.receive === false ? 0 : 1);
     if (opts.doubleSided) gl.disable(gl.CULL_FACE);
     else gl.enable(gl.CULL_FACE);
-    gl.depthMask(!opts.noDepthWrite);
+    gl.depthMask(!opts.noDepthWrite && !opts.flat);
+    if (opts.flat) {
+      gl.enable(gl.STENCIL_TEST);
+      gl.stencilFunc(opts.flat === 'over' ? gl.ALWAYS : gl.NOTEQUAL, 1, 0xff);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+    }
     gl.drawElements(gl.TRIANGLES, gpu.count, gl.UNSIGNED_SHORT, 0);
+    if (opts.flat) gl.disable(gl.STENCIL_TEST);
     gl.depthMask(true);
   };
 

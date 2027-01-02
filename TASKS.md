@@ -56,6 +56,8 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.77.0 Travel lines and transitions:** in a routine with many moves, tap the footprints: *near* shows three moves' lines, *all* every one, then off. With *all*, look from above where lines cross: no flicker or stripes. In *Join*, tap the picture, drag the top end of the white curve to the right and play; drag the bottom end to the left
+  (the new move is already there on its first beat); *Usual*; undo. Try it between two moves that turn. Are the ends easy to take hold of?
 - **0.76.0 The join's window:** in a routine with two looped moves side by side, tap the second twice, then *Join*. Both moves show one above the other. Drag the white marker: the dancer follows. Tap the picture, then drag the lower move: it snaps to the next beat and
   the slide figure changes. The arrows do the same. Nothing plays until you tap play; while it plays, changing the beat doesn't stop it. Tap 1× to watch it slower; closing the page puts the speed back. Is it smooth, and are the bars for the feet big enough to read? In landscape too.
 - **0.75.0 A move's page, joins, empty spaces:**

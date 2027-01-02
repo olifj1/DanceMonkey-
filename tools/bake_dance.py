@@ -216,6 +216,8 @@ def check_dance(d, clips, songs, pieces, here, moves):
         need(isinstance(j, dict) and all(isinstance(j.get(k, False), bool) for k in ('line', 'hold', 'match')), f'{what}: its joins are wrong')
         d['joins'] = {k: True for k in ('line', 'hold', 'match') if j.get(k)}
     for b in blocks:
+        if isinstance(b, dict) and b.get('blend') is not None:
+            need(isinstance(b['blend'], list) and len(b['blend']) == 2 and all(number(v, 0, 4) for v in b['blend']), f'{what}: how a move in it blends is wrong')
         need(isinstance(b, dict) and number(b.get('begin', 0), 0, 1e3) and all(isinstance(b.get(k, False), bool) for k in ('line', 'hold')), f'{what}: how a move in it begins is wrong')
         need(isinstance(b, dict) and isinstance(b.get('moveId'), str) and number(b.get('beat'), 0, 1e5) and number(b.get('beats'), 0, 1e5), f'{what}: a move in it is wrong')
         if b.get('path') is not None:

@@ -11,6 +11,7 @@
 //   DM.Joins.steady(pose, from, to)        → fn(pose, beat): the same with the feet held, coming in and going out at its ends
 //   DM.Joins.slide(pose)                   cm that the dancer slides at a join: how far the stillest foot on the floor goes. pose(t)
 //   DM.Joins.at(routine, i, change)        the same for where block i of a routine begins; change: as it would be with this changed in it
+//   DM.Joins.feet(pose)                   [left, right]: { low: how high off the floor, at: [ankle, ball] on it }
 //   DM.Joins.joined(routine, i)            does it begin right where the one before ends?
 (function () {
   const DM = (window.DM = window.DM || {});
@@ -105,5 +106,5 @@
     return slide((t) => DM.Routines.sample(r, b.beat + t));
   }
 
-  DM.Joins = { fit, steady, slide, at, joined, BLEND };
+  DM.Joins = { fit, steady, slide, at, joined, feet, BLEND, PER };
 })();

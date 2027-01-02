@@ -1353,11 +1353,17 @@ with sync_playwright() as p:
             page.locator('[data-fold=block-join] .fold-btn').click()
             page.wait_for_function("[...document.querySelectorAll('.beat-pick .slides, #join-next .slides')].every((n) => n.textContent !== '…')")
             picks = page.locator('.beat-pick .slides').all_text_contents()
+            page.screenshot(path=os.path.join(OUT, f'{name}-opened.png'))
             seen = [slides()]
             best = page.evaluate("[...Array(8).keys()].map((k) => [DM.Joins.at(DM.Project.active(), 2, { begin: k }), k]).sort((a, b) => a[0] - b[0])[0][1]")
             best = best or 3
             page.locator(f'.beat-pick[data-beat="{best + 1}"]').click()
             page.wait_for_timeout(1200)
+            # Choosing a beat doesn't play it: the dancer stands where the move begins. Then played, from the playhead.
+            still = page.evaluate("[DM.RoutineEditor.playing(), DM.App.state.beat]")
+            page.screenshot(path=os.path.join(OUT, f'{name}-chosen.png'))
+            page.click('#join-play')
+            page.wait_for_timeout(900)
             dances = page.evaluate("[DM.RoutineEditor.playing(), JSON.stringify(DM.RoutineEditor.loop()), DM.App.state.beat >= 11.9 && DM.App.state.beat <= 20.1]")
             begins = [page.evaluate("DM.Project.active().blocks.map((b) => b.begin ?? null)")]
             seen.append(slides())
@@ -1365,22 +1371,53 @@ with sync_playwright() as p:
             page.click('#join-still')
             page.wait_for_timeout(500)
             seen.append(slides())
-            page.click('#join-watch')
+            page.wait_for_timeout(300)
+            page.click('#join-play')
             page.wait_for_timeout(200)
             dances.append(page.evaluate("DM.RoutineEditor.playing()"))
-            page.evaluate("DM.Undo.undo()")
-            page.evaluate("DM.Undo.undo()")
+            # Its window: the playhead dragged by the numbers; the move slid along, only once it was tapped; back where it was.
+            page.locator('#join-strip').scroll_into_view_if_needed()
+            strip = page.locator('#join-strip').bounding_box()
+            x = lambda t: strip['x'] + 13 + (t + 4) * (strip['width'] - 26) / 8
+            now = "[DM.Project.active().blocks[2].begin ?? 0, +DM.App.state.beat.toFixed(1), DM.RoutineEditor.playing()]"
+            def drag(a, b, y):
+                page.mouse.move(x(a), strip['y'] + y)
+                page.mouse.down()
+                page.mouse.move(x(b), strip['y'] + y, steps=8)
+                page.mouse.up()
+                page.wait_for_timeout(150)
+                return page.evaluate(now)
+            page.evaluate("DM.App.state.beat = 19")
+            page.wait_for_timeout(100)
+            window = [still, drag(-3, -2, 9), drag(2, 0, 120)]
+            page.mouse.click(x(2), strip['y'] + 120)
+            window += [drag(2, 0, 120), drag(0, 2, 120)]
+            page.screenshot(path=os.path.join(OUT, f'{name}-window.png'))
+            page.click('#join-on')
+            page.click('#join-on')
+            page.click('#join-back')
+            window.append(page.evaluate(now)[0])
+            page.click('#join-speed')
+            window.append(page.evaluate("DM.App.state.speed"))
+            print(f'{name}: window ->', window)
+            if window != [[False, 16.5], [best, 14, False], [best, 14, False], [(best + 2) % 8, 16.5, False], [best, 16.5, False], (best + 1) % 8, 0.75]:
+                problems.append(f"{name}: the join's window wrong: {window}")
+            page.wait_for_timeout(500)
+            for _ in range(12):
+                if page.evaluate("(({ begin, hold }) => begin === undefined && !hold)(DM.Project.active().blocks[2])"):
+                    break
+                page.evaluate("DM.Undo.undo()")
             page.wait_for_timeout(300)
             begins.append(page.evaluate("JSON.stringify(DM.Project.active().blocks[2])"))
             page.evaluate("DM.Sheet.close()")
             page.wait_for_timeout(500)
-            dances.append(page.evaluate("[DM.RoutineEditor.loop().on, DM.RoutineEditor.playing()]"))
+            dances.append(page.evaluate("[DM.RoutineEditor.loop().on, DM.RoutineEditor.playing(), DM.App.state.speed]"))
             print(f'{name}: lines, slides (before, beat, still), dancing, beats ->', lines, picks, seen, dances, begins)
             if lines != ['Settings', 'Join', 'Mirror', 'Position', 'Path', 'Add/Swap'] or len(picks) != 8:
                 problems.append(f"{name}: the move's page wrong: {lines} {picks}")
             if seen[1][0] != seen[0][0] or seen[2][0] != seen[0][0] or seen[1][3] != seen[0][3] or seen[1][1] == seen[0][1] or seen[2][1] > 2:
                 problems.append(f'{name}: a join changed another: {seen}')
-            if dances != [True, '{"on":true,"from":12,"to":20}', True, False, [False, False]] or begins[0] != [None, None, best, None, None] or 'begin' in begins[1] or 'hold' in begins[1]:
+            if dances != [True, '{"on":true,"from":12,"to":20}', True, False, [False, False, 1]] or begins[0] != [None, None, best, None, None] or 'begin' in begins[1] or 'hold' in begins[1]:
                 problems.append(f'{name}: the join wrong: {dances} {begins}')
             # An empty space: tapped, filled. And a block dragged over the others into one, back again with Earlier.
             page.evaluate('''() => { const r = DM.Project.active(); r.blocks[2].beat = 24; r.blocks[3].beat = 32; r.blocks[4].beat = 40; r.blocks.pop(); DM.Routines.save(); DM.App.emit('routines');

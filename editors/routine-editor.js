@@ -734,15 +734,22 @@
 
   // A part of the music danced round and round while something is tried out on a page; the loop is then as it was before.
   let before = null;
-  function danceRound(from, to) {
+  function danceRound(from, to, at = from) {
     if (!before) before = { ...loop };
     setLoop(from, to);
-    seek(from);
+    seek(at);
     loopMusic(); // inside the tap, so the phone lets it sound
     tl.reveal(from);
     if (!playing) play();
   }
+  let speed = 0; // what it was before it was looked at slower there
+  function watchAt(v) {
+    speed = speed || App.state.speed;
+    App.setSpeed(v);
+  }
   function danceOn() {
+    if (speed) App.setSpeed(speed);
+    speed = 0;
     if (!before) return;
     pause();
     Object.assign(loop, before);
@@ -780,10 +787,12 @@
       render(b) {
         b.append(fold('block-settings', 'Settings', (box) => settings(box, block), { control: says(len(block.beats)) }));
         const join = DM.JoinLine.make(routine, block, {
-          changed(really = true) {
-            if (really) changed();
-            again();
+          changed(redraw) {
+            changed();
+            if (redraw) again();
           },
+          seek,
+          watch: watchAt,
           dance: danceRound,
           pause,
           going,

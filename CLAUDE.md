@@ -9,7 +9,7 @@ engine, hosted on GitHub Pages from `main`. It was called Dance Monkey: the repo
 framework of the owner's other game, SideScroll (`olifj1/SideScroll`), with lessons from it applied from
 the start (see `docs/PLAN.md` → Lessons from SideScroll).
 
-Current version: **0.75.0** (see `CHANGELOG.md`).
+Current version: **0.76.0** (see `CHANGELOG.md`).
 
 ## How the owner works
 - Works entirely on an **iPhone**: reviews and merges pull requests on the phone, then tests the installed app.
@@ -160,7 +160,8 @@ Current version: **0.75.0** (see `CHANGELOG.md`).
 | `editors/timeline.js` | `DM.Timeline`: the canvas strip (bar numbers, waveform, blocks, playhead) and its touch handling |
 | `editors/cue-sheets.js` | `DM.CueSheets`: what those tracks are called, how their blocks look, and their add / change sheets (`KINDS`: a new track goes here and in `Cues.TRACKS`) |
 | `editors/routine-editor.js` | The Routine (the studio's main screen): transport, timeline, block / moves / routine sheets |
-| `editors/join-line.js` | `DM.JoinLine`: the *Join* line on a move's page: the beats it can begin on, each measured, and danced |
+| `editors/join-line.js` | `DM.JoinLine`: the *Join* line on a move's page: its window and what plays it, the beats it can begin on, each measured |
+| `editors/join-window.js` | `DM.JoinWindow`: that window: both moves' shapes, when each foot stands, the curve between them, the playhead |
 | `editors/songs-editor.js` | `DM.SongsPanel`, the Library's Songs: song list, import, beat check (dots, clicks), tempo / first-beat nudges, tap along |
 | `calibration-sheet.html` | The printable A4 calibration sheet (drawn from `DM.Calibrate.SHEET`) |
 | `characters/` | Built-in dancers: `library.json`, the rigged `.glb`, and `*.joints.json` (how it was rigged). A changed `.glb` needs a new `?v=` in `library.json` and `sw.js` |
@@ -534,6 +535,7 @@ Scripts are plain globals under `window.DM`, loaded in order by `play.html` (eng
   `inPlace` adds that back (`ClipMove.back`). Previews (`beats: 1e9`) have no `travel`, so they stay put. `MyMoves.learn` gives older moves their `step`, from their clip or by finding it (`ClipMove.find`).
 - **Joins** (0.75.0; the owner: one transition at a time, never a setting for the whole routine): on the block that begins there: `begin` (the beat a looped move begins on, `turnsRound`; whole beats, so steps stay on the music), `line` and `hold` (one switch, *Keep the feet still*). None of them: exactly as it was.
   Worked out in `Routines.places` and laid over the blend in `sample` (`holdAt`; `warm` works them out ahead, one a picture). A block begun on another beat ends on another one: so the join after it changes, never one before; `facesBack` turns it to face as at its own start, or moves that turn fling the dancer round (up to 180°).
+  Its window shows each move **by itself** (before held feet and lining up), so what matches is the moves' own feet. Choosing a beat never plays (the owner, 2 Jan 2027: show it instead) and never redraws the page (`hooks.changed(false)`), or the finger would lose it.
   `Joins.at(routine, i, change)` measures: how far the *stillest* foot on the floor goes (salsa feet skim the floor as they step). `routine.joins` is from 0.73.0: `settle` shares it out to the blocks when the routine is opened. New per-routine fields go in `dances.js`, `publish.js` and `bake_dance.py`.
 - **A block's page** (0.75.0, the owner): folds, one line for each thing, as in *Make a move*: *Settings*, *Join*, *Mirror*, *Position*, *Path*, *Add/Swap* (`DM.UI.addSwap`); cue blocks: *Settings*, *Blend*, *Add/Swap*. Anything new for a block is a line here.
 - **Empty spaces and dragging** (`timeline.js`): a tap on an empty space chooses it (`gapAt`, in the Routine `room()`), and what is added fills it. A dragged block goes to the nearest place it fits whole (`Cues.spot`, also *Earlier* / *Later*), over the others; the list is sorted again as it moves. It never pushes or cuts others.

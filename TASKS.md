@@ -56,6 +56,8 @@ Dropped: the rig editor, dragging moves from the sheet onto the track, adding an
 
 ## Needs iPhone testing
 Steps for versions before 0.32 that describe screens since changed were cleared out on 29 Dec 2026 (they are in the git history).
+- **0.76.0 The join's window:** in a routine with two looped moves side by side, tap the second twice, then *Join*. Both moves show one above the other. Drag the white marker: the dancer follows. Tap the picture, then drag the lower move: it snaps to the next beat and
+  the slide figure changes. The arrows do the same. Nothing plays until you tap play; while it plays, changing the beat doesn't stop it. Tap 1× to watch it slower; closing the page puts the speed back. Is it smooth, and are the bars for the feet big enough to read? In landscape too.
 - **0.75.0 A move's page, joins, empty spaces:**
   1. The routine where the dancer jumped between moves: is the jump gone?
   2. Tap a move twice → *Join*: tap the beat with the smallest number. Does it look right, and are the joins before it as they were?
